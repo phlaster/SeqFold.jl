@@ -1,0 +1,148 @@
+# SeqFold.jl — agent instructions
+
+## Scope
+
+- Work only inside this repository. Never edit a sibling checkout of `DePPA.jl`;
+  the two packages are independent repositories with separate releases.
+- Do not push, tag, register a release, or change `[compat]`, dependencies or CI
+  without explicit user approval.
+- Check `git status` before editing; do not touch unrelated untracked files.
+- SeqFold is dependency-free: only the Julia standard library (verify against
+  `[deps]` in `Project.toml`). Never add `DePPA`, an alignment tool or any
+  third-party package to `[deps]`. Downstream integration belongs to DePPA's
+  extension, not here.
+
+## Package map
+
+Structure is derived from the repository, never stored here. Run the
+repository-local skill `.agents/skills/julia-repo-map/scripts/repo_map.jl` for
+the live module order, public surface, tests and docstring audit. Fallback
+without Julia: `git ls-files 'src/**' 'test/**'` plus
+`grep -hE '^(export|public) ' -r src/`.
+
+Module roles (the part that names alone do not tell you):
+
+- `src/SeqFold.jl` — entry module: exports, `public` names, `include` order.
+- `src/types.jl` — core types (`Energies`, `Structure`, `MeltingConditions`),
+  presets, and their `Base.show` methods.
+- `src/tm.jl` — melting temperature, salt correction, and the `tm`/`gc_cache`
+  caches.
+- `src/fold.jl` — folding recurrences, `fold`/`dg`/`dot_bracket`, structural
+  caches and traceback.
+- `src/dna.jl`, `src/rna.jl` — nearest-neighbour energy tables and their lookup
+  helpers.
+- `src/utils.jl` — input parsing/validation, complement/revcomp/GC helpers.
+- `test/` — Aqua, JET and the numerical/structural suites wired in
+  `runtests.jl`. `test/benchmark.jl` is a heavy standalone script: it activates
+  the global environment and installs PythonCall/Plots/CSV plus a Python
+  reference. Inspect it before running; never use it as a routine check.
+- `docs/` — Documenter pages; `docs/make.jl` defines the modules and
+  `checkdocs`.
+
+If a path or role here disagrees with the code, the code wins: rely on the
+repository and fix this file in the same commit.
+
+## Architectural invariants
+
+- SeqFold is the independent thermodynamic engine. Degenerate-oligo aggregation
+  lives in DePPA's `SeqFoldExt`; do not import that concern back into SeqFold.
+- Energy tables, salt formulas and recurrence logic are a scientific contract.
+  Never tune code to make a test pass and never silently change expected values.
+  Justify changes against the cited literature, the Python `seqfold` reference or
+  Biopython `Tm_NN`, using the tolerances already present in the tests.
+- Keep the public API stable within semver: same signatures, return types and
+  documented error types (`ArgumentError`, `DomainError`, `DimensionMismatch`).
+- New helpers stay internal unless deliberately made `export`/`public`.
+
+## Julia standards
+
+Detailed checklists live in this repository under `.agents/skills/`
+(`julia-quality`, `coverage-95`, `docs-repl`). The non-negotiables below are
+authoritative and self-contained:
+
+- Idiomatic Julia: multiple dispatch, concrete struct fields, explicit
+  signatures where they are contract.
+- Type-stable, allocation-aware hot paths; verify with JET, `@code_warntype`,
+  `@allocated` or a dedicated benchmark before claiming a speed-up. `@inbounds`
+  only with a stated, tested invariant.
+- Every exported/`public` symbol has an accurate docstring; update the relevant
+  `docs/src/*.md` page when public behaviour changes.
+- User-facing types (`Structure`, `MeltingConditions`) keep readable REPL output:
+  compact `show(io, x)` plus rich `show(io, ::MIME"text/plain", x)`, respecting
+  `get(io, :color, false)`; keep or extend the show tests.
+- Formatting: match the style of the file you edit; do not reformat untouched
+  code. Check the repository for an existing formatter config before assuming
+  none; adopting one is a separate, explicit decision.
+- Version compatibility: read the supported Julia range from `[compat]` in
+  `Project.toml` and the tested versions from the matrix in
+  `.github/workflows/CI.yml` — do not rely on remembered numbers. Your local
+  Julia is typically newer than CI, so a green `Pkg.test()` locally does not
+  prove the package works across the supported range; verify with `juliaup` when
+  unsure. Never bump `julia` compat as a side effect of a feature.
+
+## Commands
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --project=. -e 'using Pkg; Pkg.test()'                 # Aqua + JET + all tests
+julia --project=. -e 'using Pkg; Pkg.test(; coverage=true)'   # local coverage run
+julia --project=. -e 'using SeqFold; @show tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT"); @show dg("ACGTACGTAC")'
+```
+
+Docs and doctests (same shape as CI):
+
+```bash
+julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+julia --project=docs docs/make.jl
+julia --project=docs -e 'using Documenter: DocMeta, doctest; using SeqFold; DocMeta.setdocmeta!(SeqFold, :DocTestSetup, :(using SeqFold); recursive=true); doctest(SeqFold)'
+```
+
+## Verification before reporting
+
+- Run the full `Pkg.test()` after any source or test change; Aqua and JET are
+  gates, not optional checks. Do not skip, weaken or delete tests to reach green.
+- New behaviour gets positive, boundary and error-path tests; scientific maths
+  gets reference-value tests.
+- After `Pkg` operations, check that any `Manifest*.toml` file was not rewritten
+  unintentionally.
+- Report exactly what was run and what remains unverified.
+
+## CLI entry point
+
+No console entry point exists yet. Before adding one, inspect the actual
+terminal-app API in the installed Julia and in the supported `[compat]` range —
+do not assume names or behaviour — and agree with the user on any minimum-version
+change before writing code.
+
+## Release and branches
+
+- `master` is the release branch; work in a feature branch unless told otherwise.
+- Releases follow `.agents/skills/release/SKILL.md`. Never tag, push release refs
+  or open a GeneralRegistry entry without explicit user approval.
+- A public API change can require a DePPA compat update. Report it; do not edit
+  the DePPA repository from here.
+
+## Delegation
+
+Follow the host's delegation policy when one is configured (in Pi, the global
+`AGENTS.md`). In this repository:
+
+- Routine read-only audits (docstring inventory, coverage gap lists, summarising
+  long logs) may be delegated to a subagent when the host provides a cheaper
+  routine worker role.
+- Source edits, numerical decisions, API changes, `Pkg` operations and releases
+  stay in the main session.
+- Briefs must be self-contained; verify child output before applying it.
+
+## Maintaining these instructions
+
+When public API, dependencies, extension boundaries, CI matrix or directory
+structure change, update this file and the affected skills in the same commit —
+otherwise the instructions start lying.
+
+Never copy version numbers, compat bounds or CI matrices into this file or the
+skills: point at `Project.toml`, `[compat]` and `.github/workflows/CI.yml`
+instead. The same rule applies to structure: do not enumerate files here, use the
+the local `julia-repo-map` skill or `git ls-files`. Duplicated values drift and
+then actively mislead; only immutable literature citations (author + year),
+stable names (modules, types) and module *roles* belong in prose.
