@@ -9,6 +9,8 @@
 # The TSV is produced by test/gold/extract_santalucia2004.py from the
 # layout text of the paper PDF (see README.md in this directory).
 
+module GoldSantaLucia2004DNA
+
 using SeqFold
 
 const T_KELVIN = 310.15
@@ -40,7 +42,7 @@ function loop_value(emap, key::AbstractString)
     error("unknown loop kind: $kind")
 end
 
-function main()
+function check(; verbose::Bool = true)
     path = joinpath(@__DIR__, "santalucia2004_dna.tsv")
     emap = SeqFold.DNA_ENERGIES
     checked = 0
@@ -81,10 +83,7 @@ function main()
         per_table[table] = (n + 1, max(mdg, dg_err), max(mdh, dh_err))
 
         if dg_err > DG_ATOL
-            push!(
-                failures,
-                "line $lineno: $table $key ΔG37 ours=$(round(dg_ours; digits=3)) ref=$dg_ref",
-            )
+            push!(failures, "line $lineno: $table $key ΔG37 ours=$(round(dg_ours; digits=3)) ref=$dg_ref")
         end
         if dh_err > DH_ATOL
             push!(failures, "line $lineno: $table $key ΔH ours=$dh_ours ref=$dh_ref")
@@ -92,23 +91,29 @@ function main()
         checked += 1
     end
 
-    println("SantaLucia & Hicks 2004 DNA gold check:")
-    println("  checked entries: $checked")
-    for table in sort(collect(keys(per_table)))
-        n, mdg, mdh = per_table[table]
-        println(
-            "  $table: n=$n, max |ΔG37|=$(round(mdg; digits=4)), max |ΔH|=$(round(mdh; digits=4))",
-        )
-    end
-    println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
-    println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
-    if !isempty(failures)
-        for msg in first(failures, 20)
-            println("  FAIL: $msg")
+    if verbose
+        println("SantaLucia & Hicks 2004 DNA gold check:")
+        println("  checked entries: $checked")
+        for table in sort(collect(keys(per_table)))
+            n, mdg, mdh = per_table[table]
+            println("  $table: n=$n, max |ΔG37|=$(round(mdg; digits=4)), max |ΔH|=$(round(mdh; digits=4))")
         end
-        error("SantaLucia & Hicks 2004 gold check failed with $(length(failures)) failure(s)")
+        println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
+        println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
+        if !isempty(failures)
+            for msg in first(failures, 20)
+                println("  FAIL: $msg")
+            end
+        else
+            println("  OK: all checked DNA constants match SantaLucia & Hicks 2004 within tolerance")
+        end
     end
-    println("  OK: all checked DNA constants match SantaLucia & Hicks 2004 within tolerance")
+    return (; checked, failures, max_dg_err, max_dh_err)
 end
 
-main()
+end # module
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    result = GoldSantaLucia2004DNA.check()
+    isempty(result.failures) || error("SantaLucia & Hicks 2004 gold check failed with $(length(result.failures)) failure(s)")
+end

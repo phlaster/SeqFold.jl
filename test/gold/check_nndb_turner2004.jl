@@ -11,6 +11,8 @@
 # our tables store ΔH and ΔS (also rounded to 0.1), so ΔG°37 is compared with
 # a tolerance that covers both roundings.
 
+module GoldNNDBTurner2004
+
 using SeqFold
 
 const T_KELVIN = 310.15
@@ -40,7 +42,7 @@ function loop_value(emap, key::AbstractString)
     error("unknown loop kind: $kind")
 end
 
-function main()
+function check(; verbose::Bool = true)
     path = joinpath(@__DIR__, "nndb_turner2004_rna.tsv")
     emap = SeqFold.RNA_ENERGIES
     checked = 0
@@ -92,18 +94,26 @@ function main()
         checked += 1
     end
 
-    println("NNDB Turner 2004 RNA gold check:")
-    println("  checked entries: $checked")
-    println("  skipped special hairpins (not in SeqFold model): $skipped_special")
-    println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
-    println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
-    if !isempty(failures)
-        for msg in first(failures, 20)
-            println("  FAIL: $msg")
+    if verbose
+        println("NNDB Turner 2004 RNA gold check:")
+        println("  checked entries: $checked")
+        println("  skipped special hairpins (not in SeqFold model): $skipped_special")
+        println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
+        println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
+        if !isempty(failures)
+            for msg in first(failures, 20)
+                println("  FAIL: $msg")
+            end
+        else
+            println("  OK: all checked constants match NNDB Turner 2004 within tolerance")
         end
-        error("NNDB gold check failed with $(length(failures)) failure(s)")
     end
-    println("  OK: all checked constants match NNDB Turner 2004 within tolerance")
+    return (; checked, skipped_special, failures, max_dg_err, max_dh_err)
 end
 
-main()
+end # module
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    result = GoldNNDBTurner2004.check()
+    isempty(result.failures) || error("NNDB gold check failed with $(length(result.failures)) failure(s)")
+end

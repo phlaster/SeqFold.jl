@@ -5,6 +5,9 @@ using Aqua
 using Logging
 using JET
 
+include("gold/check_nndb_turner2004.jl")
+include("gold/check_santalucia2004_dna.jl")
+
 function _randna(n)
     String(rand("AGTC", n))
 end
@@ -51,12 +54,24 @@ function verify_dg_cache(seq)
     end
 end
 
+@testset "Gold parameter constants" begin
+    rna_gold = GoldNNDBTurner2004.check(; verbose = false)
+    @test rna_gold.checked == 265
+    @test isempty(rna_gold.failures)
+    @test rna_gold.max_dg_err <= 0.08
+
+    dna_gold = GoldSantaLucia2004DNA.check(; verbose = false)
+    @test dna_gold.checked == 140
+    @test isempty(dna_gold.failures)
+    @test dna_gold.max_dg_err <= 0.08
+end
+
 @testset "Aqua.jl" begin
     Aqua.test_all(SeqFold)
 end
 
 @testset "JET.jl" begin
-    JET.test_package(SeqFold; target_defined_modules = true)
+    JET.test_package(SeqFold; target_modules = (SeqFold,))
 end
 
 @testset "tm.jl" begin

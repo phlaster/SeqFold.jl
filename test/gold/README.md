@@ -20,12 +20,15 @@ implementation (in particular, not by copying `seqfold.py` output).
 - `check_santalucia2004_dna.jl` — standalone check against
   `SeqFold.DNA_ENERGIES`.
 
-Run the checks with:
+Run the checks standalone with:
 
 ```bash
 julia --project=. test/gold/check_nndb_turner2004.jl
 julia --project=. test/gold/check_santalucia2004_dna.jl
 ```
+
+Both checks are also included in `test/runtests.jl` as the testset
+`Gold parameter constants`, so `Pkg.test()` runs them automatically.
 
 ## RNA source and reproduction
 
