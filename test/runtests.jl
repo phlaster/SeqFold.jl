@@ -8,6 +8,7 @@ using JET
 include("gold/check_nndb_turner2004.jl")
 include("gold/check_santalucia2004_dna.jl")
 include("gold/check_santalucia_peyret2001.jl")
+include("gold/check_owczarzy2008_tm.jl")
 
 function _randna(n)
     String(rand("AGTC", n))
@@ -71,6 +72,13 @@ end
     @test tmm_gold.known == ["GG/CG"]
     @test isempty(tmm_gold.failures)
     @test tmm_gold.max_dg_err <= 0.08
+
+    tm_gold = GoldOwczarzy2008Tm.check(; verbose = false)
+    @test tm_gold.abs_overall.n == 754
+    @test tm_gold.salt.n == 518
+    @test isempty(tm_gold.failures)
+    @test tm_gold.abs_overall.mae <= 2.0
+    @test tm_gold.salt.mae <= 1.0
 end
 
 @testset "Aqua.jl" begin

@@ -24,6 +24,10 @@ implementation (in particular, not by copying `seqfold.py` output).
 - `check_santalucia_peyret2001.jl` — standalone check of
   `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
   inconsistency (`GG/CG`) separately.
+- `extract_owczarzy2008_tm.py` — extracts experimental DNA Tm values from
+  Tables 1 and S1 of Owczarzy et al. (2008) into `owczarzy2008_tm.tsv`.
+- `check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
+  experimental Tm data.
 
 Run the checks standalone with:
 
@@ -31,6 +35,7 @@ Run the checks standalone with:
 julia --project=. test/gold/check_nndb_turner2004.jl
 julia --project=. test/gold/check_santalucia2004_dna.jl
 julia --project=. test/gold/check_santalucia_peyret2001.jl
+julia --project=. test/gold/check_owczarzy2008_tm.jl
 ```
 
 Both checks are also included in `test/runtests.jl` as the testset
@@ -158,6 +163,72 @@ in the printed patent, not OCR. The other 47 rows satisfy the identity within
 SeqFold currently carries `GG/CG => (-0.7, -19.2)` (copied from the patent);
 the gold check therefore skips this row and reports it as a known
 discrepancy. Changing it is deferred pending a confirming source/decision.
+
+## Layer 2: experimental Tm (Owczarzy et al. 2008)
+
+Reference:
+
+> Owczarzy R, Moreira BG, You Y, Behlke MA, Walder JA. (2008) Predicting
+> stability of DNA duplexes in solutions containing magnesium and monovalent
+> cations. *Biochemistry* **47**(19), 5336–5353. doi:10.1021/bi702363u
+
+The article and Supporting Information PDFs were retrieved from Internet
+Archive snapshots of the ACS pages (ACS itself returns 403):
+
+```text
+https://web.archive.org/web/20170116183724if_/http://pubs.acs.org/doi/pdf/10.1021/bi702363u
+https://web.archive.org/web/20170116183945if_/http://pubs.acs.org/doi/suppl/10.1021/bi702363u/suppl_file/bi702363u-file013.pdf
+```
+
+```bash
+pdftotext -layout owczarzy2008.pdf owczarzy2008.txt
+pdftotext -layout owczarzy2008_si.pdf owczarzy2008_si.txt
+python3 test/gold/extract_owczarzy2008_tm.py \
+    owczarzy2008.txt owczarzy2008_si.txt \
+    > test/gold/owczarzy2008_tm.tsv
+```
+
+Data: 92 blunt-ended non-self-complementary DNA duplexes, equal 1:1 strands,
+Ct = 2 ± 0.2 µM (1000 nM each in `MeltingConditions`), no KCl; 2 mM Tris-HCl
+for 0.5–20 mM Mg2+, 10 mM Tris-HCl for 50–600 mM Mg2+. Table 1 has 18 duplexes
+× 9 Mg2+ concentrations; Table S1 has 74 duplexes × 7 Mg2+ concentrations plus
+a measured 1 M Na+ reference (total 754 rows in the TSV; the two tables together
+form the paper's 92-duplex / 680-measurement Mg dataset).
+
+### Results
+
+Absolute `tm` prediction (all 754 points):
+
+| subset | n | bias | MAE | RMS | max \|err\| |
+|---|---:|---:|---:|---:|---:|
+| Table 1 | 162 | +1.03 | 1.39 | 1.74 | 5.60 |
+| Table S1 Mg2+ | 518 | +0.90 | 1.55 | 2.05 | 5.70 |
+| Table S1 1 M Na+ | 74 | +0.91 | 1.65 | 2.14 | 6.00 |
+| **all** | **754** | **+0.93** | **1.52** | **1.99** | **6.00** |
+
+Naive absolute prediction includes the nearest-neighbour model error (the paper
+cites a literature standard error of ~1.8 °C for perfectly matched duplexes),
+so the check uses aggregate thresholds: MAE ≤ 2.0 °C, RMS ≤ 2.5 °C, max ≤ 7.0 °C.
+The positive bias (~+0.9 °C) comes from the NN parameters/sequence set and is
+smaller than this standard error.
+
+Salt-correction-only check (Table S1, n = 518): using the experimentally
+measured 1 M Na+ Tm as the reference and applying SeqFold's predicted 1/Tm
+shift for the Mg2+ buffer reproduces the paper's reported salt-correction
+accuracy (paper: average 0.5 °C, max 2.9 °C for the 680-point dataset):
+
+- MAE **0.42 °C**, RMS **0.55 °C**, max \|err\| **2.78 °C**
+
+Thresholds: MAE ≤ 1.0 °C, RMS ≤ 1.2 °C, max ≤ 3.0 °C.
+
+### Layer 2 still to add
+
+- Table 4 of Owczarzy 2008 (12 duplexes across Mg2+ and K+/Tris mixtures): covers
+  the R = √[Mg2+]/[Mon+] = 0.22–6.0 branch of the salt correction, which Tables
+  1/S1 do not exercise (their R is >6).
+- Owczarzy et al. (2004), Biochemistry 43:3537 (92 duplexes, 69 mM–1.02 M Na+):
+  the monovalent-only sodium salt correction dataset.
+- SantaLucia (1998) salt dependence (26 duplexes, reported std 0.60 kcal/mol).
 
 ## Known differences / gaps (not failures)
 
