@@ -83,7 +83,7 @@ end
     @test tm_gold.salt.mae <= 1.0
 
     struct_gold = GoldArchiveIIStructures.check(; verbose = false)
-    @test struct_gold.n == 30
+    @test struct_gold.n == 80
     @test isempty(struct_gold.failures)
     @test struct_gold.mean_f1 >= 0.30
 end

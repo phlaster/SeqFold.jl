@@ -247,16 +247,16 @@ Reference / provenance:
 - ArchiveII benchmark (Sloma & Mathews, 2016), 3,380 sequences (≤512 nt),
   as distributed in Q1Fold Zenodo record 10.5281/zenodo.24330964,
   `q1fold_data.zip` → `data/RNAstralign/ArchiveII_512.csv`.
-- `extract_archiveii_subset.py` selects a deterministic 30-RNA subset
-  (20 tRNA entries length ≤ 80 nt + 10 5S rRNA entries length ≤ 120 nt,
-  each group sorted by id and evenly strided) into `archiveii_subset30.csv`;
+- `extract_archiveii_subset.py` selects a deterministic expanded 80-RNA subset
+  (25 tRNA ≤90 nt + 25 5S rRNA ≤125 nt + 25 SRP ≤120 nt + 5 16S rRNA ≤140 nt,
+  each group sorted by id and evenly strided) into `archiveii_subset80.csv`;
   `check_archiveii_structure.jl` folds each sequence and compares the
   predicted dot-bracket with the accepted structure.
 
 Result (simplified SeqFold Turner model):
 
-- mean sensitivity **0.392**, mean PPV **0.416**, mean F1 **0.403** on 30 RNAs
-  (20 tRNA + 10 5S rRNA).
+- mean sensitivity **0.385**, mean PPV **0.431**, mean F1 **0.406** on 80 RNAs
+  (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:
 the simplified model lacks coaxial stacking, full dangling-end/terminal-mismatch

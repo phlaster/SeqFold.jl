@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract a deterministic 30-RNA subset of the ArchiveII benchmark.
+"""Extract a deterministic expanded 80-RNA subset of the ArchiveII benchmark.
 
 Provenance:
   ArchiveII benchmark: Sloma & Mathews (2016), 3,380 sequences (<=512 nt),
@@ -8,13 +8,13 @@ Provenance:
   Columns: id, sequence, dotbracket, family, length.
 
 The full ArchiveII set is too large for the routine test suite, so this script
-selects a deterministic subset: 20 tRNA entries with length <= 80 nt and 10
-5S rRNA entries with length <= 120 nt (each group sorted by id and evenly
-strided).
+selects a deterministic expanded subset with multiple families:
+25 tRNA (<=90 nt), 25 5S rRNA (<=125 nt), 25 SRP (<=120 nt), and 5 16S rRNA
+(<=140 nt); each group is sorted by id and evenly strided.
 
 Usage:
     python3 test/gold/extract_archiveii_subset.py ArchiveII_512.csv \
-        > test/gold/archiveii_subset30.csv
+        > test/gold/archiveii_subset80.csv
 
 Output columns (CSV):
   id,family,length,sequence,dotbracket
@@ -29,7 +29,12 @@ def main():
     with open(sys.argv[1], newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
     selected = []
-    for family, max_len, count in [("tRNA", 80, 20), ("5S_rRNA", 120, 10)]:
+    for family, max_len, count in [
+        ("tRNA", 90, 25),
+        ("5S_rRNA", 125, 25),
+        ("SRP", 120, 25),
+        ("16S_rRNA", 140, 5),
+    ]:
         group = sorted(
             (r for r in rows if r["family"] == family and int(r["length"]) <= max_len),
             key=lambda r: r["id"],

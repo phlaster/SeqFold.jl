@@ -36,7 +36,7 @@ function base_pairs(db::AbstractString)
 end
 
 function check(; verbose::Bool = true)
-    path = joinpath(@__DIR__, "archiveii_subset30.csv")
+    path = joinpath(@__DIR__, "archiveii_subset80.csv")
     sens = Float64[]
     ppv = Float64[]
     f1s = Float64[]
@@ -71,7 +71,7 @@ function check(; verbose::Bool = true)
         push!(failures, "mean F1 $(round(mean_f1; digits=3)) < $MEAN_F1_LIMIT")
 
     if verbose
-        println("ArchiveII structure benchmark (20 tRNA + 10 5S rRNA):")
+        println("ArchiveII expanded structure benchmark (25 tRNA + 25 5S + 25 SRP + 5 16S):")
         println("  n=$n, mean sensitivity=$(round(mean_s; digits=3)), " *
                 "mean PPV=$(round(mean_p; digits=3)), mean F1=$(round(mean_f1; digits=3))")
         if isempty(failures)

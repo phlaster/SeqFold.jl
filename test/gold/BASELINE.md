@@ -74,16 +74,16 @@ PNAS has no raw Tm table and its salt formula is superseded in `tm.jl`.
 
 ## Layer 3 — folding structure benchmark (ArchiveII)
 
-Deterministic subset `archiveii_subset30.csv`: 20 tRNA (≤80 nt) + 10 5S rRNA
-(≤120 nt) from ArchiveII (Sloma & Mathews, 2016; Q1Fold Zenodo record
-10.5281/zenodo.24330964).
+Deterministic expanded subset `archiveii_subset80.csv`: 25 tRNA (≤90 nt) +
+25 5S rRNA (≤125 nt) + 25 SRP (≤120 nt) + 5 16S rRNA (≤140 nt) from ArchiveII
+(Sloma & Mathews, 2016; Q1Fold Zenodo record 10.5281/zenodo.24330964).
 
 | Metric | Baseline |
 |---|---:|
-| n sequences | 30 |
-| mean sensitivity | 0.392 |
-| mean PPV | 0.416 |
-| mean F1 | 0.403 |
+| n sequences | 80 |
+| mean sensitivity | 0.385 |
+| mean PPV | 0.431 |
+| mean F1 | 0.406 |
 
 Regression floors: mean sensitivity, PPV and F1 ≥ 0.30 (floor only, not a
 quality target). Baseline is limited by SeqFold's simplified model relative to
