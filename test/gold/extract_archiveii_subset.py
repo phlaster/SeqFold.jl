@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract a deterministic 20-tRNA subset of the ArchiveII benchmark.
+"""Extract a deterministic 30-RNA subset of the ArchiveII benchmark.
 
 Provenance:
   ArchiveII benchmark: Sloma & Mathews (2016), 3,380 sequences (<=512 nt),
@@ -8,12 +8,13 @@ Provenance:
   Columns: id, sequence, dotbracket, family, length.
 
 The full ArchiveII set is too large for the routine test suite, so this script
-selects a deterministic, family-homogeneous subset: all tRNA entries with
-length <= 80 nt, sorted by id, then evenly strided to 20 sequences.
+selects a deterministic subset: 20 tRNA entries with length <= 80 nt and 10
+5S rRNA entries with length <= 120 nt (each group sorted by id and evenly
+strided).
 
 Usage:
     python3 test/gold/extract_archiveii_subset.py ArchiveII_512.csv \
-        > test/gold/archiveii_tRNA20.csv
+        > test/gold/archiveii_subset30.csv
 
 Output columns (CSV):
   id,family,length,sequence,dotbracket
@@ -27,14 +28,16 @@ def main():
         raise SystemExit("usage: extract_archiveii_subset.py ArchiveII_512.csv")
     with open(sys.argv[1], newline="", encoding="utf-8") as fh:
         rows = list(csv.DictReader(fh))
-    trna = sorted(
-        (r for r in rows if r["family"] == "tRNA" and int(r["length"]) <= 80),
-        key=lambda r: r["id"],
-    )
-    if len(trna) < 20:
-        raise SystemExit(f"not enough tRNA sequences: {len(trna)}")
-    step = len(trna) // 20
-    selected = [trna[i * step] for i in range(20)]
+    selected = []
+    for family, max_len, count in [("tRNA", 80, 20), ("5S_rRNA", 120, 10)]:
+        group = sorted(
+            (r for r in rows if r["family"] == family and int(r["length"]) <= max_len),
+            key=lambda r: r["id"],
+        )
+        if len(group) < count:
+            raise SystemExit(f"not enough {family} sequences: {len(group)}")
+        step = len(group) // count
+        selected.extend(group[i * step] for i in range(count))
 
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["id", "family", "length", "sequence", "dotbracket"])
