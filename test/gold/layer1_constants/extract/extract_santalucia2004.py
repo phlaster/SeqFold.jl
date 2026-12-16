@@ -12,8 +12,8 @@ course mirror:
 
 Usage:
     pdftotext -layout SantaLucia-DNA-annurev.biophys2004.pdf layout.txt
-    python3 test/gold/extract_santalucia2004.py layout.txt \
-        > test/gold/santalucia2004_dna.tsv
+    python3 test/gold/layer1_constants/extract/extract_santalucia2004.py layout.txt \
+        > test/gold/layer1_constants/data/santalucia2004_dna.tsv
 
 Keys follow SeqFold's lookup conventions. Tables covered:
   Table 1 (p. 420): Watson-Crick stacks and initiation terms -> DNA_NN

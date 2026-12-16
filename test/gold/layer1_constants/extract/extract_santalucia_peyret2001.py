@@ -10,8 +10,8 @@ The full-text HTML version is available from Google Patents:
 
 Usage:
     curl -sL 'https://patents.google.com/patent/WO2001094611A2/en' -o patent.html
-    python3 test/gold/extract_santalucia_peyret2001.py patent.html \
-        > test/gold/santalucia_peyret2001_dna_terminal_mm.tsv
+    python3 test/gold/layer1_constants/extract/extract_santalucia_peyret2001.py patent.html \
+        > test/gold/layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv
 
 Note: the Google Patents OCR occasionally mangles base letters in the row
 labels (e.g. 'AA/T£', 'TQ/AA'). The numeric columns are clean. Row order is

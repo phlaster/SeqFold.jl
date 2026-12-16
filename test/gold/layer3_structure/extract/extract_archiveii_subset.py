@@ -13,8 +13,8 @@ selects a deterministic expanded subset with multiple families:
 (<=140 nt); each group is sorted by id and evenly strided.
 
 Usage:
-    python3 test/gold/extract_archiveii_subset.py ArchiveII_512.csv \
-        > test/gold/archiveii_subset80.csv
+    python3 test/gold/layer3_structure/extract/extract_archiveii_subset.py ArchiveII_512.csv \
+        > test/gold/layer3_structure/data/archiveii_subset80.csv
 
 Output columns (CSV):
   id,family,length,sequence,dotbracket

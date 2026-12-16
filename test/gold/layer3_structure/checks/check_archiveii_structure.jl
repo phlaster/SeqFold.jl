@@ -36,7 +36,7 @@ function base_pairs(db::AbstractString)
 end
 
 function check(; verbose::Bool = true)
-    path = joinpath(@__DIR__, "archiveii_subset80.csv")
+    path = joinpath(@__DIR__, "..", "data", "archiveii_subset80.csv")
     sens = Float64[]
     ppv = Float64[]
     f1s = Float64[]

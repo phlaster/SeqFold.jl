@@ -5,11 +5,11 @@ using Aqua
 using Logging
 using JET
 
-include("gold/check_nndb_turner2004.jl")
-include("gold/check_santalucia2004_dna.jl")
-include("gold/check_santalucia_peyret2001.jl")
-include("gold/check_owczarzy2008_tm.jl")
-include("gold/check_archiveii_structure.jl")
+include("gold/layer1_constants/checks/check_nndb_turner2004.jl")
+include("gold/layer1_constants/checks/check_santalucia2004_dna.jl")
+include("gold/layer1_constants/checks/check_santalucia_peyret2001.jl")
+include("gold/layer2_tm/checks/check_owczarzy2008_tm.jl")
+include("gold/layer3_structure/checks/check_archiveii_structure.jl")
 
 function _randna(n)
     String(rand("AGTC", n))

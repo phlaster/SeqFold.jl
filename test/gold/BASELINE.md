@@ -9,11 +9,11 @@ Use this file as the reference baseline before any model or performance work.
 ```bash
 julia --project=. -e 'using Pkg; Pkg.test()'   # runs all checks below
 # standalone checks:
-julia --project=. test/gold/check_nndb_turner2004.jl
-julia --project=. test/gold/check_santalucia2004_dna.jl
-julia --project=. test/gold/check_santalucia_peyret2001.jl
-julia --project=. test/gold/check_owczarzy2008_tm.jl
-julia --project=. test/gold/check_archiveii_structure.jl
+julia --project=. test/gold/layer1_constants/checks/check_nndb_turner2004.jl
+julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
+julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
+julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
+julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 ```
 
 `Pkg.test()` summary at this baseline: `Gold parameter constants 19/19`,
@@ -82,7 +82,7 @@ PNAS has no raw Tm table and its salt formula is superseded in `tm.jl`.
 
 ## Layer 3 — folding structure benchmark (ArchiveII)
 
-Deterministic expanded subset `archiveii_subset80.csv`: 25 tRNA (≤90 nt) +
+Deterministic expanded subset `layer3_structure/data/archiveii_subset80.csv`: 25 tRNA (≤90 nt) +
 25 5S rRNA (≤125 nt) + 25 SRP (≤120 nt) + 5 16S rRNA (≤140 nt) from ArchiveII
 (Sloma & Mathews, 2016; Q1Fold Zenodo record 10.5281/zenodo.24330964).
 

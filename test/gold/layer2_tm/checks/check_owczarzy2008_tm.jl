@@ -44,7 +44,7 @@ struct TmRow
 end
 
 function read_rows()
-    path = joinpath(@__DIR__, "owczarzy2008_tm.tsv")
+    path = joinpath(@__DIR__, "..", "data", "owczarzy2008_tm.tsv")
     rows = TmRow[]
     for (lineno, line) in enumerate(eachline(path))
         isempty(strip(line)) && continue

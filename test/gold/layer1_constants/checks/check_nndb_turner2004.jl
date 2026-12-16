@@ -56,7 +56,7 @@ const END_PENALTY_TABLE = Dict(
 )
 
 function check(; verbose::Bool = true)
-    path = joinpath(@__DIR__, "nndb_turner2004_rna.tsv")
+    path = joinpath(@__DIR__, "..", "data", "nndb_turner2004_rna.tsv")
     emap = SeqFold.RNA_ENERGIES
     checked = 0
     skipped_special = 0

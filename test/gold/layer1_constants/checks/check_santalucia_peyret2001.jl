@@ -26,7 +26,7 @@ const KNOWN_SOURCE_INCONSISTENCIES = Set(["GG/CG"])
 dg37(dh, ds) = dh - T_KELVIN * ds / 1000.0
 
 function check(; verbose::Bool = true)
-    path = joinpath(@__DIR__, "santalucia_peyret2001_dna_terminal_mm.tsv")
+    path = joinpath(@__DIR__, "..", "data", "santalucia_peyret2001_dna_terminal_mm.tsv")
     table = SeqFold.DNA_ENERGIES.TERMINAL_MM
     checked = 0
     known = String[]

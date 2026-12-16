@@ -43,7 +43,7 @@ function loop_value(emap, key::AbstractString)
 end
 
 function check(; verbose::Bool = true)
-    path = joinpath(@__DIR__, "santalucia2004_dna.tsv")
+    path = joinpath(@__DIR__, "..", "data", "santalucia2004_dna.tsv")
     emap = SeqFold.DNA_ENERGIES
     checked = 0
     failures = String[]

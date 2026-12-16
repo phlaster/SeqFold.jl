@@ -1,46 +1,68 @@
-# Gold verification base — Layer 1 (parameter constants)
+# Gold verification base
 
-This directory holds externally sourced reference values used to verify
-SeqFold's thermodynamic constants. Layer 1 checks the parameter tables
-themselves against published sources, independently of any other
-implementation (in particular, not by copying `seqfold.py` output).
+This directory holds externally sourced reference values and checks used to
+verify SeqFold against published sources, independently of any other
+implementation (in particular, not by copying `seqfold.py` output). It is
+organised by verification layer:
+
+```text
+test/gold/
+  README.md                  this file
+  BASELINE.md                consolidated metrics, tolerances, provenance, gaps
+  layer1_constants/
+    data/                    extracted published constants (TSV)
+    extract/                 Python extractors from source files
+    checks/                  Julia gold checks (run standalone or via Pkg.test)
+  layer2_tm/
+    data/                    experimental Tm dataset (TSV)
+    extract/                 Owczarzy 2008 extractor
+    checks/                  Tm gold check
+  layer3_structure/
+    data/                    ArchiveII fixed subset (CSV)
+    extract/                 deterministic subset selector
+    checks/                  structure benchmark check
+```
 
 ## Files
 
-- `extract_nndb_turner2004.py` — converts the NNDB Turner 2004 plain-text
-  parameter files into `nndb_turner2004_rna.tsv`.
-- `nndb_turner2004_rna.tsv` — extracted RNA reference values (ΔG°37, ΔH°,
+- `layer1_constants/extract/extract_nndb_turner2004.py` — converts the NNDB Turner 2004 plain-text
+  parameter files into `layer1_constants/data/nndb_turner2004_rna.tsv`.
+- `layer1_constants/data/nndb_turner2004_rna.tsv` — extracted RNA reference values (ΔG°37, ΔH°,
   source table file), keyed in SeqFold's lookup format.
-- `check_nndb_turner2004.jl` — standalone check against
+- `layer1_constants/checks/check_nndb_turner2004.jl` — standalone check against
   `SeqFold.RNA_ENERGIES`.
-- `extract_santalucia2004.py` — converts the layout text of the
-  SantaLucia & Hicks (2004) paper PDF into `santalucia2004_dna.tsv`.
-- `santalucia2004_dna.tsv` — extracted DNA reference values (Tables 1–4,
+- `layer1_constants/extract/extract_santalucia2004.py` — converts the layout text of the
+  SantaLucia & Hicks (2004) paper PDF into `layer1_constants/data/santalucia2004_dna.tsv`.
+- `layer1_constants/data/santalucia2004_dna.tsv` — extracted DNA reference values (Tables 1–4,
   ΔG°37 and ΔH° where published), keyed in SeqFold's lookup format.
-- `check_santalucia2004_dna.jl` — standalone check against
+- `layer1_constants/checks/check_santalucia2004_dna.jl` — standalone check against
   `SeqFold.DNA_ENERGIES`.
-- `extract_santalucia_peyret2001.py` — extracts terminal mismatch Tables 2–3
-  from patent WO2001094611A2 into `santalucia_peyret2001_dna_terminal_mm.tsv`.
-- `check_santalucia_peyret2001.jl` — standalone check of
+- `layer1_constants/extract/extract_santalucia_peyret2001.py` — extracts terminal mismatch Tables 2–3
+  from patent WO2001094611A2 into `layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv`.
+- `layer1_constants/checks/check_santalucia_peyret2001.jl` — standalone check of
   `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
   inconsistency (`GG/CG`) separately.
-- `extract_owczarzy2008_tm.py` — extracts experimental DNA Tm values from
-  Tables 1 and S1 of Owczarzy et al. (2008) into `owczarzy2008_tm.tsv`.
-- `check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
+- `layer2_tm/extract/extract_owczarzy2008_tm.py` — extracts experimental DNA Tm values from
+  Tables 1 and S1 of Owczarzy et al. (2008) into `layer2_tm/data/owczarzy2008_tm.tsv`.
+- `layer2_tm/checks/check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
   experimental Tm data.
+- `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
+- `layer3_structure/extract/extract_archiveii_subset.py` — selects that subset from ArchiveII.
+- `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check.
 - `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
   provenance and known gaps before model/code changes.
 
 Run the checks standalone with:
 
 ```bash
-julia --project=. test/gold/check_nndb_turner2004.jl
-julia --project=. test/gold/check_santalucia2004_dna.jl
-julia --project=. test/gold/check_santalucia_peyret2001.jl
-julia --project=. test/gold/check_owczarzy2008_tm.jl
+julia --project=. test/gold/layer1_constants/checks/check_nndb_turner2004.jl
+julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
+julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
+julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
+julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 ```
 
-Both checks are also included in `test/runtests.jl` as the testset
+All gold checks are also included in `test/runtests.jl` as the testset
 `Gold parameter constants`, so `Pkg.test()` runs them automatically.
 
 ## RNA source and reproduction
@@ -61,8 +83,8 @@ Download the twelve `turner_2004_*.txt` files listed in `FILES` into a
 directory `RAW_DIR`, then:
 
 ```bash
-python3 test/gold/extract_nndb_turner2004.py RAW_DIR \
-    > test/gold/nndb_turner2004_rna.tsv
+python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
+    > test/gold/layer1_constants/data/nndb_turner2004_rna.tsv
 ```
 
 ### Covered RNA tables and key conventions
@@ -84,7 +106,7 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`check_nndb_turner2004.jl` checks **294** entries (including special hairpins and hairpin mismatch/end terms):
+`layer1_constants/checks/check_nndb_turner2004.jl` checks **294** entries (including special hairpins and hairpin mismatch/end terms):
 
 - max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**
@@ -108,8 +130,8 @@ UC Santa Cruz course mirror:
 
 ```bash
 pdftotext -layout SantaLucia-DNA-annurev.biophys2004.pdf layout.txt
-python3 test/gold/extract_santalucia2004.py layout.txt \
-    > test/gold/santalucia2004_dna.tsv
+python3 test/gold/layer1_constants/extract/extract_santalucia2004.py layout.txt \
+    > test/gold/layer1_constants/data/santalucia2004_dna.tsv
 ```
 
 Tables extracted:
@@ -123,7 +145,7 @@ Tables extracted:
 
 ### DNA result
 
-`check_santalucia2004_dna.jl` checks **140** entries with 0 failures:
+`layer1_constants/checks/check_santalucia2004_dna.jl` checks **140** entries with 0 failures:
 
 | Table | n | max \|ΔG°37\| | max \|ΔH°\| |
 |---|---:|---:|---:|
@@ -145,8 +167,8 @@ Patents: <https://patents.google.com/patent/WO2001094611A2/en>.
 
 ```bash
 curl -sL 'https://patents.google.com/patent/WO2001094611A2/en' -o patent.html
-python3 test/gold/extract_santalucia_peyret2001.py patent.html \
-    > test/gold/santalucia_peyret2001_dna_terminal_mm.tsv
+python3 test/gold/layer1_constants/extract/extract_santalucia_peyret2001.py patent.html \
+    > test/gold/layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv
 ```
 
 The Google Patents OCR occasionally mangles base letters in row labels; the
@@ -187,9 +209,9 @@ https://web.archive.org/web/20170116183945if_/http://pubs.acs.org/doi/suppl/10.1
 ```bash
 pdftotext -layout owczarzy2008.pdf owczarzy2008.txt
 pdftotext -layout owczarzy2008_si.pdf owczarzy2008_si.txt
-python3 test/gold/extract_owczarzy2008_tm.py \
+python3 test/gold/layer2_tm/extract/extract_owczarzy2008_tm.py \
     owczarzy2008.txt owczarzy2008_si.txt \
-    > test/gold/owczarzy2008_tm.tsv
+    > test/gold/layer2_tm/data/owczarzy2008_tm.tsv
 ```
 
 Data: blunt-ended non-self-complementary DNA duplexes, equal 1:1 strands,
@@ -249,10 +271,10 @@ Reference / provenance:
 - ArchiveII benchmark (Sloma & Mathews, 2016), 3,380 sequences (≤512 nt),
   as distributed in Q1Fold Zenodo record 10.5281/zenodo.24330964,
   `q1fold_data.zip` → `data/RNAstralign/ArchiveII_512.csv`.
-- `extract_archiveii_subset.py` selects a deterministic expanded 80-RNA subset
+- `layer3_structure/extract/extract_archiveii_subset.py` selects a deterministic expanded 80-RNA subset
   (25 tRNA ≤90 nt + 25 5S rRNA ≤125 nt + 25 SRP ≤120 nt + 5 16S rRNA ≤140 nt,
-  each group sorted by id and evenly strided) into `archiveii_subset80.csv`;
-  `check_archiveii_structure.jl` folds each sequence and compares the
+  each group sorted by id and evenly strided) into `layer3_structure/data/archiveii_subset80.csv`;
+  `layer3_structure/checks/check_archiveii_structure.jl` folds each sequence and compares the
   predicted dot-bracket with the accepted structure.
 
 Result (simplified SeqFold Turner model):

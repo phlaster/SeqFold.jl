@@ -15,8 +15,8 @@ snapshots of the ACS pages:
 Usage:
     pdftotext -layout owczarzy2008.pdf owczarzy2008.txt
     pdftotext -layout owczarzy2008_si.pdf owczarzy2008_si.txt
-    python3 test/gold/extract_owczarzy2008_tm.py owczarzy2008.txt owczarzy2008_si.txt \
-        > test/gold/owczarzy2008_tm.tsv
+    python3 test/gold/layer2_tm/extract/extract_owczarzy2008_tm.py owczarzy2008.txt owczarzy2008_si.txt \
+        > test/gold/layer2_tm/data/owczarzy2008_tm.tsv
 
 Conditions from the paper:
   - Total single strand concentration Ct = 2 ± 0.2 µM (equal 1:1 strands,

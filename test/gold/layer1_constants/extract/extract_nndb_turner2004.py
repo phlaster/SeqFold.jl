@@ -8,8 +8,8 @@ Reference: Mathews et al. (2004), PNAS 101:7287-7292 (Turner 2004 parameters)
 Download the turner_2004 parameter_tables/*.txt files from NNDB into a local
 directory, then run:
 
-    python3 test/gold/extract_nndb_turner2004.py RAW_DIR \
-        > test/gold/nndb_turner2004_rna.tsv
+    python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
+        > test/gold/layer1_constants/data/nndb_turner2004_rna.tsv
 
 The output keys follow the SeqFold / seqfold.py lookup conventions so the
 result can be compared directly against SeqFold.RNA_ENERGIES.
