@@ -238,6 +238,28 @@ Thresholds: MAE ≤ 1.0 °C, RMS ≤ 1.2 °C, max ≤ 3.0 °C.
   article; SeqFold implements the later Owczarzy 2004/2008 salt equations, so
   the 1998 26-duplex salt formula is not directly applicable to `tm`.
 
+## Layer 3: folding structure benchmark (ArchiveII)
+
+Reference / provenance:
+
+- ArchiveII benchmark (Sloma & Mathews, 2016), 3,380 sequences (≤512 nt),
+  as distributed in Q1Fold Zenodo record 10.5281/zenodo.24330964,
+  `q1fold_data.zip` → `data/RNAstralign/ArchiveII_512.csv`.
+- `extract_archiveii_subset.py` selects a deterministic 20-tRNA subset
+  (tRNA entries, length ≤ 80 nt, sorted by id, evenly strided) into
+  `archiveii_tRNA20.csv`; `check_archiveii_structure.jl` folds each sequence
+  and compares the predicted dot-bracket with the accepted structure.
+
+Result (simplified SeqFold Turner model):
+
+- mean sensitivity **0.401**, mean PPV **0.414**, mean F1 **0.407** on 20 tRNAs.
+
+This is a statistical regression benchmark, not a per-sequence exact oracle:
+the simplified model lacks coaxial stacking, full dangling-end/terminal-mismatch
+context, and RNA special hairpin loops. Regression floors are mean sensitivity,
+PPV and F1 ≥ 0.30. The full 3,380-sequence ArchiveII run is intentionally not
+part of the routine test suite for runtime reasons.
+
 ## Known differences / gaps (not failures)
 
 - **RNA special hairpin loops** (triloop/tetraloop/hexaloop bonuses) are in
