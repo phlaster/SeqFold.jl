@@ -2,7 +2,7 @@
 
 This directory holds externally sourced reference values used to verify
 SeqFold's thermodynamic constants. Layer 1 checks the parameter tables
-themselves against a published database, independently of any other
+themselves against published sources, independently of any other
 implementation (in particular, not by copying `seqfold.py` output).
 
 ## Files
@@ -10,11 +10,24 @@ implementation (in particular, not by copying `seqfold.py` output).
 - `extract_nndb_turner2004.py` — converts the NNDB Turner 2004 plain-text
   parameter files into `nndb_turner2004_rna.tsv`.
 - `nndb_turner2004_rna.tsv` — extracted RNA reference values (ΔG°37, ΔH°,
-  and the source table file), keyed in SeqFold's lookup format.
+  source table file), keyed in SeqFold's lookup format.
 - `check_nndb_turner2004.jl` — standalone check against
-  `SeqFold.RNA_ENERGIES` (run with `julia --project=.`).
+  `SeqFold.RNA_ENERGIES`.
+- `extract_santalucia2004.py` — converts the layout text of the
+  SantaLucia & Hicks (2004) paper PDF into `santalucia2004_dna.tsv`.
+- `santalucia2004_dna.tsv` — extracted DNA reference values (Tables 1–4,
+  ΔG°37 and ΔH° where published), keyed in SeqFold's lookup format.
+- `check_santalucia2004_dna.jl` — standalone check against
+  `SeqFold.DNA_ENERGIES`.
 
-## Source
+Run the checks with:
+
+```bash
+julia --project=. test/gold/check_nndb_turner2004.jl
+julia --project=. test/gold/check_santalucia2004_dna.jl
+```
+
+## RNA source and reproduction
 
 Nearest Neighbor Database (NNDB), Mathews lab:
 <https://rna.urmc.rochester.edu/NNDB/>
@@ -28,32 +41,30 @@ Parameter set: **RNA (Turner 2004)**, reference:
 
 Files downloaded 2026-12-16 from
 `https://rna.urmc.rochester.edu/NNDB/parameter_tables/turner_2004_rnastructure/`.
-
-To regenerate the TSV, download the twelve `turner_2004_*.txt` files listed
-in `FILES` of the extraction script into a directory `RAW_DIR`, then:
+Download the twelve `turner_2004_*.txt` files listed in `FILES` into a
+directory `RAW_DIR`, then:
 
 ```bash
 python3 test/gold/extract_nndb_turner2004.py RAW_DIR \
     > test/gold/nndb_turner2004_rna.tsv
-julia --project=. test/gold/check_nndb_turner2004.jl
 ```
 
-## Covered tables and key conventions
+### Covered RNA tables and key conventions
 
 | TSV `table` | SeqFold field | Rows | Notes |
 |---|---|---:|---|
 | `NN` | `RNA_NN` | 16 | canonical Watson–Crick/GU stacks |
-| `INTERNAL_MM` | `RNA_INTERNAL_MM` | 20 | non-canonical (GU-containing) stacks from the same NNDB stack table; SeqFold stores zero-filled entries for other keys |
+| `INTERNAL_MM` | `RNA_INTERNAL_MM` | 20 | non-canonical (GU-containing) stacks from the same NNDB stack table |
 | `TERMINAL_MM` | `RNA_TERMINAL_MM` | 96 | terminal mismatches |
 | `DE` | `RNA_DE` | 48 | dangling ends; NNDB lists both orientations |
 | `LOOP` | `RNA_{INTERNAL,BULGE,HAIRPIN}_LOOPS` | 85 | key `KIND:size` (sizes up to 30) |
-| `TRILOOP` / `TETRALOOP` / `HEXALOOP` | — | 22 | present in NNDB, not represented in the current SeqFold model (skipped by the check) |
+| `TRILOOP` / `TETRALOOP` / `HEXALOOP` | — | 22 | present in NNDB, not represented in the current model (skipped by the check) |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
 blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
-## Result
+### RNA result
 
 `check_nndb_turner2004.jl` checks **265** entries:
 
@@ -61,29 +72,73 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 - max |ΔH°| deviation: **0.0000 kcal/mol**
 - 0 failures
 
-Tolerances are set to the rounding of the NNDB tables (ΔG°37 and ΔH° to
-0.1 kcal/mol; SeqFold ΔH/ΔS also to 0.1): ΔG tolerance 0.08 kcal/mol,
-ΔH tolerance 0.11 kcal/mol.
+Tolerances cover the 0.1 kcal/mol rounding of NNDB (ΔG°37 tolerance
+0.08, ΔH tolerance 0.11 kcal/mol).
+
+## DNA source and reproduction
+
+Reference:
+
+> SantaLucia J Jr, Hicks D. (2004) The Thermodynamics of DNA Structural
+> Motifs. *Annu. Rev. Biophys. Biomol. Struct.* **33**, 415–440.
+> doi:10.1146/annurev.biophys.32.110601.141800
+
+The closed-access paper was retrieved from the Internet Archive copy of a
+UC Santa Cruz course mirror:
+
+<https://web.archive.org/web/20170811062725if_/https://classes.soe.ucsc.edu/bme207/Fall09/Lecture%201/SantaLucia-DNA-annurev.biophys2004.pdf>
+
+```bash
+pdftotext -layout SantaLucia-DNA-annurev.biophys2004.pdf layout.txt
+python3 test/gold/extract_santalucia2004.py layout.txt \
+    > test/gold/santalucia2004_dna.tsv
+```
+
+Tables extracted:
+
+| TSV `table` | SeqFold field | Rows | Source | Compared |
+|---|---|---:|---|---|
+| `NN` | `DNA_NN` (stacks + initiation/A-T penalty/symmetry) | 13 | Table 1, p. 420 | ΔG°37, ΔH° |
+| `INTERNAL_MM` | `DNA_INTERNAL_MM` | 48 | Table 2, p. 424 | ΔG°37 only (paper gives only ΔG°37) |
+| `DE` | `DNA_DE` | 32 | Table 3, p. 426 | ΔG°37, ΔH° |
+| `LOOP` | `DNA_{INTERNAL,BULGE,HAIRPIN}_LOOPS` | 47 | Table 4, p. 427 | ΔG°37, ΔH° (paper assumes loop ΔH°=0) |
+
+### DNA result
+
+`check_santalucia2004_dna.jl` checks **140** entries with 0 failures:
+
+| Table | n | max \|ΔG°37\| | max \|ΔH°\| |
+|---|---:|---:|---:|
+| NN (Table 1) | 13 | 0.0147 | 0.0000 |
+| INTERNAL_MM (Table 2) | 48 | 0.0629 | — (not published) |
+| DE (Table 3) | 32 | 0.0610 | 0.0000 |
+| LOOP (Table 4) | 47 | 0.0154 | 0.0000 |
+
+Tolerance for ΔG°37 is 0.08 kcal/mol (Table 2 rounds ΔG°37 to 0.01, while
+SeqFold stores ΔH/ΔS rounded to 0.1, propagating to ~0.03 kcal/mol; the
+largest observed deviation is 0.063 kcal/mol). ΔH° tolerance is 0.11.
 
 ## Known differences / gaps (not failures)
 
 - **RNA special hairpin loops** (triloop/tetraloop/hexaloop bonuses) are in
-  NNDB Turner 2004 but not in `SeqFold.RNA_ENERGIES`; this parity with
+  NNDB Turner 2004 but not in `SeqFold.RNA_ENERGIES`; parity with
   `seqfold.py` is a documented model gap.
 - **RNA multibranch parameters** in `src/rna.jl` are `(2.5, 0.1, 0.4, 2.0)`
   (Ward et al. 2017 linear refit, per `src/fold.jl` docstring), not the NNDB
   Turner 2004 values (`a=9.25`, `b=0.91`, `c=-0.63`, `strain=3.14`). This is
   intentional; validating it needs a separate reference.
-- **DNA tables are not validated against NNDB here.** NNDB's DNA section is
-  the *RNAstructure* DNA parameter set (Reuter & Mathews 2010), which uses
-  different loops/terminal-mismatch/dangle values from the parameter set
-  cited by SeqFold (`SantaLucia & Hicks 2004`, plus Allawi & SantaLucia,
-  Bommarito 2000, SantaLucia & Peyret 2001 for mismatch/dangle tables).
-  A comparison confirmed the DNA stack table differs in ΔH/ΔS from NNDB
-  DNA while matching SantaLucia & Hicks 2004, so NNDB DNA values must not be
-  used to change SeqFold's DNA constants. DNA gold extraction from the
-  primary papers is still to do.
-- **DNA loop tables** in `src/dna.jl` carry ΔH = 0 and encode only ΔG°37 via
-  ΔS (temperature dependence of DNA loop penalties is therefore absent by
-  construction). This should be kept in mind when validating at temperatures
-  other than 37 °C.
+- **NNDB's DNA section is not the SantaLucia & Hicks (2004) set.** It is the
+  RNAstructure DNA parameter set (Reuter & Mathews 2010), which differs from
+  SeqFold's declared sources in many values. NNDB DNA values must therefore
+  not be used to change SeqFold DNA constants; DNA is verified against the
+  primary SantaLucia & Hicks paper instead (see above).
+- **DNA tables still lacking a Layer-1 external reference:**
+  `DNA_TERMINAL_MM` (cited to SantaLucia & Peyret 2001 patent WO 01/94611),
+  `DNA_TRI_TETRA_LOOPS` (SantaLucia & Hicks 2004 supplementary material,
+  not in the main PDF), and `DNA_MULTIBRANCH` (also from the supplementary
+  material). `DNA_NN["init_G/C"] = (0,0)` is implicit (not a Table 1 row).
+- **DNA loop sizes not published in Table 4** (11, 13, 15, 17, 19, 21–24,
+  26–29) are filled by the paper's Jacobson–Stockmayer extrapolation
+  (Equation 7); they are not asserted by the Layer-1 TSV.
+- **DNA loop tables** carry ΔH = 0 and encode only ΔG°37 via ΔS, matching
+  the paper's assumption that loop enthalpy increments are zero.
