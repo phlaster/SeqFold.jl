@@ -25,9 +25,11 @@ Conditions from the paper:
   - Table 1: 18 duplexes x 9 Mg2+ concentrations.
   - Table S1: 74 duplexes x 7 Mg2+ concentrations + measured 1 M Na+ reference.
   - Table 1 + Table S1 form the 92-duplex / 680-measurement dataset of the paper.
+  - Table 4: 12 duplexes across Mg2+ (0-125 mM) and monovalent K+/Tris+ total
+    concentrations (1-1005 mM); 516 measurements.
 
 Output columns (tab separated):
-  seq  Mg_mM  Na_mM  Tris_mM  tm_exp_C  table
+  seq  Mg_mM  Na_mM  K_mM  Tris_mM  tm_exp_C  table
 """
 import re
 import sys
@@ -40,6 +42,54 @@ ROW_S1 = re.compile(r"^([ACGT]{8,})\s+((?:\d+\.\d+[a-z]?\s*){8})$")
 
 def tris_for_mg(mg):
     return 2.0 if mg <= 20.0 else 10.0
+
+
+def parse_table4(main_lines):
+    """Parse Table 4 mixed Mg2+/monovalent buffers.
+
+    [Mon+] is the total monovalent cation concentration (K+ and Tris+).
+    SeqFold's salt model only depends on total monovalent concentration, so
+    it is supplied as K+ (Na=0, Tris=0) in the output.
+    """
+    header_idx = next(
+        i for i, line in enumerate(main_lines)
+        if "[Mon+]" in line and "0 mM" in line and "125 mM" in line
+    )
+    stop_idx = next(
+        i for i, line in enumerate(main_lines[header_idx:], start=header_idx)
+        if line.strip().startswith("Table 5:")
+    )
+    rows = []
+    mgs = []
+    cur_seq = None
+    plus_mon = re.compile(r"^(\d+(?:\.\d+)?)\s*(mM|M)\b(.*)$")
+    for line in main_lines[header_idx:stop_idx]:
+        if "[Mon+]" in line and "0 mM" in line:
+            mgs = [
+                (float(m.group(1)), (m.start() + m.end()) / 2.0)
+                for m in re.finditer(r"(\d+(?:\.\d+)?)\s*mM", line)
+            ]
+            continue
+        m_seq = re.search(r"\(ODN\d+\)", line)
+        if m_seq:
+            sm = re.match(r"\s*([ACGT]{8,})", line)
+            if sm:
+                cur_seq = sm.group(1)
+            continue
+        if cur_seq is None or not mgs:
+            continue
+        m = plus_mon.match(line.strip())
+        if not m:
+            continue
+        mon_mm = float(m.group(1)) * (1000.0 if m.group(2) == "M" else 1.0)
+        rest = m.group(3)
+        # find positions relative to the original line
+        start_rest = line.find(rest)
+        for nm in re.finditer(r"\d+\.\d+", rest):
+            center = start_rest + (nm.start() + nm.end()) / 2.0
+            mg, _ = min(mgs, key=lambda item: abs(center - item[1]))
+            rows.append((cur_seq, mg, mon_mm, float(nm.group(0))))
+    return rows
 
 
 def main():
@@ -76,15 +126,17 @@ def main():
     if len(table_s1) != 74:
         raise SystemExit(f"Table S1: expected 74 rows, found {len(table_s1)}")
 
-    print("seq\tMg_mM\tNa_mM\tTris_mM\ttm_exp_C\ttable")
+    print("seq\tMg_mM\tNa_mM\tK_mM\tTris_mM\ttm_exp_C\ttable")
     for seq, nums in table1:
         for mg, tm_exp in zip(MG_TABLE1, nums, strict=True):
-            print(f"{seq}\t{mg}\t0\t{tris_for_mg(mg):g}\t{tm_exp}\tTable1")
+            print(f"{seq}\t{mg}\t0\t0\t{tris_for_mg(mg):g}\t{tm_exp}\tTable1")
     for seq, nums in table_s1:
         tm_1m_na = nums[0]
-        print(f"{seq}\t0\t1000\t0\t{tm_1m_na}\tTableS1_1MNa")
+        print(f"{seq}\t0\t1000\t0\t0\t{tm_1m_na}\tTableS1_1MNa")
         for mg, tm_exp in zip(MG_S1, nums[1:], strict=True):
-            print(f"{seq}\t{mg}\t0\t{tris_for_mg(mg):g}\t{tm_exp}\tTableS1")
+            print(f"{seq}\t{mg}\t0\t0\t{tris_for_mg(mg):g}\t{tm_exp}\tTableS1")
+    for seq, mg, mon_mm, tm_exp in parse_table4(main_lines):
+        print(f"{seq}\t{mg}\t0\t{mon_mm:g}\t0\t{tm_exp}\tTable4")
 
 
 if __name__ == "__main__":

@@ -188,23 +188,28 @@ python3 test/gold/extract_owczarzy2008_tm.py \
     > test/gold/owczarzy2008_tm.tsv
 ```
 
-Data: 92 blunt-ended non-self-complementary DNA duplexes, equal 1:1 strands,
-Ct = 2 ± 0.2 µM (1000 nM each in `MeltingConditions`), no KCl; 2 mM Tris-HCl
-for 0.5–20 mM Mg2+, 10 mM Tris-HCl for 50–600 mM Mg2+. Table 1 has 18 duplexes
-× 9 Mg2+ concentrations; Table S1 has 74 duplexes × 7 Mg2+ concentrations plus
-a measured 1 M Na+ reference (total 754 rows in the TSV; the two tables together
-form the paper's 92-duplex / 680-measurement Mg dataset).
+Data: blunt-ended non-self-complementary DNA duplexes, equal 1:1 strands,
+Ct = 2 ± 0.2 µM (1000 nM each in `MeltingConditions`). TABLE 1 and TABLE S1 have
+no KCl: 2 mM Tris-HCl for 0.5–20 mM Mg2+, 10 mM Tris-HCl for 50–600 mM Mg2+.
+Table 1 has 18 duplexes × 9 Mg2+ concentrations; Table S1 has 74 duplexes × 7
+Mg2+ concentrations plus a measured 1 M Na+ reference; Table 4 has 12 duplexes
+across Mg2+ (0–125 mM) and monovalent K+/Tris+ total concentrations
+(1–1005 mM). The TSV contains **1270 rows** (162 Table 1 + 518 Table S1 + 74
+Table S1 1 M Na+ + 516 Table 4). Table 4's total `[Mon+]` is passed to SeqFold
+as K+ (Tris=0) because the salt model depends on total monovalent cation
+concentration.
 
 ### Results
 
-Absolute `tm` prediction (all 754 points):
+Absolute `tm` prediction (all 1270 points):
 
 | subset | n | bias | MAE | RMS | max \|err\| |
 |---|---:|---:|---:|---:|---:|
 | Table 1 | 162 | +1.03 | 1.39 | 1.74 | 5.60 |
 | Table S1 Mg2+ | 518 | +0.90 | 1.55 | 2.05 | 5.70 |
 | Table S1 1 M Na+ | 74 | +0.91 | 1.65 | 2.14 | 6.00 |
-| **all** | **754** | **+0.93** | **1.52** | **1.99** | **6.00** |
+| Table 4 (mixed Mg2+/K+/Tris) | 516 | +1.25 | 1.66 | 2.03 | 5.90 |
+| **all** | **1270** | **+1.06** | **1.58** | **2.01** | **6.00** |
 
 Naive absolute prediction includes the nearest-neighbour model error (the paper
 cites a literature standard error of ~1.8 °C for perfectly matched duplexes),
@@ -221,14 +226,17 @@ accuracy (paper: average 0.5 °C, max 2.9 °C for the 680-point dataset):
 
 Thresholds: MAE ≤ 1.0 °C, RMS ≤ 1.2 °C, max ≤ 3.0 °C.
 
-### Layer 2 still to add
+### Salt-branch coverage notes
 
-- Table 4 of Owczarzy 2008 (12 duplexes across Mg2+ and K+/Tris mixtures): covers
-  the R = √[Mg2+]/[Mon+] = 0.22–6.0 branch of the salt correction, which Tables
-  1/S1 do not exercise (their R is >6).
-- Owczarzy et al. (2004), Biochemistry 43:3537 (92 duplexes, 69 mM–1.02 M Na+):
-  the monovalent-only sodium salt correction dataset.
-- SantaLucia (1998) salt dependence (26 duplexes, reported std 0.60 kcal/mol).
+- Tables 1/S1 have R = √[Mg2+]/[Mon+] > 6 (Mg-dominant branch); Table 4 covers
+  R = 0.22–6.0 (monovalent competition branch) and its 60 Mg2+=0 points
+  (MAE 1.84, RMS 2.28, max 4.8 °C) exercise the monovalent-only salt correction.
+- Owczarzy et al. (2004), Biochemistry 43:3537 PDF is closed access and no
+  repository copy was found; its monovalent sodium correction is however
+  exercised by the Mg2+=0 points of Table 4 (1–1005 mM monovalent).
+- SantaLucia (1998) reports only regression/parameter tables in its open PNAS
+  article; SeqFold implements the later Owczarzy 2004/2008 salt equations, so
+  the 1998 26-duplex salt formula is not directly applicable to `tm`.
 
 ## Known differences / gaps (not failures)
 

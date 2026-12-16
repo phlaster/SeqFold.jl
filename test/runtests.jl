@@ -74,7 +74,8 @@ end
     @test tmm_gold.max_dg_err <= 0.08
 
     tm_gold = GoldOwczarzy2008Tm.check(; verbose = false)
-    @test tm_gold.abs_overall.n == 754
+    @test tm_gold.abs_overall.n == 1270
+    @test length(tm_gold.abs_by_table["Table4"]) == 516
     @test tm_gold.salt.n == 518
     @test isempty(tm_gold.failures)
     @test tm_gold.abs_overall.mae <= 2.0

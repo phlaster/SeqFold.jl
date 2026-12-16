@@ -37,6 +37,7 @@ struct TmRow
     seq::String
     mg::Float64
     na::Float64
+    k::Float64
     tris::Float64
     tm_exp::Float64
     table::String
@@ -49,7 +50,7 @@ function read_rows()
         isempty(strip(line)) && continue
         startswith(line, "seq\t") && continue
         parts = split(line, '\t'; keepempty=true)
-        length(parts) == 6 || error("line $lineno: expected 6 columns")
+        length(parts) == 7 || error("line $lineno: expected 7 columns")
         push!(
             rows,
             TmRow(
@@ -58,7 +59,8 @@ function read_rows()
                 parse(Float64, parts[3]),
                 parse(Float64, parts[4]),
                 parse(Float64, parts[5]),
-                parts[6],
+                parse(Float64, parts[6]),
+                parts[7],
             ),
         )
     end
@@ -66,7 +68,7 @@ function read_rows()
 end
 
 conditions_for(row::TmRow) =
-    MeltingConditions(SEQ_CONC_NM, SEQ_CONC_NM, row.na, 0.0, row.tris, row.mg, 0.0)
+    MeltingConditions(SEQ_CONC_NM, SEQ_CONC_NM, row.na, row.k, row.tris, row.mg, 0.0)
 
 stats(errs) = (
     n = length(errs),
