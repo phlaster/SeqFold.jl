@@ -80,6 +80,23 @@ authoritative and self-contained:
   prove the package works across the supported range; verify with `juliaup` when
   unsure. Never bump `julia` compat as a side effect of a feature.
 
+## Gold verification base
+
+- `test/gold/` holds an independent gold base built from published primary
+  sources (NNDB, papers, patents, experimental datasets), not from `seqfold.py`
+  or Biopython. Start with `test/gold/README.md`; `test/gold/BASELINE.md`
+  records the current metrics, tolerances, provenance and known gaps.
+- `Pkg.test()` runs the gold checks automatically (`Gold parameter constants`).
+  Standalone check commands and source-extraction notes live in
+  `test/gold/README.md`; run the affected check directly while iterating.
+- Do not edit gold data, constants, tolerances or regression floors merely to
+  make a change pass. Strict Layer-1 constant checks and the salt-correction
+  check are literature contracts; Tm and ArchiveII metrics are statistical
+  baselines with documented regression floors.
+- Any scientific model change must run full `Pkg.test()` and report before/after
+  metrics against `test/gold/BASELINE.md`; update `BASELINE.md` (and extraction
+  notes) in the same commit when coverage or baseline metrics change.
+
 ## Commands
 
 ```bash

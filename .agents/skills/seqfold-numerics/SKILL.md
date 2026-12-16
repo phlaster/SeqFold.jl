@@ -10,10 +10,14 @@ The numbers are the product, so treat them as a contract.
 
 ## Sources of truth
 
-- DNA energies: SantaLucia 2004; RNA energies: Turner 2009.
+- DNA energies: SantaLucia & Hicks 2004; RNA energies: Turner 2004 (NNDB
+  Turner 2004 parameter tables, Mathews et al. 2004).
 - Salt correction: Owczarzy 2008.
 - `docs/src/citations.md` and the README list the authoritative references.
-- Cross-implementation reference: Python `seqfold` (the package this one
+- Independent gold base: `test/gold/README.md` and `test/gold/BASELINE.md`
+  (primary sources, tolerances and current baseline metrics). Prefer this over
+  cross-implementation comparisons.
+- Secondary cross-check only: Python `seqfold` (the package this one
   reimplements) and Biopython `Bio.SeqUtils.MeltingTemp.Tm_NN`.
 
 ## Rules for changes
@@ -36,6 +40,10 @@ The numbers are the product, so treat them as a contract.
 6. `tm` caching (`tm_cache`, `dg_cache`, `gc_cache`) must agree with the direct
    call within the tolerances the tests already assert — verify both caches when
    touching either implementation.
+7. After changing constants, salt equations or folding recurrences/parameters,
+   run the gold checks in `Pkg.test()` and report the before/after metrics from
+   `test/gold/BASELINE.md`; never adjust gold expectations or regression floors
+   to hide a regression.
 
 ## Verification
 
