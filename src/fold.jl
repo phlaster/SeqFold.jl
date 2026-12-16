@@ -622,11 +622,13 @@ function _hairpin(seq, i, j, temp, emap)::Float64
         return _d_g(d_h, d_s, temp)
     end
 
+    is_rna = emap.COMPLEMENT['A'] == 'U'
+
     # --- Initialize Energy ---
     d_g::Float64 = 0.0
 
     if !isempty(emap.TRI_TETRA_LOOPS) && haskey(emap.TRI_TETRA_LOOPS, hairpin)
-        # it's a pre-known hairpin with known value
+        # it's a pre-known hairpin with known value (DNA additive correction)
         d_h, d_s = emap.TRI_TETRA_LOOPS[hairpin]
         d_g = _d_g(d_h, d_s, temp)
     end
@@ -648,10 +650,55 @@ function _hairpin(seq, i, j, temp, emap)::Float64
          d_g += _d_g(d_h, d_s, temp)
     end
 
-    # --- Special AT Closing Penalty (SantaLucia 2004) ---
-    # Add penalty if loop length is exactly 3 and closing pair involves 'A'
-    if hairpin_len == 3 && (first(hairpin) == 'A' || last(hairpin) == 'A')
-        d_g += 0.5 # kcal/mol
+    if is_rna
+        first_base = first(hairpin)
+        last_base = last(hairpin)
+        loop_seq = SubString(hairpin, 2, length(hairpin) - 1)
+
+        # AU/GU closing-pair end penalty (NNDB per AU/GU end: +0.45 kcal/mol)
+        closes_au_gu = (first_base == 'A' && last_base == 'U') ||
+                       (first_base == 'U' && last_base == 'A') ||
+                       (first_base == 'G' && last_base == 'U') ||
+                       (first_base == 'U' && last_base == 'G')
+        if closes_au_gu
+            d_h, d_s = RNA_HAIRPIN_AU_GU_END_PENALTY
+            d_g += _d_g(d_h, d_s, temp)
+        end
+
+        if hairpin_len == 3
+            if all(==('C'), loop_seq)
+                d_h, d_s = RNA_HAIRPIN_C3_PENALTY
+                d_g += _d_g(d_h, d_s, temp)
+            end
+        elseif hairpin_len > 3
+            first_mismatch = string(hairpin[2], hairpin[end - 1])
+            if first_mismatch == "UU" || first_mismatch == "GA"
+                d_h, d_s = RNA_HAIRPIN_MISMATCH_UU_GA
+                d_g += _d_g(d_h, d_s, temp)
+            elseif first_mismatch == "GG"
+                d_h, d_s = RNA_HAIRPIN_MISMATCH_GG
+                d_g += _d_g(d_h, d_s, temp)
+            end
+
+            if first_base == 'G' && last_base == 'U' && first_mismatch == "GG"
+                d_h, d_s = RNA_HAIRPIN_SPECIAL_GU_CLOSURE
+                d_g += _d_g(d_h, d_s, temp)
+            end
+
+            if all(==('C'), loop_seq)
+                na, sa = RNA_HAIRPIN_ALL_C_A
+                nb, sb = RNA_HAIRPIN_ALL_C_B
+                d_h = na * hairpin_len + nb
+                d_s = sa * hairpin_len + sb
+                d_g += _d_g(d_h, d_s, temp)
+            end
+        end
+    else
+        # --- Special AT Closing Penalty (SantaLucia 2004, DNA) ---
+        # Add penalty if loop length is exactly 3 and closing pair involves 'A'
+        if hairpin_len == 3 && (first(hairpin) == 'A' || last(hairpin) == 'A')
+            d_g += 0.5 # kcal/mol
+        end
     end
 
     return d_g

@@ -29,6 +29,9 @@ FILES = {
     "loop_dg": "turner_2004_loop_dg.txt",
     "loop_dh": "turner_2004_loop_dh.txt",
     "special_hp": "turner_2004_special_hairpin.htm",
+    "hairpin_mm": "turner_2004_hairpin_mismatch.htm",
+    "wc_html": "turner_2004_watson_crick_stack.htm",
+    "gu_html": "turner_2004_gu_pair.htm",
 }
 
 
@@ -161,6 +164,44 @@ def emit(table, key, dg, dh, src):
     print(f"RNA\t{table}\t{key}\t{dg}\t{dh}\t{src}")
 
 
+def first_float(text):
+    m = re.search(r"[+\-–−]?\d+\.\d+", text)
+    if not m:
+        return None
+    token = m.group(0).replace("–", "-").replace("−", "-").replace("+", "")
+    return float(token)
+
+
+def parse_numeric_html_table(path):
+    """Extract label, first dG, first dH from simple <tr><td> tables."""
+    with open(path, encoding="utf-8") as fh:
+        page = fh.read()
+    rows = []
+    for tr in re.findall(r"<tr>(.*?)</tr>", page, re.S):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+        if len(cells) < 3:
+            continue
+        cleaned = [
+            re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+            for c in cells
+        ]
+        dg = first_float(cleaned[1])
+        dh = first_float(cleaned[2])
+        if dg is not None and dh is not None:
+            rows.append((cleaned[0], dg, dh))
+    return rows
+
+
+HAIRPIN_MM_KEYS = {
+    "UU or GA first mismatch": "UU_GA",
+    "GG first mismatch": "GG",
+    "special GU closure": "SPECIAL_GU_CLOSURE",
+    "C3 loop": "C3_LOOP",
+    "All-C loop, A": "ALL_C_A",
+    "All-C loop, B": "ALL_C_B",
+}
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: extract_nndb_turner2004.py RAW_DIR")
@@ -198,6 +239,23 @@ def main():
     # Special hairpin loops: total loop dG37 and dH from NNDB special table.
     for seq, (dg, dh) in parse_special_hairpin(files["special_hp"]).items():
         emit("SPECIAL_HAIRPIN", seq, dg, dh, FILES["special_hp"])
+
+    # Hairpin first-mismatch / C3 / all-C penalties.
+    for label, dg, dh in parse_numeric_html_table(files["hairpin_mm"]):
+        key = HAIRPIN_MM_KEYS.get(label.replace("  ", " "))
+        if key is not None:
+            emit("HAIRPIN_MISMATCH", key, dg, dh, FILES["hairpin_mm"])
+
+    # AU and GU helix-end penalties (both tables share the same values).
+    end_penalties = {}
+    for fkey, label in [("wc_html", "Per AU end"), ("gu_html", "Per GU end")]:
+        for row_label, dg, dh in parse_numeric_html_table(files[fkey]):
+            if row_label == label:
+                end_penalties[label] = (dg, dh)
+    if len(end_penalties) != 2 or len(set(end_penalties.values())) != 1:
+        raise SystemExit(f"unexpected AU/GU end penalties: {end_penalties}")
+    dg, dh = next(iter(end_penalties.values()))
+    emit("END_PENALTY", "AU_GU_END", dg, dh, FILES["wc_html"])
 
 
 if __name__ == "__main__":

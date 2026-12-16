@@ -285,3 +285,10 @@ RNA	SPECIAL_HAIRPIN	ACAGUGCU	2.9	-12.8	turner_2004_special_hairpin.htm
 RNA	SPECIAL_HAIRPIN	ACAGUGAU	3.6	-11.4	turner_2004_special_hairpin.htm
 RNA	SPECIAL_HAIRPIN	ACAGUGUU	1.8	-15.4	turner_2004_special_hairpin.htm
 RNA	SPECIAL_HAIRPIN	ACAGUACU	2.8	-16.8	turner_2004_special_hairpin.htm
+RNA	HAIRPIN_MISMATCH	UU_GA	-0.9	-5.8	turner_2004_hairpin_mismatch.htm
+RNA	HAIRPIN_MISMATCH	GG	-0.8	0.0	turner_2004_hairpin_mismatch.htm
+RNA	HAIRPIN_MISMATCH	SPECIAL_GU_CLOSURE	-2.2	-14.8	turner_2004_hairpin_mismatch.htm
+RNA	HAIRPIN_MISMATCH	C3_LOOP	1.5	18.6	turner_2004_hairpin_mismatch.htm
+RNA	HAIRPIN_MISMATCH	ALL_C_A	0.3	3.4	turner_2004_hairpin_mismatch.htm
+RNA	HAIRPIN_MISMATCH	ALL_C_B	1.6	7.6	turner_2004_hairpin_mismatch.htm
+RNA	END_PENALTY	AU_GU_END	0.45	3.72	turner_2004_watson_crick_stack.htm

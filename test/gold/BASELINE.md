@@ -23,7 +23,7 @@ julia --project=. test/gold/check_archiveii_structure.jl
 
 | Check | Source | Entries | Result | Max deviation |
 |---|---|---:|---|---|
-| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 287 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 294 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
 | DNA Tables 1–4 | SantaLucia & Hicks (2004) | 140 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
 | DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
 
@@ -72,6 +72,14 @@ max 4.8 °C.
 Layer 2 gaps: Owczarzy 2004 PDF closed/unavailable; SantaLucia 1998 open
 PNAS has no raw Tm table and its salt formula is superseded in `tm.jl`.
 
+## Implemented model improvements since baseline
+
+- RNA special hairpins (triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°).
+- RNA AU/GU helix-end penalty, UU/GA and GG first-mismatch bonuses, special
+  GU closure, C3 and all-C loop penalties.
+- ArchiveII expanded subset F1 improved from 0.406 to 0.419 (sens 0.385→0.397,
+  PPV 0.431→0.448).
+
 ## Layer 3 — folding structure benchmark (ArchiveII)
 
 Deterministic expanded subset `archiveii_subset80.csv`: 25 tRNA (≤90 nt) +
@@ -81,9 +89,9 @@ Deterministic expanded subset `archiveii_subset80.csv`: 25 tRNA (≤90 nt) +
 | Metric | Baseline |
 |---|---:|
 | n sequences | 80 |
-| mean sensitivity | 0.385 |
-| mean PPV | 0.431 |
-| mean F1 | 0.406 |
+| mean sensitivity | 0.397 |
+| mean PPV | 0.448 |
+| mean F1 | 0.419 |
 
 Regression floors: mean sensitivity, PPV and F1 ≥ 0.30 (floor only, not a
 quality target). Baseline is limited by SeqFold's simplified model relative to

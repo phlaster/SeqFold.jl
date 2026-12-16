@@ -43,6 +43,18 @@ function loop_value(emap, key::AbstractString)
     error("unknown loop kind: $kind")
 end
 
+const HAIRPIN_MM_TABLE = Dict(
+    "UU_GA" => SeqFold.RNA_HAIRPIN_MISMATCH_UU_GA,
+    "GG" => SeqFold.RNA_HAIRPIN_MISMATCH_GG,
+    "SPECIAL_GU_CLOSURE" => SeqFold.RNA_HAIRPIN_SPECIAL_GU_CLOSURE,
+    "C3_LOOP" => SeqFold.RNA_HAIRPIN_C3_PENALTY,
+    "ALL_C_A" => SeqFold.RNA_HAIRPIN_ALL_C_A,
+    "ALL_C_B" => SeqFold.RNA_HAIRPIN_ALL_C_B,
+)
+const END_PENALTY_TABLE = Dict(
+    "AU_GU_END" => SeqFold.RNA_HAIRPIN_AU_GU_END_PENALTY,
+)
+
 function check(; verbose::Bool = true)
     path = joinpath(@__DIR__, "nndb_turner2004_rna.tsv")
     emap = SeqFold.RNA_ENERGIES
@@ -63,6 +75,16 @@ function check(; verbose::Bool = true)
 
         if table == "LOOP"
             dh_ours, ds_ours = loop_value(emap, key)
+        elseif table == "HAIRPIN_MISMATCH"
+            if !haskey(HAIRPIN_MM_TABLE, key)
+                error("line $lineno: unknown HAIRPIN_MISMATCH key $key")
+            end
+            dh_ours, ds_ours = HAIRPIN_MM_TABLE[key]
+        elseif table == "END_PENALTY"
+            if !haskey(END_PENALTY_TABLE, key)
+                error("line $lineno: unknown END_PENALTY key $key")
+            end
+            dh_ours, ds_ours = END_PENALTY_TABLE[key]
         else
             d = get_table(emap, table)
             d === nothing && error("line $lineno: unknown table $table")

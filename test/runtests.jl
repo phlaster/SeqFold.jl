@@ -59,7 +59,7 @@ end
 
 @testset "Gold parameter constants" begin
     rna_gold = GoldNNDBTurner2004.check(; verbose = false)
-    @test rna_gold.checked == 287
+    @test rna_gold.checked == 294
     @test isempty(rna_gold.failures)
     @test rna_gold.max_dg_err <= 0.08
 

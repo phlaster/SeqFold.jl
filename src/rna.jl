@@ -788,6 +788,16 @@ Special hairpin loop stabilities (total loop ΔG°37 / ΔH°) for RNA:
   closing-pair+loop sequence; they replace the generic loop initiation and
   terminal-mismatch terms.
 """
+# Additional Turner 2004 / NNDB hairpin parameters (ΔH kcal/mol, ΔS e.u.)
+# Source: NNDB turner_2004_hairpin_mismatch.htm and Watson-Crick/GU end penalties.
+const RNA_HAIRPIN_AU_GU_END_PENALTY = (3.72, 10.5)
+const RNA_HAIRPIN_MISMATCH_UU_GA = (-5.8, -15.8)
+const RNA_HAIRPIN_MISMATCH_GG = (0.0, 2.6)
+const RNA_HAIRPIN_SPECIAL_GU_CLOSURE = (-14.8, -40.6)
+const RNA_HAIRPIN_C3_PENALTY = (18.6, 55.1)
+const RNA_HAIRPIN_ALL_C_A = (3.4, 10.0)
+const RNA_HAIRPIN_ALL_C_B = (7.6, 19.3)
+
 const RNA_SPECIAL_HAIRPIN_LOOPS = BpEnergy((
     "CAACG" => (23.7, 54.5),
     "GUUAC" => (10.8, 12.6),
