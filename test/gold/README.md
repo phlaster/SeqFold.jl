@@ -28,6 +28,8 @@ implementation (in particular, not by copying `seqfold.py` output).
   Tables 1 and S1 of Owczarzy et al. (2008) into `owczarzy2008_tm.tsv`.
 - `check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
   experimental Tm data.
+- `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
+  provenance and known gaps before model/code changes.
 
 Run the checks standalone with:
 

@@ -1,0 +1,104 @@
+# SeqFold.jl gold baseline
+
+Status snapshot of the independent gold base on branch
+`gold-verification-base` (source code unchanged; verification data/tests only).
+Use this file as the reference baseline before any model or performance work.
+
+## How to reproduce
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.test()'   # runs all checks below
+# standalone checks:
+julia --project=. test/gold/check_nndb_turner2004.jl
+julia --project=. test/gold/check_santalucia2004_dna.jl
+julia --project=. test/gold/check_santalucia_peyret2001.jl
+julia --project=. test/gold/check_owczarzy2008_tm.jl
+julia --project=. test/gold/check_archiveii_structure.jl
+```
+
+`Pkg.test()` summary at this baseline: `Gold parameter constants 19/19`,
+`Aqua.jl 11/11`, `JET.jl 1/1`, remaining package test suites pass.
+
+## Layer 1 — thermodynamic constants
+
+| Check | Source | Entries | Result | Max deviation |
+|---|---|---:|---|---|
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 265 | 0 failures | ΔG°37 0.0152 kcal/mol; ΔH° 0.0 |
+| DNA Tables 1–4 | SantaLucia & Hicks (2004) | 140 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
+| DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
+
+DNA Table 1–4 split: NN/initiation 13 (max |ΔG°37| 0.0147),
+internal mismatches 48 (0.0629), dangling ends 32 (0.0610),
+loops 47 (0.0154). Tolerances: ΔG°37 ≤ 0.08 kcal/mol,
+ΔH° ≤ 0.11 kcal/mol (table rounding; ΔS stored to 0.1 e.u.).
+
+RNA special hairpins: 22 triloop/tetraloop/hexaloop values are in the NNDB TSV
+but not implemented in `SeqFold.RNA_ENERGIES` (seqfold.py parity gap).
+
+Known residual gaps:
+- `DNA_TRI_TETRA_LOOPS` and `DNA_MULTIBRANCH`: SantaLucia & Hicks (2004)
+  supplementary PDF not archived/accessible.
+- `GG/CG` terminal mismatch: patent prints inconsistent ΔH/ΔS/ΔG°37
+  (−0.7/−19.2/−0.96); SeqFold currently carries (−0.7, −19.2), yielding
+  +5.25 kcal/mol instead of −0.96. Documented and skipped in gold check.
+- RNA multibranch `(2.5, 0.1, 0.4, 2.0)`: provenance not published in
+  Ward et al. 2017; unverified.
+- DNA extrapolated loop sizes not in Table 4: 35/39 within 0.1 kcal/mol of
+  Equation 7 (max 0.234 kcal/mol, `INTERNAL:13`); not asserted.
+
+## Layer 2 — experimental Tm (Owczarzy et al., Biochemistry 2008)
+
+1270 rows from Tables 1, S1 and 4 (92 duplexes; Ct = 2 µM total;
+Mg2+ buffers with 2/10 mM Tris; mixed Mg/K/Tris in Table 4).
+
+Absolute `SeqFold.tm` predictions:
+
+| Subset | n | bias | MAE | RMS | max \|err\| |
+|---|---:|---:|---:|---:|---:|
+| Table 1 | 162 | +1.03 | 1.39 | 1.74 | 5.60 |
+| Table S1 Mg2+ | 518 | +0.90 | 1.55 | 2.05 | 5.70 |
+| Table S1 1 M Na+ | 74 | +0.91 | 1.65 | 2.14 | 6.00 |
+| Table 4 mixed | 516 | +1.25 | 1.66 | 2.03 | 5.90 |
+| **All** | **1270** | **+1.06** | **1.58** | **2.01** | **6.00** |
+
+Regression bounds: absolute MAE ≤ 2.0 °C, RMS ≤ 2.5 °C, max ≤ 7.0 °C
+(nearest-neighbour prediction standard error ~1.8 °C).
+
+Salt-correction-only check (Table S1, n=518, using measured 1 M Na+ as
+reference): MAE 0.42 °C, RMS 0.55 °C, max 2.78 °C — reproduces the paper's
+reported 0.5 °C average / 2.9 °C max accuracy. Bounds: MAE ≤ 1.0, RMS ≤ 1.2,
+max ≤ 3.0 °C.
+
+Table 4 Mg2+=0 subset (n=60, monovalent branch): MAE 1.84, RMS 2.28,
+max 4.8 °C.
+
+Layer 2 gaps: Owczarzy 2004 PDF closed/unavailable; SantaLucia 1998 open
+PNAS has no raw Tm table and its salt formula is superseded in `tm.jl`.
+
+## Layer 3 — folding structure benchmark (ArchiveII)
+
+Deterministic subset `archiveii_subset30.csv`: 20 tRNA (≤80 nt) + 10 5S rRNA
+(≤120 nt) from ArchiveII (Sloma & Mathews, 2016; Q1Fold Zenodo record
+10.5281/zenodo.24330964).
+
+| Metric | Baseline |
+|---|---:|
+| n sequences | 30 |
+| mean sensitivity | 0.392 |
+| mean PPV | 0.416 |
+| mean F1 | 0.403 |
+
+Regression floors: mean sensitivity, PPV and F1 ≥ 0.30 (floor only, not a
+quality target). Baseline is limited by SeqFold's simplified model relative to
+full Turner/RNAstructure (missing/approximated coaxial stacking, dangling-end
+context, special hairpins, AU/GU closure terms, etc.).
+
+## Baseline interpretation
+
+- Layer 1 and salt-correction Layer 2 are strict literature checks: any failure
+  is a correctness regression.
+- Absolute Tm and ArchiveII structure metrics are statistical baselines for
+  future model improvements; thresholds are regression floors derived from
+  published accuracy or stored below the baseline, not tuned constants.
+- No source constants or algorithms are to be changed to raise metrics without
+  new literature evidence and an explicit decision.
