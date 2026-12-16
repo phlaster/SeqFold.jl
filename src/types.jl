@@ -14,6 +14,7 @@ mutable struct Energies
     NN::BpEnergy
     TERMINAL_MM::BpEnergy
     TRI_TETRA_LOOPS::BpEnergy
+    SPECIAL_HAIRPIN_LOOPS::BpEnergy
     
     function Energies(
         bulge_loops::LoopEnergy,
@@ -25,7 +26,8 @@ mutable struct Energies
         internal_mm::BpEnergy,
         nn::BpEnergy,
         terminal_mm::BpEnergy,
-        tri_tetra_loops::BpEnergy=BpEnergy()
+        tri_tetra_loops::BpEnergy=BpEnergy(),
+        special_hairpin_loops::BpEnergy=BpEnergy()
     )
         return new(
             bulge_loops,
@@ -37,7 +39,8 @@ mutable struct Energies
             internal_mm,
             nn,
             terminal_mm,
-            tri_tetra_loops
+            tri_tetra_loops,
+            special_hairpin_loops
         )
     end
 end

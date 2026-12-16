@@ -23,7 +23,7 @@ julia --project=. test/gold/check_archiveii_structure.jl
 
 | Check | Source | Entries | Result | Max deviation |
 |---|---|---:|---|---|
-| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 265 | 0 failures | ΔG°37 0.0152 kcal/mol; ΔH° 0.0 |
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 287 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
 | DNA Tables 1–4 | SantaLucia & Hicks (2004) | 140 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
 | DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
 
@@ -31,9 +31,6 @@ DNA Table 1–4 split: NN/initiation 13 (max |ΔG°37| 0.0147),
 internal mismatches 48 (0.0629), dangling ends 32 (0.0610),
 loops 47 (0.0154). Tolerances: ΔG°37 ≤ 0.08 kcal/mol,
 ΔH° ≤ 0.11 kcal/mol (table rounding; ΔS stored to 0.1 e.u.).
-
-RNA special hairpins: 22 triloop/tetraloop/hexaloop values are in the NNDB TSV
-but not implemented in `SeqFold.RNA_ENERGIES` (seqfold.py parity gap).
 
 Known residual gaps:
 - `DNA_TRI_TETRA_LOOPS` and `DNA_MULTIBRANCH`: SantaLucia & Hicks (2004)

@@ -14,8 +14,9 @@ directory, then run:
 The output keys follow the SeqFold / seqfold.py lookup conventions so the
 result can be compared directly against SeqFold.RNA_ENERGIES.
 """
-import contextlib
+import html
 import os
+import re
 import sys
 
 FILES = {
@@ -27,10 +28,7 @@ FILES = {
     "de_dh": "turner_2004_dangle_dh.txt",
     "loop_dg": "turner_2004_loop_dg.txt",
     "loop_dh": "turner_2004_loop_dh.txt",
-    "tri_dg": "turner_2004_triloop_dg.txt",
-    "tri_dh": "turner_2004_triloop_dh.txt",
-    "tetra_dg": "turner_2004_tetraloop_dg.txt",
-    "hexa_dg": "turner_2004_hexaloop_dg.txt",
+    "special_hp": "turner_2004_special_hairpin.htm",
 }
 
 
@@ -137,16 +135,25 @@ def parse_loops(path):
     return out
 
 
-def parse_special(path):
+def parse_special_hairpin(path):
+    """Parse turner_2004_special_hairpin.htm: sequence, dG37, dH."""
+    with open(path, encoding="utf-8") as fh:
+        page = fh.read()
     out = {}
-    for line in read_lines(path):
-        s = line.strip()
-        if not s or s.startswith("#"):
+    for tr in re.findall(r"<tr>(.*?)</tr>", page, re.S):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+        if len(cells) != 3:
             continue
-        parts = s.split()
-        if len(parts) >= 2:
-            with contextlib.suppress(ValueError):
-                out[parts[0]] = float(parts[1])
+        cells = [
+            re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+            for c in cells
+        ]
+        seq = cells[0].upper().replace(" ", "")
+        if not re.fullmatch(r"[ACGU]+", seq):
+            continue
+        dg = float(cells[1].replace("\u2212", "-").replace("\u2013", "-").replace("+", ""))
+        dh = float(cells[2].replace("\u2212", "-").replace("\u2013", "-").replace("+", ""))
+        out[seq] = (dg, dh)
     return out
 
 
@@ -188,16 +195,9 @@ def main():
     for k, dg in loop_dg.items():
         emit("LOOP", k, dg, loop_dh.get(k), FILES["loop_dg"])
 
-    # Special hairpin loops (documented but not used by the current model).
-    for table, dgfile, dhfile in [
-        ("TRILOOP", "tri_dg", "tri_dh"),
-        ("TETRALOOP", "tetra_dg", None),
-        ("HEXALOOP", "hexa_dg", None),
-    ]:
-        dgmap = parse_special(files[dgfile])
-        dhmap = parse_special(files[dhfile]) if dhfile else {}
-        for k, dg in dgmap.items():
-            emit(table, k, dg, dhmap.get(k), FILES[dgfile])
+    # Special hairpin loops: total loop dG37 and dH from NNDB special table.
+    for seq, (dg, dh) in parse_special_hairpin(files["special_hp"]).items():
+        emit("SPECIAL_HAIRPIN", seq, dg, dh, FILES["special_hp"])
 
 
 if __name__ == "__main__":

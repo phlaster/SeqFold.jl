@@ -74,7 +74,7 @@ python3 test/gold/extract_nndb_turner2004.py RAW_DIR \
 | `TERMINAL_MM` | `RNA_TERMINAL_MM` | 96 | terminal mismatches |
 | `DE` | `RNA_DE` | 48 | dangling ends; NNDB lists both orientations |
 | `LOOP` | `RNA_{INTERNAL,BULGE,HAIRPIN}_LOOPS` | 85 | key `KIND:size` (sizes up to 30) |
-| `TRILOOP` / `TETRALOOP` / `HEXALOOP` | — | 22 | present in NNDB, not represented in the current model (skipped by the check) |
+| `SPECIAL_HAIRPIN` | `RNA_SPECIAL_HAIRPIN_LOOPS` | 22 | triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°; replaces generic loop terms |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
@@ -82,9 +82,9 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`check_nndb_turner2004.jl` checks **265** entries:
+`check_nndb_turner2004.jl` checks **287** entries (including special hairpins):
 
-- max |ΔG°37| deviation: **0.0152 kcal/mol** (table rounding)
+- max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**
 - 0 failures
 
@@ -266,9 +266,6 @@ part of the routine test suite for runtime reasons.
 
 ## Known differences / gaps (not failures)
 
-- **RNA special hairpin loops** (triloop/tetraloop/hexaloop bonuses) are in
-  NNDB Turner 2004 but not in `SeqFold.RNA_ENERGIES`; parity with
-  `seqfold.py` is a documented model gap.
 - **RNA multibranch parameters** in `src/rna.jl` are `(2.5, 0.1, 0.4, 2.0)`
   (Ward et al. 2017 linear refit, per `src/fold.jl` docstring), not the NNDB
   Turner 2004 values (`a=9.25`, `b=0.91`, `c=-0.63`, `strain=3.14`). This is

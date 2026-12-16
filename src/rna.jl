@@ -781,6 +781,38 @@ for k in collect(keys(RNA_DE))
     end
 end
 
+"""
+Special hairpin loop stabilities (total loop ΔG°37 / ΔH°) for RNA:
+- Turner 2004 / NNDB `turner_2004_special_hairpin.htm` (triloops, tetraloops,
+  hexaloops). Values are total hairpin-loop energies keyed by the full
+  closing-pair+loop sequence; they replace the generic loop initiation and
+  terminal-mismatch terms.
+"""
+const RNA_SPECIAL_HAIRPIN_LOOPS = BpEnergy((
+    "CAACG" => (23.7, 54.5),
+    "GUUAC" => (10.8, 12.6),
+    "CUACGG" => (-10.7, -43.5),
+    "CUCCGG" => (-12.9, -50.3),
+    "CUUCGG" => (-15.3, -61.3),
+    "CUUUGG" => (-6.8, -33.9),
+    "CCAAGG" => (-10.3, -43.8),
+    "CCCAGG" => (-8.9, -39.7),
+    "CCGAGG" => (-6.6, -32.6),
+    "CCUAGG" => (-3.5, -23.2),
+    "CCACGG" => (-3.3, -22.6),
+    "CCGCGG" => (-7.5, -35.8),
+    "CCUCGG" => (-13.9, -52.9),
+    "CUAAGG" => (-7.6, -36.1),
+    "CUCAGG" => (-6.6, -33.2),
+    "CUUAGG" => (-6.2, -31.3),
+    "CUGCGG" => (-10.7, -43.5),
+    "CAACGG" => (6.9, 4.5),
+    "ACAGUGCU" => (-12.8, -50.6),
+    "ACAGUGAU" => (-11.4, -48.4),
+    "ACAGUGUU" => (-15.4, -55.5),
+    "ACAGUACU" => (-16.8, -63.2),
+))
+
 const RNA_ENERGIES = Energies(
     RNA_BULGE_LOOPS,
     RNA_COMPLEMENT,
@@ -792,4 +824,5 @@ const RNA_ENERGIES = Energies(
     RNA_NN,
     RNA_TERMINAL_MM,
     BpEnergy(),
+    RNA_SPECIAL_HAIRPIN_LOOPS,
 )

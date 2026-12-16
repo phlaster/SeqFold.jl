@@ -616,6 +616,12 @@ function _hairpin(seq, i, j, temp, emap)::Float64
         throw(ErrorException("Hairpin terminal pair does not match complement rules."))
     end
 
+    # --- Special tabulated hairpin loop (total loop stability) ---
+    if !isempty(emap.SPECIAL_HAIRPIN_LOOPS) && haskey(emap.SPECIAL_HAIRPIN_LOOPS, hairpin)
+        d_h, d_s = emap.SPECIAL_HAIRPIN_LOOPS[hairpin]
+        return _d_g(d_h, d_s, temp)
+    end
+
     # --- Initialize Energy ---
     d_g::Float64 = 0.0
 

@@ -26,6 +26,7 @@ function get_table(emap, table::AbstractString)
     table == "INTERNAL_MM" && return emap.INTERNAL_MM
     table == "TERMINAL_MM" && return emap.TERMINAL_MM
     table == "DE" && return emap.DE
+    table == "SPECIAL_HAIRPIN" && return emap.SPECIAL_HAIRPIN_LOOPS
     return nothing
 end
 
@@ -57,13 +58,6 @@ function check(; verbose::Bool = true)
         length(parts) == 6 || error("line $lineno: expected 6 columns, got $(length(parts))")
         lang, table, key, dg_s, dh_s, _src = parts
         lang == "RNA" || continue
-        if table in ("TRILOOP", "TETRALOOP", "HEXALOOP")
-            # Present in NNDB but not represented in SeqFold.RNA_ENERGIES
-            # (seqfold.py parity). Documented gap, not asserted here.
-            skipped_special += 1
-            continue
-        end
-
         dg_ref = parse(Float64, dg_s)
         dh_ref = (isempty(dh_s) || dh_s == "None") ? nothing : parse(Float64, dh_s)
 
@@ -94,10 +88,16 @@ function check(; verbose::Bool = true)
         checked += 1
     end
 
+    # Verify the model applies a special hairpin as total loop stability
+    # (NNDB worked example: CcgagG = CCGAGG has ΔG°37 = 3.5 kcal/mol).
+    special_hairpin = SeqFold._hairpin("CCGAGG", 1, 6, T_KELVIN, emap)
+    if abs(special_hairpin - 3.5) > DG_ATOL
+        push!(failures, "SPECIAL_HAIRPIN CCGAGG application: got $special_hairpin, expected 3.5")
+    end
+
     if verbose
         println("NNDB Turner 2004 RNA gold check:")
         println("  checked entries: $checked")
-        println("  skipped special hairpins (not in SeqFold model): $skipped_special")
         println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
         println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
         if !isempty(failures)
