@@ -1,0 +1,109 @@
+#!/usr/bin/env julia
+#
+# Layer-1 gold check: compare SeqFold.RNA_ENERGIES against parameter values
+# extracted from the NNDB Turner 2004 (Mathews et al., PNAS 2004) tables.
+#
+# Run with:
+#   julia --project=. test/gold/check_nndb_turner2004.jl
+#
+# The TSV is produced by test/gold/extract_nndb_turner2004.py from the NNDB
+# plain-text parameter files. NNDB publishes ΔG°37 and ΔH° to 0.1 kcal/mol;
+# our tables store ΔH and ΔS (also rounded to 0.1), so ΔG°37 is compared with
+# a tolerance that covers both roundings.
+
+using SeqFold
+
+const T_KELVIN = 310.15
+const DG_ATOL = 0.08   # kcal/mol; 0.1 rounding in ΔG and in ΔS -> ~0.03 max
+const DH_ATOL = 0.11   # kcal/mol; 0.1 rounding in both tables
+
+dg37(dh, ds) = dh - T_KELVIN * ds / 1000.0
+
+function get_table(emap, table::AbstractString)
+    table == "NN" && return emap.NN
+    table == "INTERNAL_MM" && return emap.INTERNAL_MM
+    table == "TERMINAL_MM" && return emap.TERMINAL_MM
+    table == "DE" && return emap.DE
+    return nothing
+end
+
+function loop_value(emap, key::AbstractString)
+    kind, size_s = split(key, ':')
+    size = parse(Int, size_s)
+    if kind == "INTERNAL"
+        return emap.INTERNAL_LOOPS[size]
+    elseif kind == "BULGE"
+        return emap.BULGE_LOOPS[size]
+    elseif kind == "HAIRPIN"
+        return emap.HAIRPIN_LOOPS[size]
+    end
+    error("unknown loop kind: $kind")
+end
+
+function main()
+    path = joinpath(@__DIR__, "nndb_turner2004_rna.tsv")
+    emap = SeqFold.RNA_ENERGIES
+    checked = 0
+    skipped_special = 0
+    failures = String[]
+    max_dg_err = 0.0
+    max_dh_err = 0.0
+
+    for (lineno, line) in enumerate(eachline(path))
+        isempty(strip(line)) && continue
+        parts = split(line, '\t'; keepempty=true)
+        length(parts) == 6 || error("line $lineno: expected 6 columns, got $(length(parts))")
+        lang, table, key, dg_s, dh_s, _src = parts
+        lang == "RNA" || continue
+        if table in ("TRILOOP", "TETRALOOP", "HEXALOOP")
+            # Present in NNDB but not represented in SeqFold.RNA_ENERGIES
+            # (seqfold.py parity). Documented gap, not asserted here.
+            skipped_special += 1
+            continue
+        end
+
+        dg_ref = parse(Float64, dg_s)
+        dh_ref = (isempty(dh_s) || dh_s == "None") ? nothing : parse(Float64, dh_s)
+
+        if table == "LOOP"
+            dh_ours, ds_ours = loop_value(emap, key)
+        else
+            d = get_table(emap, table)
+            d === nothing && error("line $lineno: unknown table $table")
+            if !haskey(d, key)
+                push!(failures, "line $lineno: $table missing key $key")
+                continue
+            end
+            dh_ours, ds_ours = d[key]
+        end
+
+        dg_ours = dg37(dh_ours, ds_ours)
+        dg_err = abs(dg_ours - dg_ref)
+        dh_err = dh_ref === nothing ? 0.0 : abs(dh_ours - dh_ref)
+        max_dg_err = max(max_dg_err, dg_err)
+        max_dh_err = max(max_dh_err, dh_err)
+
+        if dg_err > DG_ATOL
+            push!(failures, "line $lineno: $table $key ΔG37 ours=$(round(dg_ours; digits=3)) ref=$dg_ref")
+        end
+        if dh_err > DH_ATOL
+            push!(failures, "line $lineno: $table $key ΔH ours=$dh_ours ref=$dh_ref")
+        end
+        checked += 1
+    end
+
+    println("NNDB Turner 2004 RNA gold check:")
+    println("  checked entries: $checked")
+    println("  skipped special hairpins (not in SeqFold model): $skipped_special")
+    println("  max |ΔG37| error: $(round(max_dg_err; digits=4)) kcal/mol")
+    println("  max |ΔH| error:   $(round(max_dh_err; digits=4)) kcal/mol")
+    if !isempty(failures)
+        for msg in first(failures, 20)
+            println("  FAIL: $msg")
+        end
+        error("NNDB gold check failed with $(length(failures)) failure(s)")
+    end
+    println("  OK: all checked constants match NNDB Turner 2004 within tolerance")
+end
+
+main()
