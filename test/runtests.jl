@@ -7,6 +7,7 @@ using JET
 
 include("gold/check_nndb_turner2004.jl")
 include("gold/check_santalucia2004_dna.jl")
+include("gold/check_santalucia_peyret2001.jl")
 
 function _randna(n)
     String(rand("AGTC", n))
@@ -64,6 +65,12 @@ end
     @test dna_gold.checked == 140
     @test isempty(dna_gold.failures)
     @test dna_gold.max_dg_err <= 0.08
+
+    tmm_gold = GoldSantaLuciaPeyret2001.check(; verbose = false)
+    @test tmm_gold.checked == 47
+    @test tmm_gold.known == ["GG/CG"]
+    @test isempty(tmm_gold.failures)
+    @test tmm_gold.max_dg_err <= 0.08
 end
 
 @testset "Aqua.jl" begin

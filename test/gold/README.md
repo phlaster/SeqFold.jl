@@ -19,12 +19,18 @@ implementation (in particular, not by copying `seqfold.py` output).
   ΔG°37 and ΔH° where published), keyed in SeqFold's lookup format.
 - `check_santalucia2004_dna.jl` — standalone check against
   `SeqFold.DNA_ENERGIES`.
+- `extract_santalucia_peyret2001.py` — extracts terminal mismatch Tables 2–3
+  from patent WO2001094611A2 into `santalucia_peyret2001_dna_terminal_mm.tsv`.
+- `check_santalucia_peyret2001.jl` — standalone check of
+  `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
+  inconsistency (`GG/CG`) separately.
 
 Run the checks standalone with:
 
 ```bash
 julia --project=. test/gold/check_nndb_turner2004.jl
 julia --project=. test/gold/check_santalucia2004_dna.jl
+julia --project=. test/gold/check_santalucia_peyret2001.jl
 ```
 
 Both checks are also included in `test/runtests.jl` as the testset
@@ -120,6 +126,38 @@ Tables extracted:
 Tolerance for ΔG°37 is 0.08 kcal/mol (Table 2 rounds ΔG°37 to 0.01, while
 SeqFold stores ΔH/ΔS rounded to 0.1, propagating to ~0.03 kcal/mol; the
 largest observed deviation is 0.063 kcal/mol). ΔH° tolerance is 0.11.
+
+## DNA terminal mismatches (patent WO2001094611A2)
+
+`DNA_TERMINAL_MM` is cited to SantaLucia & Peyret (2001), patent WO 01/94611 A2.
+Tables 2 and 3 of the patent describe 48 terminal-mismatch dimers (32 in
+Table 3, 16 in Table 2), and are available in the full-text HTML on Google
+Patents: <https://patents.google.com/patent/WO2001094611A2/en>.
+
+```bash
+curl -sL 'https://patents.google.com/patent/WO2001094611A2/en' -o patent.html
+python3 test/gold/extract_santalucia_peyret2001.py patent.html \
+    > test/gold/santalucia_peyret2001_dna_terminal_mm.tsv
+```
+
+The Google Patents OCR occasionally mangles base letters in row labels; the
+numeric columns are clean and the extraction script pairs the 48 numeric rows
+with the canonical SeqFold lookup keys in patent table order (documented in
+the script).
+
+Result: **47 of 48** entries match the patent in ΔH° (exact) and ΔG°37
+(max |ΔG°37| deviation **0.066 kcal/mol**, tolerance 0.08).
+
+### Known source inconsistency: GG/CG
+
+The patent row for `GG/CG` prints `ΔH = -0.7 ± 0.5`, `ΔS = -19.2 ± 1.3`,
+`ΔG°37 = -0.96 ± 0.06`, which violates ΔG°37 = ΔH − TΔS (the printed ΔH gives
++5.25 kcal/mol). The scanned page was checked at 400 dpi; the inconsistency is
+in the printed patent, not OCR. The other 47 rows satisfy the identity within
+0.08 kcal/mol. Using the patent's own ΔS and ΔG°37 implies ΔH ≈ -6.9 kcal/mol.
+SeqFold currently carries `GG/CG => (-0.7, -19.2)` (copied from the patent);
+the gold check therefore skips this row and reports it as a known
+discrepancy. Changing it is deferred pending a confirming source/decision.
 
 ## Known differences / gaps (not failures)
 
