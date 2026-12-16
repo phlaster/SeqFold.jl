@@ -253,12 +253,26 @@ Thresholds: MAE ≤ 1.0 °C, RMS ≤ 1.2 °C, max ≤ 3.0 °C.
   not be used to change SeqFold DNA constants; DNA is verified against the
   primary SantaLucia & Hicks paper instead (see above).
 - **DNA tables still lacking a Layer-1 external reference:**
-  `DNA_TERMINAL_MM` (cited to SantaLucia & Peyret 2001 patent WO 01/94611),
-  `DNA_TRI_TETRA_LOOPS` (SantaLucia & Hicks 2004 supplementary material,
-  not in the main PDF), and `DNA_MULTIBRANCH` (also from the supplementary
-  material). `DNA_NN["init_G/C"] = (0,0)` is implicit (not a Table 1 row).
+  `DNA_TRI_TETRA_LOOPS` and `DNA_MULTIBRANCH` come from the SantaLucia &
+  Hicks (2004) supplementary material. The Annual Reviews supplemental
+  landing page is archived, but the actual `bb33_santalucia_supmat.pdf` was
+  not captured by the Internet Archive (only a 302 cookie redirect), so the
+  table values remain unavailable. NNDB's DNA special-hairpin and multibranch
+  tables are the RNAstructure DNA set and do not correspond to SeqFold's
+  SantaLucia-2004 supplementary values. `DNA_NN["init_G/C"] = (0,0)` is
+  implicit (not a Table 1 row).
 - **DNA loop sizes not published in Table 4** (11, 13, 15, 17, 19, 21–24,
-  26–29) are filled by the paper's Jacobson–Stockmayer extrapolation
-  (Equation 7); they are not asserted by the Layer-1 TSV.
+  26–29): comparing our stored values with Equation 7 extrapolated from the
+  nearest published Table 4 size, 35 of 39 values agree within 0.1 kcal/mol
+  (27 within 0.05) and the largest deviation is 0.234 kcal/mol (`INTERNAL:13`);
+  deviations reflect the paper's 0.1 rounding / anchor choice in extrapolation.
+  They are not asserted by the Layer-1 TSV.
+- **RNA multibranch parameters** `(2.5, 0.1, 0.4, 2.0)`: full text and
+  Supporting Information of Ward et al. (2017) were retrieved and checked.
+  The paper supports the linear multiloop formula over the logarithmic model
+  (it optimizes logarithmic/AN parameters, Table 1: a=11.0, b=-0.8, c=-0.5;
+  AN C=-0.5), but does not publish the specific `(2.5, 0.1, 0.4, 2.0)` values,
+  so their primary provenance remains unverified. NNDB Turner 2004 gives
+  different multibranch parameters.
 - **DNA loop tables** carry ΔH = 0 and encode only ΔG°37 via ΔS, matching
   the paper's assumption that loop enthalpy increments are zero.
