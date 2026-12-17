@@ -1,3 +1,23 @@
+# Turner 2004 internal-loop generic terms and mismatch bonuses (ΔH kcal/mol, ΔS e.u.)
+# Source: NNDB turner_2004_internal_loop_dg/dh.txt.
+const RNA_INTERNAL_ASYMMETRY = (3.2, 8.4)
+const RNA_INTERNAL_AU_GU_CLOSURE = (5.0, 13.9)
+# Terminal mismatch parameters for internal loops, keyed by oriented mismatch pair.
+const RNA_INTERNAL_MM_OTHER = Dict(
+    "AG" => (-3.4, -8.4),
+    "GA" => (-7.6, -21.3),
+    "GG" => (2.8, 12.9),
+    "UU" => (-5.8, -16.4),
+)
+const RNA_INTERNAL_MM_2X3 = Dict(
+    "RY_AG" => (0.0, 0.0),
+    "YR_AG" => (-5.7, -16.8),
+    "RY_GA" => (-10.9, -31.3),
+    "YR_GA" => (-8.6, -24.2),
+    "GG" => (-9.0, -26.4),
+    "UU" => (-6.4, -19.3),
+)
+
 const RNA_COMPLEMENT = Comp(('A' => 'U', 'U' => 'A', 'G' => 'C', 'C' => 'G', 'N' => 'N'))
 const RNA_MULTIBRANCH = MultiBranch((2.5, 0.1, 0.4, 2.0))
 

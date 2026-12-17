@@ -22,6 +22,7 @@ using Printf
 
 include("utils.jl")
 include("types.jl")
+include("rna_internal_tables.jl")
 include("rna.jl")
 include("dna.jl")
 include("tm.jl")

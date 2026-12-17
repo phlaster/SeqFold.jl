@@ -55,6 +55,64 @@ const END_PENALTY_TABLE = Dict(
     "AU_GU_END" => SeqFold.RNA_HAIRPIN_AU_GU_END_PENALTY,
 )
 
+function lookup_internal_table(table::AbstractString, key::AbstractString)
+    if table == "INT11"
+        pair_s, xy = split(key, ':')
+        a, b = split(pair_s, '/')
+        p1 = SeqFold._rna_pair_idx(a[1], b[1])
+        p2 = SeqFold._rna_pair_idx(a[2], b[2])
+        x = SeqFold._rna_base_idx(xy[1])
+        y = SeqFold._rna_base_idx(xy[2])
+        idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
+        dg = SeqFold.RNA_INT11_DG[idx] / 10.0
+        dh = SeqFold.RNA_INT11_DH[idx] / 10.0
+        return dh, (dh - dg) * 1000.0 / 310.15
+    elseif table == "INT21"
+        pair_s, xyz = split(key, ':')
+        a, b = split(pair_s, '/')
+        p1 = SeqFold._rna_pair_idx(a[1], b[1])
+        p2 = SeqFold._rna_pair_idx(a[2], b[2])
+        x = SeqFold._rna_base_idx(xyz[1])
+        y = SeqFold._rna_base_idx(xyz[2])
+        z = SeqFold._rna_base_idx(xyz[3])
+        idx = ((((p1 * 6 + p2) * 4 + x) * 4 + y) * 4 + z) + 1
+        dg = SeqFold.RNA_INT21_DG[idx] / 10.0
+        dh = SeqFold.RNA_INT21_DH[idx] / 10.0
+        return dh, (dh - dg) * 1000.0 / 310.15
+    elseif table == "INT22"
+        pair_s, rest = split(key, ':')
+        top_s, bot_s = split(rest, '/')
+        a, b = split(pair_s, '/')
+        p1 = SeqFold._rna_pair_idx(a[1], b[1])
+        p2 = SeqFold._rna_pair_idx(a[2], b[2])
+        x1 = SeqFold._rna_base_idx(top_s[1])
+        y1 = SeqFold._rna_base_idx(top_s[2])
+        x2 = SeqFold._rna_base_idx(bot_s[1])
+        y2 = SeqFold._rna_base_idx(bot_s[2])
+        idx = (((((p1 * 6 + p2) * 4 + x1) * 4 + y1) * 4 + x2) * 4 + y2) + 1
+        dg = SeqFold.RNA_INT22_DG[idx] / 10.0
+        dh = SeqFold.RNA_INT22_DH[idx] / 10.0
+        return dh, (dh - dg) * 1000.0 / 310.15
+    end
+    error("unknown internal table $table")
+end
+
+function lookup_internal_param(key::AbstractString, emap)
+    if key == "ASYMMETRY"
+        return SeqFold.RNA_INTERNAL_ASYMMETRY
+    elseif key == "AU_GU_CLOSURE"
+        return SeqFold.RNA_INTERNAL_AU_GU_CLOSURE
+    elseif startswith(key, "INIT_")
+        size = parse(Int, split(key, '_')[2])
+        return emap.INTERNAL_LOOPS[size]
+    elseif startswith(key, "MMOTHER_")
+        return SeqFold.RNA_INTERNAL_MM_OTHER[split(key, '_')[2]]
+    elseif startswith(key, "MM23_")
+        return SeqFold.RNA_INTERNAL_MM_2X3[split(key, '_', limit=2)[2]]
+    end
+    error("unknown INTERNAL_PARAM key $key")
+end
+
 function check(; verbose::Bool = true)
     path = joinpath(@__DIR__, "..", "data", "nndb_turner2004_rna.tsv")
     emap = SeqFold.RNA_ENERGIES
@@ -85,6 +143,10 @@ function check(; verbose::Bool = true)
                 error("line $lineno: unknown END_PENALTY key $key")
             end
             dh_ours, ds_ours = END_PENALTY_TABLE[key]
+        elseif table in ("INT11", "INT21", "INT22")
+            dh_ours, ds_ours = lookup_internal_table(table, key)
+        elseif table == "INTERNAL_PARAM"
+            dh_ours, ds_ours = lookup_internal_param(key, emap)
         else
             d = get_table(emap, table)
             d === nothing && error("line $lineno: unknown table $table")
@@ -115,6 +177,36 @@ function check(; verbose::Bool = true)
     special_hairpin = SeqFold._hairpin("CCGAGG", 1, 6, T_KELVIN, emap)
     if abs(special_hairpin - 3.5) > DG_ATOL
         push!(failures, "SPECIAL_HAIRPIN CCGAGG application: got $special_hairpin, expected 3.5")
+    end
+
+    # NNDB internal-loop worked examples: 2x2 (-1.1), 1x5 (+5.1), 2x3 (+1.3).
+    function _internal_example(tl, tloop, tr, bl, bloop, br)
+        i = 1
+        i1 = i + 1 + length(tloop)
+        j1 = i1 + 5
+        j = j1 + 1 + length(bloop)
+        cs = fill('A', j)
+        cs[i] = tl
+        for (k, c) in enumerate(tloop)
+            cs[i + k] = c
+        end
+        cs[i1] = tr
+        cs[j1] = br
+        cs[j] = bl
+        for (k, c) in enumerate(bloop)
+            cs[j - k] = c
+        end
+        return SeqFold._internal_loop(String(cs), i, i1, j, j1, T_KELVIN, emap)
+    end
+    for (name, args, expected) in [
+        ("2x2", ('A', "GA", 'C', 'U', "AG", 'G'), -1.1),
+        ("1x5", ('A', "G", 'C', 'U', "GAAAG", 'G'), 5.1),
+        ("2x3", ('A', "GA", 'C', 'U', "GAG", 'G'), 1.3),
+    ]
+        got = _internal_example(args...)
+        if abs(got - expected) > DG_ATOL
+            push!(failures, "INTERNAL_LOOP $name worked example: got $got, expected $expected")
+        end
     end
 
     if verbose

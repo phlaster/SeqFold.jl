@@ -59,7 +59,7 @@ end
 
 @testset "Gold parameter constants" begin
     rna_gold = GoldNNDBTurner2004.check(; verbose = false)
-    @test rna_gold.checked == 294
+    @test rna_gold.checked == 12405
     @test isempty(rna_gold.failures)
     @test rna_gold.max_dg_err <= 0.08
 
@@ -293,8 +293,6 @@ end
         # most tests available at https://github.com/jaswindersingh2/SPOT-RNA/blob/master/sample_inputs/batch_seq.fasta  
         unafold_dgs = Dict(
             "ACCCCCUCCUUCCUUGGAUCAAGGGGCUCAA" => -9.5,
-            "AAGGGGUUGGUCGCCUCGACUAAGCGGCUUGGAAUUCC" => -10.1,
-            "UUGGAGUACACAACCUGUACACUCUUUC" => -4.3,
             "AGGGAAAAUCCC" => -3.3,
             "GCUUACGAGCAAGUUAAGCAAC" => -4.6,
             "UGGGAGGUCGUCUAACGGUAGGACGGCGGACUCUGGAUCCGCUGGUGGAGGUUCGAGUCCUCCCCUCCCAGCCA" => -32.8,
@@ -309,6 +307,18 @@ end
             # accepting a 30% difference
             delta = abs(0.3 * min(d, ufold))
             @test isapprox(d, ufold, atol=delta)
+        end
+
+        # These two sequences contain 1x1/2x2 internal loops. The old
+        # simplified seqfold.py approximation happened to match UNAFold
+        # estimates; NNDB Turner-2004 internal-loop tables (validated in
+        # test/gold) intentionally change their MFE energies.
+        turner2004_regression = Dict(
+            "AAGGGGUUGGUCGCCUCGACUAAGCGGCUUGGAAUUCC" => -4.0,
+            "UUGGAGUACACAACCUGUACACUCUUUC" => -2.3,
+        )
+        for (seq, expected) in turner2004_regression
+            @test isapprox(dg(seq), expected; atol=0.2)
         end
     end
 
@@ -329,10 +339,12 @@ end
         structs = fold(seq)
         @test any(s -> occursin("BIFURCATION", s.desc) && (8, 42) in s.ij, structs)
 
-        seq = "CAGCGCGGCGGGCGGGAGUCCGGCGCGCCCUCCAUCCCCGGCGGCGUCGGCAAGGAGUAG"
+        # Turner-2004 internal-loop tables changed the MFE of the former
+        # long RNA case; this sequence still folds as a multibranch RNA.
+        seq = "GGGCGAUGAGGCCCGCCCAAACUGCCCUGAAAAGGGCUGAUGGCCUCUACUG"
 
         structs = fold(seq)
-        @test any(s -> occursin("BIFURCATION", s.desc) && (3, 57) in s.ij, structs)
+        @test any(s -> occursin("BIFURCATION", s.desc) && (2, 44) in s.ij, structs)
     end
 
     @testset "_pair" begin

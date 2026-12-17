@@ -32,6 +32,14 @@ FILES = {
     "hairpin_mm": "turner_2004_hairpin_mismatch.htm",
     "wc_html": "turner_2004_watson_crick_stack.htm",
     "gu_html": "turner_2004_gu_pair.htm",
+    "int11_dg": "turner_2004_int11_dg.txt",
+    "int11_dh": "turner_2004_int11_dh.txt",
+    "int21_dg": "turner_2004_int21_dg.txt",
+    "int21_dh": "turner_2004_int21_dh.txt",
+    "int22_dg": "turner_2004_int22_dg.txt",
+    "int22_dh": "turner_2004_int22_dh.txt",
+    "internal_dg": "turner_2004_internal_loop_dg.txt",
+    "internal_dh": "turner_2004_internal_loop_dh.txt",
 }
 
 
@@ -202,6 +210,119 @@ HAIRPIN_MM_KEYS = {
 }
 
 
+def parse_int11(path):
+    lines = clean_lines(path)
+    out = {}
+    bases = "ACGU"
+    for i in range(0, len(lines), 9):
+        if lines[i].strip() != "X":
+            raise SystemExit(f"unexpected int11 header in {path}")
+        top = lines[i + 1].split()
+        bot = lines[i + 2].split()
+        for r in range(4):
+            parts = lines[i + 5 + r].split()
+            x = parts[0]
+            for c in range(4):
+                val = parts[1 + c]
+                if val == ".":
+                    continue
+                key = f"{top[0]}{top[1]}/{bot[0]}{bot[1]}:{x}{bases[c]}"
+                out[key] = float(val)
+    return out
+
+
+def parse_int21(path):
+    lines = clean_lines(path)
+    out = {}
+    bases = "ACGU"
+    for i in range(0, len(lines), 9):
+        if lines[i].strip() != "X":
+            raise SystemExit(f"unexpected int21 header in {path}")
+        top = lines[i + 1].split()
+        bot = lines[i + 2].split()
+        z = lines[i + 3].strip()[1]
+        for r in range(4):
+            parts = lines[i + 5 + r].split()
+            x = parts[0]
+            for c in range(4):
+                val = parts[1 + c]
+                if val == ".":
+                    continue
+                key = f"{top[0]}{top[1]}/{bot[0]}{bot[1]}:{x}{bases[c]}{z}"
+                out[key] = float(val)
+    return out
+
+
+def parse_int22(path):
+    lines = clean_lines(path)
+    out = {}
+    for i in range(0, len(lines), 20):
+        t = lines[i].split()
+        b = lines[i + 1].split()
+        c1 = re.findall(r"[ACGU]", lines[i + 2])
+        c2 = re.findall(r"[ACGU]", lines[i + 3])
+        for r in range(16):
+            parts = lines[i + 4 + r].split()
+            row = parts[0]
+            for c in range(16):
+                val = parts[1 + c]
+                if val == ".":
+                    continue
+                key = f"{t[0]}{t[3]}/{b[0]}{b[3]}:{row}/{c1[c]}{c2[c]}"
+                out[key] = float(val)
+    return out
+
+
+def parse_internal_params(path):
+    with open(path, encoding="utf-8") as fh:
+        lines = [line.strip() for line in fh if line.strip()]
+    out = {}
+    section = None
+    for line in lines:
+        low = line.lower()
+        if low.startswith("initiation"):
+            section = "INIT"
+            continue
+        if low.startswith("asymmetry"):
+            section = "ASYM"
+            continue
+        if low.startswith("au/gu closure"):
+            section = "CLOSURE"
+            continue
+        if low.startswith("2x3 terminal mismatch"):
+            section = "MM23"
+            continue
+        if low.startswith("other terminal mismatch"):
+            section = "MMOTHER"
+            continue
+        if low.startswith("internal loop"):
+            continue
+        parts = line.split()
+        if section == "INIT" and len(parts) == 2:
+            out[f"INIT_{parts[0]}"] = float(parts[1])
+        elif section == "ASYM" and len(parts) == 1:
+            out["ASYMMETRY"] = float(parts[0])
+        elif section == "CLOSURE" and len(parts) == 1:
+            out["AU_GU_CLOSURE"] = float(parts[0])
+        elif section == "MM23" and len(parts) == 2:
+            mapping = {
+                "YR/AG": "YR_AG",
+                "RY/GA": "RY_GA",
+                "YR/GA": "YR_GA",
+                "GG": "GG",
+                "UU": "UU",
+            }
+            key = mapping.get(parts[0])
+            if key is None:
+                raise SystemExit(f"unknown 2x3 mismatch label {parts[0]}")
+            out[f"MM23_{key}"] = float(parts[1])
+        elif section == "MMOTHER" and len(parts) == 2:
+            out[f"MMOTHER_{parts[0]}"] = float(parts[1])
+    # The 2x3 table has a zero entry 5'RA/3'YG not printed in the txt file.
+    out.setdefault("MM23_RY_AG", 0.0)
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("usage: extract_nndb_turner2004.py RAW_DIR")
@@ -256,6 +377,23 @@ def main():
         raise SystemExit(f"unexpected AU/GU end penalties: {end_penalties}")
     dg, dh = next(iter(end_penalties.values()))
     emit("END_PENALTY", "AU_GU_END", dg, dh, FILES["wc_html"])
+
+    # RNA internal loops: 1x1 / 1x2 / 2x2 tables and generic parameters.
+    for table, dg_key, dh_key in [
+        ("INT11", "int11_dg", "int11_dh"),
+        ("INT21", "int21_dg", "int21_dh"),
+        ("INT22", "int22_dg", "int22_dh"),
+    ]:
+        parser = {"INT11": parse_int11, "INT21": parse_int21, "INT22": parse_int22}[table]
+        dg_map = parser(files[dg_key])
+        dh_map = parser(files[dh_key])
+        for key, dg in dg_map.items():
+            emit(table, key, dg, dh_map[key], FILES[dg_key])
+
+    param_dg = parse_internal_params(files["internal_dg"])
+    param_dh = parse_internal_params(files["internal_dh"])
+    for key, dg in param_dg.items():
+        emit("INTERNAL_PARAM", key, dg, param_dh[key], FILES["internal_dg"])
 
 
 if __name__ == "__main__":

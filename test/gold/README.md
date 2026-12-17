@@ -99,6 +99,10 @@ python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
 | `SPECIAL_HAIRPIN` | `RNA_SPECIAL_HAIRPIN_LOOPS` | 22 | triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°; replaces generic loop terms |
 | `HAIRPIN_MISMATCH` | `RNA_HAIRPIN_*` constants | 6 | first-mismatch bonuses, special GU closure, C3/all-C penalties |
 | `END_PENALTY` | `RNA_HAIRPIN_AU_GU_END_PENALTY` | 1 | per AU/GU helix-end penalty |
+| `INT11` | `RNA_INT11_DG/DH` | 576 | 1x1 internal-loop table (DG/ΔH, tenths) |
+| `INT21` | `RNA_INT21_DG/DH` | 2304 | 1x2 / 2x1 internal-loop table |
+| `INT22` | `RNA_INT22_DG/DH` | 9216 | 2x2 internal-loop table |
+| `INTERNAL_PARAM` | `RNA_INTERNAL_*` | 15 | initiation/asymmetry/AU-GU closure/mismatch terms |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
@@ -106,7 +110,7 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`layer1_constants/checks/check_nndb_turner2004.jl` checks **294** entries (including special hairpins and hairpin mismatch/end terms):
+`layer1_constants/checks/check_nndb_turner2004.jl` checks **12405** entries (hairpin terms, internal-loop tables and worked examples):
 
 - max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**
@@ -279,7 +283,7 @@ Reference / provenance:
 
 Result (simplified SeqFold Turner model):
 
-- mean sensitivity **0.397**, mean PPV **0.448**, mean F1 **0.419** on 80 RNAs
+- mean sensitivity **0.436**, mean PPV **0.531**, mean F1 **0.475** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:

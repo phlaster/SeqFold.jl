@@ -778,6 +778,143 @@ Args:
 Returns:
     Float64: The free energy associated with the internal loop.
 """
+@inline function _rna_base_idx(c::AbstractChar)
+    return c == 'A' ? 0 : c == 'C' ? 1 : c == 'G' ? 2 : 3
+end
+
+@inline function _rna_pair_idx(a::AbstractChar, b::AbstractChar)
+    if a == 'A' && b == 'U'
+        return 0
+    elseif a == 'U' && b == 'A'
+        return 1
+    elseif a == 'C' && b == 'G'
+        return 2
+    elseif a == 'G' && b == 'C'
+        return 3
+    elseif a == 'G' && b == 'U'
+        return 4
+    elseif a == 'U' && b == 'G'
+        return 5
+    end
+    throw(ArgumentError("invalid RNA base pair $(a)$(b)"))
+end
+
+@inline function _dg37_from_table(dg37::Float64, dh::Float64, temp::Float64)
+    return dg37 + (dh - dg37) * (310.15 - temp) / 310.15
+end
+
+function _rna_mm_other(mm::String, temp::Float64)
+    entry = get(RNA_INTERNAL_MM_OTHER, mm, nothing)
+    entry === nothing && return 0.0
+    return _d_g(entry[1], entry[2], temp)
+end
+
+function _rna_mm_2x3(ct::AbstractChar, cb::AbstractChar, mt::AbstractChar, mb::AbstractChar, temp::Float64)
+    closing_purine = ct == 'A' || ct == 'G'
+    closing_pyrimidine = cb == 'C' || cb == 'U'
+    rY = closing_purine && closing_pyrimidine
+    yR = (ct == 'C' || ct == 'U') && (cb == 'A' || cb == 'G')
+    mm = string(mt, mb)
+    key = if mm == "GG"
+        "GG"
+    elseif mm == "UU"
+        "UU"
+    elseif rY && mm == "AG"
+        "RY_AG"
+    elseif yR && mm == "AG"
+        "YR_AG"
+    elseif rY && mm == "GA"
+        "RY_GA"
+    elseif yR && mm == "GA"
+        "YR_GA"
+    else
+        ""
+    end
+    isempty(key) && return 0.0
+    d_h, d_s = RNA_INTERNAL_MM_2X3[key]
+    return _d_g(d_h, d_s, temp)
+end
+
+function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    p1 = _rna_pair_idx(seq[i], seq[j])
+    p2 = _rna_pair_idx(seq[i1], seq[j1])
+
+    if loop_left == 1 && loop_right == 1
+        x = _rna_base_idx(seq[i + 1])
+        y = _rna_base_idx(seq[j - 1])
+        idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
+        dg = RNA_INT11_DG[idx] / 10.0
+        dh = RNA_INT11_DH[idx] / 10.0
+        return _dg37_from_table(dg, dh, temp)
+    elseif loop_left == 1 && loop_right == 2
+        x = _rna_base_idx(seq[i + 1])
+        y = _rna_base_idx(seq[j - 1])
+        z = _rna_base_idx(seq[j - 2])
+        idx = ((((p1 * 6 + p2) * 4 + x) * 4 + y) * 4 + z) + 1
+        dg = RNA_INT21_DG[idx] / 10.0
+        dh = RNA_INT21_DH[idx] / 10.0
+        return _dg37_from_table(dg, dh, temp)
+    elseif loop_left == 2 && loop_right == 1
+        # Rotate the 2x1 loop 180 degrees to match the 1x2 table layout.
+        q1 = _rna_pair_idx(seq[j1], seq[i1])
+        q2 = _rna_pair_idx(seq[j], seq[i])
+        x = _rna_base_idx(seq[j - 1])
+        y = _rna_base_idx(seq[i + 2])
+        z = _rna_base_idx(seq[i + 1])
+        idx = ((((q1 * 6 + q2) * 4 + x) * 4 + y) * 4 + z) + 1
+        dg = RNA_INT21_DG[idx] / 10.0
+        dh = RNA_INT21_DH[idx] / 10.0
+        return _dg37_from_table(dg, dh, temp)
+    elseif loop_left == 2 && loop_right == 2
+        x1 = _rna_base_idx(seq[i + 1])
+        y1 = _rna_base_idx(seq[i + 2])
+        x2 = _rna_base_idx(seq[j - 1])
+        y2 = _rna_base_idx(seq[j - 2])
+        idx = (((((p1 * 6 + p2) * 4 + x1) * 4 + y1) * 4 + x2) * 4 + y2) + 1
+        dg = RNA_INT22_DG[idx] / 10.0
+        dh = RNA_INT22_DH[idx] / 10.0
+        return _dg37_from_table(dg, dh, temp)
+    end
+
+    loop_len = loop_left + loop_right
+    d_g = 0.0
+    if 1 <= loop_len <= 30
+        d_h, d_s = emap.INTERNAL_LOOPS[loop_len]
+        d_g += _d_g(d_h, d_s, temp)
+    else
+        d_h, d_s = emap.INTERNAL_LOOPS[30]
+        d_g_base = _d_g(d_h, d_s, temp)
+        d_g += _j_s(loop_len, 30, d_g_base, temp)
+    end
+
+    asym = abs(loop_left - loop_right)
+    if asym > 0
+        d_h, d_s = RNA_INTERNAL_ASYMMETRY
+        d_g += asym * _d_g(d_h, d_s, temp)
+    end
+
+    for (a, b) in ((seq[i], seq[j]), (seq[i1], seq[j1]))
+        if (a == 'A' && b == 'U') || (a == 'U' && b == 'A') ||
+           (a == 'G' && b == 'U') || (a == 'U' && b == 'G')
+            d_h, d_s = RNA_INTERNAL_AU_GU_CLOSURE
+            d_g += _d_g(d_h, d_s, temp)
+        end
+    end
+
+    if loop_left > 1 && loop_right > 1
+        is_2x3 = (loop_left == 2 && loop_right == 3) ||
+                 (loop_left == 3 && loop_right == 2)
+        if is_2x3
+            d_g += _rna_mm_2x3(seq[i], seq[j], seq[i + 1], seq[j - 1], temp)
+            d_g += _rna_mm_2x3(seq[j1], seq[i1], seq[j1 + 1], seq[i1 - 1], temp)
+        else
+            d_g += _rna_mm_other(string(seq[i + 1], seq[j - 1]), temp)
+            d_g += _rna_mm_other(string(seq[j1 + 1], seq[i1 - 1]), temp)
+        end
+    end
+    return d_g
+end
+
 function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
     # --- Calculate Loop Sizes ---
     loop_left = i1 - i - 1
@@ -787,6 +924,10 @@ function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
     # --- Validate Loop Sizes ---
     if loop_left < 1 || loop_right < 1
         throw(ErrorException("Internal loop sides must each have at least one unpaired base."))
+    end
+
+    if emap.COMPLEMENT['A'] == 'U'
+        return _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
     end
 
     # --- Special Case: Single Base Mismatch (1x1 Internal Loop) ---
