@@ -55,7 +55,10 @@ test/gold/
   Owczarzy 2004 Na+ dataset.
 - `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
 - `layer3_structure/extract/extract_archiveii_subset.py` — selects that subset from ArchiveII.
-- `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check.
+- `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check for the routine 80-RNA subset.
+- `layer3_structure/data/archiveii_subset_heavy.csv` — 125-RNA heavy benchmark with longer-family representatives.
+- `layer3_structure/extract/extract_archiveii_heavy.py` — selects that heavy subset.
+- `layer3_structure/checks/check_archiveii_heavy.jl` — standalone heavy structure benchmark (not in routine `Pkg.test()`).
 - `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
   provenance and known gaps before model/code changes.
 - `MULTIBRANCH_RESEARCH.md` — literature/provenance notes on DNA and RNA
@@ -331,6 +334,12 @@ Result (simplified SeqFold Turner model):
 
 - mean sensitivity **0.436**, mean PPV **0.531**, mean F1 **0.475** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
+
+Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, 57 s in
+current unoptimized SeqFold.jl): overall sensitivity 0.384, PPV 0.450,
+F1 **0.409**; long-family F1 drops (tmRNA 0.249, 23S rRNA 0.204, group I
+intron 0.134) while short families remain stronger (tRNA 0.533, 5S 0.491).
+Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:
 the simplified model lacks coaxial stacking, full dangling-end/terminal-mismatch

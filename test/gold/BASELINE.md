@@ -102,6 +102,11 @@ Deterministic expanded subset `layer3_structure/data/archiveii_subset80.csv`: 25
 | mean PPV | 0.531 |
 | mean F1 | 0.475 |
 
+Heavy standalone subset (125 RNAs including longer families; not in routine
+`Pkg.test()`, 57 s unoptimized): overall sens 0.384, PPV 0.450, F1 0.409;
+per-family F1: tRNA 0.533, 5S 0.491, RNaseP 0.406, 16S 0.369, SRP 0.367,
+telomerase 0.316, tmRNA 0.249, 23S 0.204, group I intron 0.134.
+
 Regression floors: mean sensitivity, PPV and F1 ≥ 0.30 (floor only, not a
 quality target). Baseline is limited by SeqFold's simplified model relative to
 full Turner/RNAstructure (missing/approximated coaxial stacking, dangling-end

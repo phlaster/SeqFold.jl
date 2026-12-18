@@ -25,3 +25,14 @@ Notes:
   conditions). Its monovalent-only branch returns a salt correction instead of
   a temperature (`tm(seq, pcr=False)` ~0.0002 for a normal oligo), so the
   experimental Tm gold checks are run only against SeqFold.jl.
+
+## Heavy ArchiveII subset (125 RNAs, longer families included)
+
+| Implementation | time | sensitivity | PPV | F1 |
+|---|---:|---:|---:|---:|
+| SeqFold.jl (current, unoptimized) | 57.2 s | 0.384 | 0.450 | **0.409** |
+| Python `seqfold` 0.10.2 (Rust core) | 1.95 s | 0.352 | 0.377 | 0.360 |
+
+Accuracy advantage remains on the harder longer-family benchmark (+0.049 F1);
+runtime gap to the Rust port is larger (~29x) because current Julia DP is
+unoptimized.
