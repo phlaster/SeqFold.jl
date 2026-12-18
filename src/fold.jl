@@ -301,12 +301,26 @@ function _w!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     w3 = _v!(seq, i, j, temp, v_cache, w_cache, emap)
 
     w4 = STRUCT_NULL
-
-    for k in (i + 1):(j - 2) 
-        w4_test = _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, false)
-        if Bool(w4_test) && w4_test.e < w4.e
-            w4 = w4_test
+    branches_buf = Tuple{Int,Int}[]
+    best_w4_e = Inf
+    best_w4_branches = Tuple{Int,Int}[]
+    best_w4_unpaired = 0
+    best_w4_count = 0
+    for k in (i + 1):(j - 2)
+        e, unpaired = _multi_branch_raw!(branches_buf, seq, i, k, j, temp, v_cache, w_cache, emap, false)
+        if isfinite(e) && e < best_w4_e
+            best_w4_e = e
+            best_w4_branches = copy(branches_buf)
+            best_w4_unpaired = unpaired
+            best_w4_count = length(branches_buf)
         end
+    end
+    if isfinite(best_w4_e)
+        w4 = Structure(
+            best_w4_e,
+            "BIFURCATION:" * string(best_w4_unpaired) * "n/" * string(best_w4_count) * "h",
+            best_w4_branches,
+        )
     end
     
     return w_cache[i][j] = _min_struct(w1, w2, w3, w4)
@@ -336,7 +350,6 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     end
 
     # --- Base Case: Check Complementarity ---
-    # The ends must basepair for V(i,j)
     if emap.COMPLEMENT[seq[i]] != seq[j]
         v_cache[i][j] = STRUCT_NULL
         return v_cache[i][j]
@@ -344,9 +357,6 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
 
     n = length(seq)
 
-    # if the basepair is isolated, and the seq large, penalize at 1,600 kcal/mol
-    # heuristic for speeding this up
-    # from https://www.ncbi.nlm.nih.gov/pubmed/10329189
     isolated_outer = true
     if i > 1 && j < n
         isolated_outer = emap.COMPLEMENT[seq[i - 1]] != seq[j + 1]
@@ -362,7 +372,7 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     pair_hairpin = _pair(seq, i, i + 1, j, j - 1)
     e1_energy = _hairpin(seq, i, j, temp, emap)
     e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
-    
+
     # Special case: Small hairpin (4 bases in loop, so j-i=5)
     if j - i == 4
         v_cache[i][j] = e1
@@ -371,78 +381,104 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     end
 
     # --- Energy E2: Stacking/Bulge/Interior Loop ---
-    # Stacking region or bulge or interior loop; Figure 2A(2)
-    # j-i=d>4; various pairs i',j' for j'-i'<d
-    e2 = Structure(Inf)
+    is_rna = emap === RNA_ENERGIES
+    nn_lut = is_rna ? RNA_NN_LUT : DNA_NN_LUT
+    pair_left_idx = _bp_index(_base4(seq[i]), _base4(seq[i + 1]), _base4(seq[j]), _base4(seq[j - 1]))
+    pair_left_present = !isnan(nn_lut.dh[pair_left_idx])
+
+    best_e2_e = Inf
+    best_kind = 0
+    best_i1 = 0
+    best_j1 = 0
     for i1 in (i + 1):(j - 3)
+        bi1 = _base4(seq[i1])
+        ci1 = emap.COMPLEMENT[seq[i1]]
         for j1 in (i1 + 4):(j - 1)
-            # i1 and j1 must match (base pair)
-            if emap.COMPLEMENT[seq[i1]] != seq[j1]
+            if ci1 != seq[j1]
                 continue
             end
-
-            pair = _pair(seq, i, i1, j, j1)
-            pair_left = _pair(seq, i, i + 1, j, j - 1)
-            pair_right = _pair(seq, i1 - 1, i1, j1 + 1, j1)
-            pair_inner = (haskey(emap.NN, pair_left) || haskey(emap.NN, pair_right))
 
             stack = (i1 == i + 1) && (j1 == j - 1)
             bulge_left = i1 > i + 1
             bulge_right = j1 < j - 1
 
-            e2_test_energy = Inf
-            e2_test_type = ""
-
             if stack
-                # it's a neighboring/stacking pair in a helix
                 e2_test_energy = _stack(seq, i, i1, j, j1, temp, emap)
-                e2_test_type = "STACK:" * pair
-                if (i > 1 && j == n) || (i == 1 && j < n)
-                     # there's a dangling end
-                     e2_test_type = "STACK_DE:" * pair
+                kind = 1
+            elseif bulge_left && bulge_right
+                pair_right_idx = _bp_index(_base4(seq[i1 - 1]), bi1, _base4(seq[j1 + 1]), _base4(seq[j1]))
+                pair_inner = pair_left_present || !isnan(nn_lut.dh[pair_right_idx])
+                if pair_inner
+                    continue
                 end
-            elseif bulge_left && bulge_right && !pair_inner
-                # it's an interior loop
-                loop_size_left = i1 - i
-                loop_size_right = j - j1
                 e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
-                e2_test_type = string("INTERIOR_LOOP:", loop_size_left,'/', loop_size_right)
-                if loop_size_left == 2 && loop_size_right == 2
-                    loop_left = seq[i:i1]
-                    loop_right = seq[j1:j]
-                    # technically an interior loop of 1. really 1bp mismatch
-                    e2_test_type = string("STACK:", loop_left, '/', reverse(loop_right))
-                end
+                kind = 2
             elseif bulge_left && !bulge_right
-                # it's a bulge on the left side
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-                loop_size_left = i1 - i
-                e2_test_type = string("BULGE:", loop_size_left)
+                kind = 3
             elseif !bulge_left && bulge_right
-                # it's a bulge on the right side
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-                loop_size_right = j - j1
-                e2_test_type = string("BULGE:", loop_size_right)
+                kind = 4
             else
-                # it's basically a hairpin, only outside bp match, or other non-standard case
                 continue
             end
 
             e2_test_energy += _v!(seq, i1, j1, temp, v_cache, w_cache, emap).e
-            if e2_test_energy > -Inf && e2_test_energy < e2.e
-                e2 = Structure(e2_test_energy, e2_test_type, [(i1, j1)])
+            if e2_test_energy > -Inf && e2_test_energy < best_e2_e
+                best_e2_e = e2_test_energy
+                best_kind = kind
+                best_i1 = i1
+                best_j1 = j1
             end
         end
+    end
+
+    if best_kind == 0
+        e2 = Structure(Inf)
+    elseif best_kind == 1
+        pair = _pair(seq, i, best_i1, j, best_j1)
+        e2_test_type = "STACK:" * pair
+        if (i > 1 && j == n) || (i == 1 && j < n)
+            e2_test_type = "STACK_DE:" * pair
+        end
+        e2 = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
+    elseif best_kind == 2
+        loop_size_left = best_i1 - i
+        loop_size_right = j - best_j1
+        e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
+        if loop_size_left == 2 && loop_size_right == 2
+            e2_test_type = string("STACK:", seq[i:best_i1], '/', reverse(seq[best_j1:j]))
+        end
+        e2 = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
+    elseif best_kind == 3
+        e2 = Structure(best_e2_e, string("BULGE:", best_i1 - i), [(best_i1, best_j1)])
+    else
+        e2 = Structure(best_e2_e, string("BULGE:", j - best_j1), [(best_i1, best_j1)])
     end
 
     # --- Energy E3: Multibranch Loop ---
     e3 = STRUCT_NULL
     if !isolated_outer || i == 1 || j == n
+        branches_buf = Tuple{Int,Int}[]
+        best_e3_e = Inf
+        best_e3_branches = Tuple{Int,Int}[]
+        best_e3_unpaired = 0
+        best_e3_count = 0
         for k in (i + 1):(j - 2)
-            e3_test = _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, true)
-            if Bool(e3_test) && e3_test.e < e3.e
-                e3 = e3_test
+            e, unpaired = _multi_branch_raw!(branches_buf, seq, i, k, j, temp, v_cache, w_cache, emap, true)
+            if isfinite(e) && e < best_e3_e
+                best_e3_e = e
+                best_e3_branches = copy(branches_buf)
+                best_e3_unpaired = unpaired
+                best_e3_count = length(branches_buf) + 1
             end
+        end
+        if isfinite(best_e3_e)
+            e3 = Structure(
+                best_e3_e,
+                "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(best_e3_count) * "h",
+                best_e3_branches,
+            )
         end
     end
 
@@ -541,46 +577,73 @@ Returns:
 """
 function _stack(seq, i, i1, j, j1, temp, emap)::Float64
     n = length(seq)
-    if any(>(n), (i, i1, j, j1))
+    if i > n || i1 > n || j > n || j1 > n
         return 0.0
     end
+    b1 = i < 1 ? 0 : _base4(seq[i])
+    b2 = i1 < 1 ? 0 : _base4(seq[i1])
+    b3 = j < 1 ? 0 : _base4(seq[j])
+    b4 = j1 < 1 ? 0 : _base4(seq[j1])
+    idx = _bp_index(b1, b2, b3, b4)
+    is_rna = emap === RNA_ENERGIES
 
-    pair = _pair(seq, i, i1, j, j1)
-    if any(<(1), (i, i1, j, j1)) # it's a dangling end
-        d_h, d_s = emap.DE[pair]
-        return _d_g(d_h, d_s, temp)
-    end
-    
-    if i > 1 && j < n # it's internal
-        d_h, d_s = haskey(emap.NN, pair) ? emap.NN[pair] : emap.INTERNAL_MM[pair]
-        return _d_g(d_h, d_s, temp)
-    end
-    
-    if i == 1 && j == n # it's terminal
-        d_h, d_s = haskey(emap.NN, pair) ? emap.NN[pair] : emap.TERMINAL_MM[pair]
-        return _d_g(d_h, d_s, temp)
+    if b1 == 0 || b2 == 0 || b3 == 0 || b4 == 0
+        lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
+        h = lut.dh[idx]
+        isnan(h) && error("missing dangling-end energy entry")
+        return _d_g(h, lut.ds[idx], temp)
     end
 
-    if i > 1 && j == n # it's dangling on left
-        d_h, d_s = haskey(emap.NN, pair) ? emap.NN[pair] : emap.TERMINAL_MM[pair]
-        d_g = _d_g(d_h, d_s, temp)
+    nn = is_rna ? RNA_NN_LUT : DNA_NN_LUT
+    tmm = is_rna ? RNA_TMM_LUT : DNA_TMM_LUT
+    imm = is_rna ? RNA_IMM_LUT : DNA_IMM_LUT
 
-        pair_de = string(seq[i - 1], seq[i], "/.", seq[j])
-        if haskey(emap.DE, pair_de)
-            d_h, d_s = emap.DE[pair_de]
-            d_g += _d_g(d_h, d_s, temp)
+    if i > 1 && j < n
+        h = nn.dh[idx]
+        if isnan(h)
+            h = imm.dh[idx]
+            isnan(h) && error("missing internal-mismatch energy entry")
+            return _d_g(h, imm.ds[idx], temp)
+        end
+        return _d_g(h, nn.ds[idx], temp)
+    elseif i == 1 && j == n
+        h = nn.dh[idx]
+        if isnan(h)
+            h = tmm.dh[idx]
+            isnan(h) && error("missing terminal-mismatch energy entry")
+            return _d_g(h, tmm.ds[idx], temp)
+        end
+        return _d_g(h, nn.ds[idx], temp)
+    elseif i > 1 && j == n
+        h = nn.dh[idx]
+        if isnan(h)
+            h = tmm.dh[idx]
+            isnan(h) && error("missing terminal-mismatch energy entry")
+            d_g = _d_g(h, tmm.ds[idx], temp)
+        else
+            d_g = _d_g(h, nn.ds[idx], temp)
+        end
+        de_idx = _bp_index(_base4(seq[i - 1]), b1, 0, b3)
+        de_lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
+        h_de = de_lut.dh[de_idx]
+        if !isnan(h_de)
+            d_g += _d_g(h_de, de_lut.ds[de_idx], temp)
         end
         return d_g
-    end
-    
-    if i == 1 && j < n # it's dangling on right
-        d_h, d_s = haskey(emap.NN, pair) ? emap.NN[pair] : emap.TERMINAL_MM[pair]
-        d_g = _d_g(d_h, d_s, temp)
-
-        pair_de = string('.', seq[i], '/', seq[j + 1], seq[j])
-        if haskey(emap.DE, pair_de)
-            d_h, d_s = emap.DE[pair_de]
-            d_g += _d_g(d_h, d_s, temp)
+    elseif i == 1 && j < n
+        h = nn.dh[idx]
+        if isnan(h)
+            h = tmm.dh[idx]
+            isnan(h) && error("missing terminal-mismatch energy entry")
+            d_g = _d_g(h, tmm.ds[idx], temp)
+        else
+            d_g = _d_g(h, nn.ds[idx], temp)
+        end
+        de_idx = _bp_index(0, b1, _base4(seq[j + 1]), b3)
+        de_lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
+        h_de = de_lut.dh[de_idx]
+        if !isnan(h_de)
+            d_g += _d_g(h_de, de_lut.ds[de_idx], temp)
         end
         return d_g
     end
@@ -803,32 +866,36 @@ end
     return dg37 + (dh - dg37) * (310.15 - temp) / 310.15
 end
 
-function _rna_mm_other(mm::String, temp::Float64)
-    entry = get(RNA_INTERNAL_MM_OTHER, mm, nothing)
-    entry === nothing && return 0.0
-    return _d_g(entry[1], entry[2], temp)
+@inline function _rna_mm_other(c1::AbstractChar, c2::AbstractChar, temp::Float64)
+    if c1 == 'A' && c2 == 'G'
+        h, s = RNA_INTERNAL_MM_OTHER["AG"]
+    elseif c1 == 'G' && c2 == 'A'
+        h, s = RNA_INTERNAL_MM_OTHER["GA"]
+    elseif c1 == 'G' && c2 == 'G'
+        h, s = RNA_INTERNAL_MM_OTHER["GG"]
+    elseif c1 == 'U' && c2 == 'U'
+        h, s = RNA_INTERNAL_MM_OTHER["UU"]
+    else
+        return 0.0
+    end
+    return _d_g(h, s, temp)
 end
 
-function _rna_mm_2x3(ct::AbstractChar, cb::AbstractChar, mt::AbstractChar, mb::AbstractChar, temp::Float64)
+@inline function _rna_mm_2x3(ct::AbstractChar, cb::AbstractChar, mt::AbstractChar, mb::AbstractChar, temp::Float64)
     closing_purine = ct == 'A' || ct == 'G'
     closing_pyrimidine = cb == 'C' || cb == 'U'
     rY = closing_purine && closing_pyrimidine
     yR = (ct == 'C' || ct == 'U') && (cb == 'A' || cb == 'G')
-    mm = string(mt, mb)
-    key = if mm == "GG"
-        "GG"
-    elseif mm == "UU"
-        "UU"
-    elseif rY && mm == "AG"
-        "RY_AG"
-    elseif yR && mm == "AG"
-        "YR_AG"
-    elseif rY && mm == "GA"
-        "RY_GA"
-    elseif yR && mm == "GA"
-        "YR_GA"
+    if mt == 'G' && mb == 'G'
+        key = "GG"
+    elseif mt == 'U' && mb == 'U'
+        key = "UU"
+    elseif mt == 'A' && mb == 'G'
+        key = rY ? "RY_AG" : (yR ? "YR_AG" : "")
+    elseif mt == 'G' && mb == 'A'
+        key = rY ? "RY_GA" : (yR ? "YR_GA" : "")
     else
-        ""
+        key = ""
     end
     isempty(key) && return 0.0
     d_h, d_s = RNA_INTERNAL_MM_2X3[key]
@@ -908,8 +975,8 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
             d_g += _rna_mm_2x3(seq[i], seq[j], seq[i + 1], seq[j - 1], temp)
             d_g += _rna_mm_2x3(seq[j1], seq[i1], seq[j1 + 1], seq[i1 - 1], temp)
         else
-            d_g += _rna_mm_other(string(seq[i + 1], seq[j - 1]), temp)
-            d_g += _rna_mm_other(string(seq[j1 + 1], seq[i1 - 1]), temp)
+            d_g += _rna_mm_other(seq[i + 1], seq[j - 1], temp)
+            d_g += _rna_mm_other(seq[j1 + 1], seq[i1 - 1], temp)
         end
     end
     return d_g
@@ -991,7 +1058,22 @@ Args:
 Returns:
     Structure: A multi-branch structure.
 """
-function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::Structure
+function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
+    if !Bool(s) || isempty(s.ij)
+        return
+    end
+    if length(s.ij) == 1
+        push!(branches, s.ij[1])
+        return
+    end
+    for (i1, j1) in s.ij
+        sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
+        _add_branch!(branches, sub_struct, seq, temp, v_cache, w_cache, emap)
+    end
+    return
+end
+
+function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq, i, k, j, temp, v_cache, w_cache, emap, helix)
     left = helix ?
         _w!(seq, i + 1, k, temp, v_cache, w_cache, emap) :
         _w!(seq, i, k, temp, v_cache, w_cache, emap)
@@ -999,42 +1081,22 @@ function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false):
         _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap) :
         _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
 
+    empty!(branches)
     if !Bool(left) || !Bool(right)
-        return STRUCT_NULL
+        return (Inf, 0)
     end
 
-    branches = Tuple{Int, Int}[]
+    _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
+    _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
 
-    function __add_branch!(s::Structure)
-        if !Bool(s) || isempty(s.ij)
-            return
-        end
-        if length(s.ij) == 1
-            push!(branches, s.ij[1])
-            return
-        end
-        for (i1, j1) in s.ij
-            sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
-            __add_branch!(sub_struct)
-        end
-    end
-
-    __add_branch!(left)
-    __add_branch!(right)
-
-    # --- Validate Number of Branches ---
-    # A multibranch must have at least 2 distinct branches.
     if length(branches) < 2
-        return STRUCT_NULL
+        return (Inf, 0)
     end
 
-    # --- Include Enclosing Helix (if applicable) ---
-    # If this multibranch is enclosed by a helix (i,j), add it to the list.
     if helix
         push!(branches, (i, j))
     end
 
-    # --- Calculate Energy Components ---
     branches_count = length(branches)
     unpaired = 0
     e_sum = 0.0
@@ -1043,14 +1105,12 @@ function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false):
         _, j1 = branches[mod1(index - 1, branches_count)]
         i3, j3 = branches[mod1(index + 1, branches_count)]
 
-        # --- Dangling End Energy Calculation ---
         unpaired_left = 0
         unpaired_right = 0
         de = 0.0
 
-        # Special handling for the last branch in the non-helix case
         if index == length(branches) && !helix
-            # Do nothing for the last branch if not enclosed by a helix
+            # Do nothing for the last branch if not enclosed by a helix.
         elseif (i3, j3) == (i, j)
             unpaired_left = i2 - j1 - 1
             unpaired_right = j3 - j2 - 1
@@ -1100,8 +1160,6 @@ function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false):
     @assert unpaired >= 0
 
     a, b, c, d = emap.MULTIBRANCH
-
-    # Calculate the multibranch loop initiation/penalty energy
     e_multibranch = unpaired == 0 ? a + d : a + b * length(branches) + c * unpaired
     e = e_multibranch + e_sum
 
@@ -1109,7 +1167,19 @@ function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false):
         pop!(branches)
     end
 
-    return Structure(e, "BIFURCATION:" * string(unpaired) * "n/" * string(branches_count) * "h", branches)
+    return (e, unpaired)
+end
+
+function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::Structure
+    branches = Tuple{Int,Int}[]
+    e, unpaired = _multi_branch_raw!(branches, seq, i, k, j, temp, v_cache, w_cache, emap, helix)
+    isfinite(e) || return STRUCT_NULL
+    branches_count = length(branches) + (helix ? 1 : 0)
+    return Structure(
+        e,
+        "BIFURCATION:" * string(unpaired) * "n/" * string(branches_count) * "h",
+        branches,
+    )
 end
 
 """

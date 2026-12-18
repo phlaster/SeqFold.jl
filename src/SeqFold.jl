@@ -25,6 +25,7 @@ include("types.jl")
 include("rna_internal_tables.jl")
 include("rna.jl")
 include("dna.jl")
+include("lookups.jl")
 include("tm.jl")
 include("fold.jl")
 

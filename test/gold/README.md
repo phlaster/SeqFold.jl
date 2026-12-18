@@ -335,8 +335,8 @@ Result (simplified SeqFold Turner model):
 - mean sensitivity **0.436**, mean PPV **0.531**, mean F1 **0.475** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
-Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, 57 s in
-current unoptimized SeqFold.jl): overall sensitivity 0.384, PPV 0.450,
+Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~16 s in
+current SeqFold.jl): overall sensitivity 0.384, PPV 0.450,
 F1 **0.409**; long-family F1 drops (tmRNA 0.249, 23S rRNA 0.204, group I
 intron 0.134) while short families remain stronger (tRNA 0.533, 5S 0.491).
 Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.
