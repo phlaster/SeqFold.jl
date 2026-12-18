@@ -234,6 +234,33 @@ function dot_bracket(seq::AbstractString, structs::Vector{Structure})
     return String(result)
 end
 
+struct SeqData
+    s::String
+    code::Vector{UInt8}
+    pos::NTuple{4,Vector{Int}}
+end
+
+Base.length(sd::SeqData) = length(sd.s)
+Base.getindex(sd::SeqData, i::Int) = sd.s[i]
+_seqstring(seq::SeqData) = seq.s
+_seqstring(seq::AbstractString) = String(seq)
+
+function _seqdata(seq::AbstractString)
+    st = String(seq)
+    code = Vector{UInt8}(undef, length(st))
+    pos = (Int[], Int[], Int[], Int[])
+    for (i, c) in enumerate(st)
+        b = _base4(c)
+        code[i] = b
+        push!(pos[b], i)
+    end
+    return SeqData(st, code, pos)
+end
+
+@inline function _comp_code(b::Integer)::UInt8
+    return b == 1 ? 4 : b == 2 ? 3 : b == 3 ? 2 : 1
+end
+
 """Create caches for the w_cache and v_cache
 
 The Structs is useful for gathering many possible energies
@@ -258,10 +285,11 @@ function _cache(seq, temp)
 
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
 
+    sd = _seqdata(seq)
     v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
     w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
 
-    _w!(seq, 1, n, temp_K, v_cache, w_cache, emap)
+    _w!(sd, 1, n, temp_K, v_cache, w_cache, emap)
 
     return v_cache, w_cache
 end
@@ -283,7 +311,7 @@ Args:
 Returns:
     Structure: The minimum free energy structure for the subsequence from `i` to `j`.
 """
-function _w!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
+function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 
     
     if w_cache[i][j] != STRUCT_DEFAULT
@@ -326,6 +354,10 @@ function _w!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     return w_cache[i][j] = _min_struct(w1, w2, w3, w4)
 end
 
+function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+    return _w!(_seqdata(seq), i, j, temp, v_cache, w_cache, emap)
+end
+
 """
 Find, store and return the minimum free energy of the structure between i and j.
 If i and j don't base pair, store and return INF.
@@ -343,25 +375,27 @@ Args:
 Returns:
     Structure: The minimum free energy structure possible between i and j.
 """
-function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
-    # --- Base Case: Check Cache ---
+function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     if v_cache[i][j] != STRUCT_DEFAULT
         return v_cache[i][j]
     end
 
-    # --- Base Case: Check Complementarity ---
-    if emap.COMPLEMENT[seq[i]] != seq[j]
+    s = seq.s
+    code = seq.code
+    bi = Int(code[i])
+    bj = Int(code[j])
+    if _comp_code(bi) != bj
         v_cache[i][j] = STRUCT_NULL
         return v_cache[i][j]
     end
 
-    n = length(seq)
+    n = length(code)
 
     isolated_outer = true
     if i > 1 && j < n
-        isolated_outer = emap.COMPLEMENT[seq[i - 1]] != seq[j + 1]
+        isolated_outer = _comp_code(Int(code[i - 1])) != Int(code[j + 1])
     end
-    isolated_inner = emap.COMPLEMENT[seq[i + 1]] != seq[j - 1]
+    isolated_inner = _comp_code(Int(code[i + 1])) != Int(code[j - 1])
 
     if isolated_outer && isolated_inner
         v_cache[i][j] = Structure(1600.0) # kcal/mol
@@ -369,11 +403,10 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     end
 
     # --- Energy E1: Hairpin Loop ---
-    pair_hairpin = _pair(seq, i, i + 1, j, j - 1)
-    e1_energy = _hairpin(seq, i, j, temp, emap)
+    pair_hairpin = _pair(s, i, i + 1, j, j - 1)
+    e1_energy = _hairpin(s, i, j, temp, emap)
     e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
 
-    # Special case: Small hairpin (4 bases in loop, so j-i=5)
     if j - i == 4
         v_cache[i][j] = e1
         w_cache[i][j] = e1
@@ -383,7 +416,7 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     # --- Energy E2: Stacking/Bulge/Interior Loop ---
     is_rna = emap === RNA_ENERGIES
     nn_lut = is_rna ? RNA_NN_LUT : DNA_NN_LUT
-    pair_left_idx = _bp_index(_base4(seq[i]), _base4(seq[i + 1]), _base4(seq[j]), _base4(seq[j - 1]))
+    pair_left_idx = _bp_index(bi, Int(code[i + 1]), bj, Int(code[j - 1]))
     pair_left_present = !isnan(nn_lut.dh[pair_left_idx])
 
     best_e2_e = Inf
@@ -391,12 +424,12 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     best_i1 = 0
     best_j1 = 0
     for i1 in (i + 1):(j - 3)
-        bi1 = _base4(seq[i1])
-        ci1 = emap.COMPLEMENT[seq[i1]]
-        for j1 in (i1 + 4):(j - 1)
-            if ci1 != seq[j1]
-                continue
-            end
+        bi1 = Int(code[i1])
+        pos = seq.pos[Int(_comp_code(bi1))]
+        kstart = searchsortedfirst(pos, i1 + 4)
+        for kk in kstart:length(pos)
+            j1 = pos[kk]
+            j1 > j - 1 && break
 
             stack = (i1 == i + 1) && (j1 == j - 1)
             bulge_left = i1 > i + 1
@@ -406,7 +439,7 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
                 e2_test_energy = _stack(seq, i, i1, j, j1, temp, emap)
                 kind = 1
             elseif bulge_left && bulge_right
-                pair_right_idx = _bp_index(_base4(seq[i1 - 1]), bi1, _base4(seq[j1 + 1]), _base4(seq[j1]))
+                pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
                 pair_inner = pair_left_present || !isnan(nn_lut.dh[pair_right_idx])
                 if pair_inner
                     continue
@@ -436,7 +469,7 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     if best_kind == 0
         e2 = Structure(Inf)
     elseif best_kind == 1
-        pair = _pair(seq, i, best_i1, j, best_j1)
+        pair = _pair(s, i, best_i1, j, best_j1)
         e2_test_type = "STACK:" * pair
         if (i > 1 && j == n) || (i == 1 && j < n)
             e2_test_type = "STACK_DE:" * pair
@@ -447,7 +480,7 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
         loop_size_right = j - best_j1
         e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
         if loop_size_left == 2 && loop_size_right == 2
-            e2_test_type = string("STACK:", seq[i:best_i1], '/', reverse(seq[best_j1:j]))
+            e2_test_type = string("STACK:", s[i:best_i1], '/', reverse(s[best_j1:j]))
         end
         e2 = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
     elseif best_kind == 3
@@ -485,6 +518,10 @@ function _v!(seq, i, j, temp, v_cache, w_cache, emap)::Structure
     return v_cache[i][j] = _min_struct(e1, e2, e3)
 end
 
+function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+    return _v!(_seqdata(seq), i, j, temp, v_cache, w_cache, emap)
+end
+
 """Return a stack representation, a key for the NN maps
 
 Args:
@@ -498,7 +535,8 @@ Returns:
     string representation of the pair
 """
 function _pair(s, i, i1, j, j1)::String
-    g(i) = get(s, i, '.')
+    ss = _seqstring(s)
+    g(k) = get(ss, k, '.')
     return string(g(i), g(i1), '/', g(j), g(j1))
 end
 
@@ -575,15 +613,16 @@ Args:
 Returns:
     Float64: The free energy of the NN pairing.
 """
-function _stack(seq, i, i1, j, j1, temp, emap)::Float64
-    n = length(seq)
+function _stack(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
+    code = seq.code
+    n = length(code)
     if i > n || i1 > n || j > n || j1 > n
         return 0.0
     end
-    b1 = i < 1 ? 0 : _base4(seq[i])
-    b2 = i1 < 1 ? 0 : _base4(seq[i1])
-    b3 = j < 1 ? 0 : _base4(seq[j])
-    b4 = j1 < 1 ? 0 : _base4(seq[j1])
+    b1 = i < 1 ? 0 : Int(code[i])
+    b2 = i1 < 1 ? 0 : Int(code[i1])
+    b3 = j < 1 ? 0 : Int(code[j])
+    b4 = j1 < 1 ? 0 : Int(code[j1])
     idx = _bp_index(b1, b2, b3, b4)
     is_rna = emap === RNA_ENERGIES
 
@@ -623,7 +662,7 @@ function _stack(seq, i, i1, j, j1, temp, emap)::Float64
         else
             d_g = _d_g(h, nn.ds[idx], temp)
         end
-        de_idx = _bp_index(_base4(seq[i - 1]), b1, 0, b3)
+        de_idx = _bp_index(Int(code[i - 1]), b1, 0, b3)
         de_lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
         h_de = de_lut.dh[de_idx]
         if !isnan(h_de)
@@ -639,7 +678,7 @@ function _stack(seq, i, i1, j, j1, temp, emap)::Float64
         else
             d_g = _d_g(h, nn.ds[idx], temp)
         end
-        de_idx = _bp_index(0, b1, _base4(seq[j + 1]), b3)
+        de_idx = _bp_index(0, b1, Int(code[j + 1]), b3)
         de_lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
         h_de = de_lut.dh[de_idx]
         if !isnan(h_de)
@@ -648,6 +687,10 @@ function _stack(seq, i, i1, j, j1, temp, emap)::Float64
         return d_g
     end
     return 0.0
+end
+
+function _stack(seq::AbstractString, i, i1, j, j1, temp, emap)::Float64
+    return _stack(_seqdata(seq), i, i1, j, j1, temp, emap)
 end
 
 """
@@ -1073,7 +1116,7 @@ function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
     return
 end
 
-function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq, i, k, j, temp, v_cache, w_cache, emap, helix)
+function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k, j, temp, v_cache, w_cache, emap, helix)
     left = helix ?
         _w!(seq, i + 1, k, temp, v_cache, w_cache, emap) :
         _w!(seq, i, k, temp, v_cache, w_cache, emap)

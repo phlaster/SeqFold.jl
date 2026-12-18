@@ -103,7 +103,7 @@ Deterministic expanded subset `layer3_structure/data/archiveii_subset80.csv`: 25
 | mean F1 | 0.475 |
 
 Heavy standalone subset (125 RNAs including longer families; not in routine
-`Pkg.test()`, ~16 s): overall sens 0.384, PPV 0.450, F1 0.409;
+`Pkg.test()`, ~6.7 s): overall sens 0.384, PPV 0.450, F1 0.409;
 per-family F1: tRNA 0.533, 5S 0.491, RNaseP 0.406, 16S 0.369, SRP 0.367,
 telomerase 0.316, tmRNA 0.249, 23S 0.204, group I intron 0.134.
 
