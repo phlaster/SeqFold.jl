@@ -58,6 +58,8 @@ test/gold/
 - `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check.
 - `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
   provenance and known gaps before model/code changes.
+- `MULTIBRANCH_RESEARCH.md` — literature/provenance notes on DNA and RNA
+  multibranch-loop models (Table S2, NNDB, Ward 2017 and related studies).
 
 Run the checks standalone with:
 
