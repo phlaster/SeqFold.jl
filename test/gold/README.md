@@ -36,7 +36,10 @@ test/gold/
 - `layer1_constants/data/santalucia2004_dna.tsv` — extracted DNA reference values (Tables 1–4,
   ΔG°37 and ΔH° where published), keyed in SeqFold's lookup format.
 - `layer1_constants/checks/check_santalucia2004_dna.jl` — standalone check against
-  `SeqFold.DNA_ENERGIES`.
+  `SeqFold.DNA_ENERGIES` (Tables 1–4 + supplemental Table S1/DNA_TRI_TETRA).
+- `layer1_constants/extract/extract_santalucia2004_supp.py` — extracts supplemental
+  `bb33_santalucia_supmat.pdf` Table S1 (tri/tetra loops) and Table S2 (multibranch)
+  into `layer1_constants/data/santalucia2004_dna_supp.tsv`.
 - `layer1_constants/extract/extract_santalucia_peyret2001.py` — extracts terminal mismatch Tables 2–3
   from patent WO2001094611A2 into `layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv`.
 - `layer1_constants/checks/check_santalucia_peyret2001.jl` — standalone check of
@@ -143,6 +146,21 @@ python3 test/gold/layer1_constants/extract/extract_santalucia2004.py layout.txt 
     > test/gold/layer1_constants/data/santalucia2004_dna.tsv
 ```
 
+Supplemental Material (`bb33_santalucia_supmat.pdf`, 6 pages) provides Table S1
+(DNA tri/tetra loop ΔG and ΔH, 131 sequences) and Table S2 (preliminary
+multibranch loop increments):
+
+```bash
+pdftotext -layout bb33_santalucia_supmat.pdf supp.txt
+python3 test/gold/layer1_constants/extract/extract_santalucia2004_supp.py supp.txt \
+    > test/gold/layer1_constants/data/santalucia2004_dna_supp.tsv
+```
+
+Note: non-zero ΔS entries in `DNA_TRI_TETRA_LOOPS` were previously stored
+with a sign-flipped ΔS inherited from the old conversion; the table was
+corrected using supplemental Table S1 (e.g. CCTTGG tetraloop contribution
+−0.8 kcal/mol).
+
 Tables extracted:
 
 | TSV `table` | SeqFold field | Rows | Source | Compared |
@@ -151,10 +169,12 @@ Tables extracted:
 | `INTERNAL_MM` | `DNA_INTERNAL_MM` | 48 | Table 2, p. 424 | ΔG°37 only (paper gives only ΔG°37) |
 | `DE` | `DNA_DE` | 32 | Table 3, p. 426 | ΔG°37, ΔH° |
 | `LOOP` | `DNA_{INTERNAL,BULGE,HAIRPIN}_LOOPS` | 47 | Table 4, p. 427 | ΔG°37, ΔH° (paper assumes loop ΔH°=0) |
+| `DNA_TRI_TETRA` | `DNA_TRI_TETRA_LOOPS` | 131 | Table S1 (supplement) | ΔG°37, ΔH° |
+| `DNA_MULTIBRANCH_S2` | — | 35 | Table S2 (supplement) | extracted reference; current DNA multibranch is a linear fit, not a table lookup |
 
 ### DNA result
 
-`layer1_constants/checks/check_santalucia2004_dna.jl` checks **140** entries with 0 failures:
+`layer1_constants/checks/check_santalucia2004_dna.jl` checks **271** entries with 0 failures:
 
 | Table | n | max \|ΔG°37\| | max \|ΔH°\| |
 |---|---:|---:|---:|
@@ -162,6 +182,7 @@ Tables extracted:
 | INTERNAL_MM (Table 2) | 48 | 0.0629 | — (not published) |
 | DE (Table 3) | 32 | 0.0610 | 0.0000 |
 | LOOP (Table 4) | 47 | 0.0154 | 0.0000 |
+| DNA_TRI_TETRA (Table S1) | 131 | 0.0139 | 0.0000 |
 
 Tolerance for ΔG°37 is 0.08 kcal/mol (Table 2 rounds ΔG°37 to 0.01, while
 SeqFold stores ΔH/ΔS rounded to 0.1, propagating to ~0.03 kcal/mol; the
@@ -326,15 +347,10 @@ part of the routine test suite for runtime reasons.
   SeqFold's declared sources in many values. NNDB DNA values must therefore
   not be used to change SeqFold DNA constants; DNA is verified against the
   primary SantaLucia & Hicks paper instead (see above).
-- **DNA tables still lacking a Layer-1 external reference:**
-  `DNA_TRI_TETRA_LOOPS` and `DNA_MULTIBRANCH` come from the SantaLucia &
-  Hicks (2004) supplementary material. The Annual Reviews supplemental
-  landing page is archived, but the actual `bb33_santalucia_supmat.pdf` was
-  not captured by the Internet Archive (only a 302 cookie redirect), so the
-  table values remain unavailable. NNDB's DNA special-hairpin and multibranch
-  tables are the RNAstructure DNA set and do not correspond to SeqFold's
-  SantaLucia-2004 supplementary values. `DNA_NN["init_G/C"] = (0,0)` is
-  implicit (not a Table 1 row).
+- **DNA_TRI_TETRA_LOOPS** is now verified against supplemental Table S1.
+  `DNA_MULTIBRANCH_S2` is extracted, but the current DNA multibranch model
+  uses a linear fit rather than a Table S2 lookup, so it is not asserted as a
+  table check. `DNA_NN["init_G/C"] = (0,0)` is implicit (not a Table 1 row).
 - **DNA loop sizes not published in Table 4** (11, 13, 15, 17, 19, 21–24,
   26–29): comparing our stored values with Equation 7 extrapolated from the
   nearest published Table 4 size, 35 of 39 values agree within 0.1 kcal/mol

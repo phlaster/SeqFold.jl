@@ -65,7 +65,7 @@ end
     @test rna_gold.max_dg_err <= 0.08
 
     dna_gold = GoldSantaLucia2004DNA.check(; verbose = false)
-    @test dna_gold.checked == 140
+    @test dna_gold.checked == 271
     @test isempty(dna_gold.failures)
     @test dna_gold.max_dg_err <= 0.08
 
@@ -383,8 +383,9 @@ end
         j = 17
         temp = 37+273.15
         hairpin_dg = SeqFold._hairpin(seq, i, j, temp, SeqFold.DNA_ENERGIES)
-        # this differs from Unafold
-        @test isapprox(hairpin_dg, 4.3, atol=1.0)
+        # CCTTGG is a SantaLucia 2004 supplemental Table S1 tetraloop
+        # (ΔG = -0.8 kcal/mol bonus); total = 3.5 - 0.8 = 2.7.
+        @test isapprox(hairpin_dg, 2.7, atol=0.1)
 
         # from page 428 of SantaLucia, 2004
         # hairpin = "CGCAAG"

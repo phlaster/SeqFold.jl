@@ -26,6 +26,7 @@ function get_table(emap, table::AbstractString)
     table == "NN" && return emap.NN
     table == "INTERNAL_MM" && return emap.INTERNAL_MM
     table == "DE" && return emap.DE
+    table == "DNA_TRI_TETRA" && return emap.TRI_TETRA_LOOPS
     return nothing
 end
 
@@ -91,9 +92,50 @@ function check(; verbose::Bool = true)
         checked += 1
     end
 
+    supp_path = joinpath(@__DIR__, "..", "data", "santalucia2004_dna_supp.tsv")
+    s2_entries = 0
+    for (lineno, line) in enumerate(eachline(supp_path))
+        isempty(strip(line)) && continue
+        startswith(line, "lang\t") && continue
+        parts = split(line, '\t'; keepempty=true)
+        length(parts) == 6 || error("supp line $lineno: expected 6 columns")
+        lang, table, key, dg_s, dh_s, _source = parts
+        lang == "DNA" || continue
+        if table == "DNA_MULTIBRANCH_S2"
+            # Table S2 is extracted for reference; the current linear DNA
+            # multibranch model is a fit, not a table lookup.
+            s2_entries += 1
+            continue
+        end
+        table == "DNA_TRI_TETRA" || error("supp line $lineno: unknown table $table")
+        dg_ref = parse(Float64, dg_s)
+        dh_ref = parse(Float64, dh_s)
+        d = emap.TRI_TETRA_LOOPS
+        if !haskey(d, key)
+            push!(failures, "supp line $lineno: $table missing key $key")
+            continue
+        end
+        dh_ours, ds_ours = d[key]
+        dg_ours = dg37(dh_ours, ds_ours)
+        dg_err = abs(dg_ours - dg_ref)
+        dh_err = abs(dh_ours - dh_ref)
+        max_dg_err = max(max_dg_err, dg_err)
+        max_dh_err = max(max_dh_err, dh_err)
+        n, mdg, mdh = get(per_table, table, (0, 0.0, 0.0))
+        per_table[table] = (n + 1, max(mdg, dg_err), max(mdh, dh_err))
+        if dg_err > DG_ATOL
+            push!(failures, "supp line $lineno: $table $key ΔG37 ours=$(round(dg_ours; digits=3)) ref=$dg_ref")
+        end
+        if dh_err > DH_ATOL
+            push!(failures, "supp line $lineno: $table $key ΔH ours=$dh_ours ref=$dh_ref")
+        end
+        checked += 1
+    end
+
     if verbose
         println("SantaLucia & Hicks 2004 DNA gold check:")
         println("  checked entries: $checked")
+        println("  Table S2 multibranch rows extracted (not table-checked): $s2_entries")
         for table in sort(collect(keys(per_table)))
             n, mdg, mdh = per_table[table]
             println("  $table: n=$n, max |ΔG37|=$(round(mdg; digits=4)), max |ΔH|=$(round(mdh; digits=4))")
