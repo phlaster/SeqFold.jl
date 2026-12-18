@@ -116,6 +116,7 @@ python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
 | `INT21` | `RNA_INT21_DG/DH` | 2304 | 1x2 / 2x1 internal-loop table |
 | `INT22` | `RNA_INT22_DG/DH` | 9216 | 2x2 internal-loop table |
 | `INTERNAL_PARAM` | `RNA_INTERNAL_*` | 15 | initiation/asymmetry/AU-GU closure/mismatch terms |
+| `MULTIBRANCH` | `RNA_MULTIBRANCH_{A,B,C,STRAIN}` | 4 | a, b, c, strain (ΔG°37 and ΔH°) |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
@@ -123,7 +124,7 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`layer1_constants/checks/check_nndb_turner2004.jl` checks **12405** entries (hairpin terms, internal-loop tables and worked examples):
+`layer1_constants/checks/check_nndb_turner2004.jl` checks **12409** entries (hairpin terms, internal-loop tables and worked examples):
 
 - max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**
@@ -332,13 +333,14 @@ Reference / provenance:
 
 Result (simplified SeqFold Turner model):
 
-- mean sensitivity **0.436**, mean PPV **0.531**, mean F1 **0.475** on 80 RNAs
+- mean sensitivity **0.467**, mean PPV **0.570**, mean F1 **0.510** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
-Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~6.7 s in
-current SeqFold.jl): overall sensitivity 0.384, PPV 0.450,
-F1 **0.409**; long-family F1 drops (tmRNA 0.249, 23S rRNA 0.204, group I
-intron 0.134) while short families remain stronger (tRNA 0.533, 5S 0.491).
+Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~7.3 s in
+current SeqFold.jl): overall sensitivity 0.406, PPV 0.481,
+F1 **0.435**; longer families remain weaker (tmRNA 0.278, 23S rRNA 0.168,
+group I intron 0.141) while short families remain stronger (tRNA 0.557,
+5S 0.543).
 Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:
@@ -347,12 +349,14 @@ context, and RNA special hairpin loops. Regression floors are mean sensitivity,
 PPV and F1 ≥ 0.30. The full 3,380-sequence ArchiveII run is intentionally not
 part of the routine test suite for runtime reasons.
 
+## Implemented model improvements
+
+- RNA multibranch initiation now follows NNDB Turner 2004:
+  `a=9.25, b=0.91, c=-0.63, strain=3.14` with `average asymmetry` and
+  three-way strain (ΔG/ΔH from NNDB, checked in Layer 1).
+
 ## Known differences / gaps (not failures)
 
-- **RNA multibranch parameters** in `src/rna.jl` are `(2.5, 0.1, 0.4, 2.0)`
-  (Ward et al. 2017 linear refit, per `src/fold.jl` docstring), not the NNDB
-  Turner 2004 values (`a=9.25`, `b=0.91`, `c=-0.63`, `strain=3.14`). This is
-  intentional; validating it needs a separate reference.
 - **NNDB's DNA section is not the SantaLucia & Hicks (2004) set.** It is the
   RNAstructure DNA parameter set (Reuter & Mathews 2010), which differs from
   SeqFold's declared sources in many values. NNDB DNA values must therefore
@@ -368,12 +372,5 @@ part of the routine test suite for runtime reasons.
   (27 within 0.05) and the largest deviation is 0.234 kcal/mol (`INTERNAL:13`);
   deviations reflect the paper's 0.1 rounding / anchor choice in extrapolation.
   They are not asserted by the Layer-1 TSV.
-- **RNA multibranch parameters** `(2.5, 0.1, 0.4, 2.0)`: full text and
-  Supporting Information of Ward et al. (2017) were retrieved and checked.
-  The paper supports the linear multiloop formula over the logarithmic model
-  (it optimizes logarithmic/AN parameters, Table 1: a=11.0, b=-0.8, c=-0.5;
-  AN C=-0.5), but does not publish the specific `(2.5, 0.1, 0.4, 2.0)` values,
-  so their primary provenance remains unverified. NNDB Turner 2004 gives
-  different multibranch parameters.
 - **DNA loop tables** carry ΔH = 0 and encode only ΔG°37 via ΔS, matching
   the paper's assumption that loop enthalpy increments are zero.

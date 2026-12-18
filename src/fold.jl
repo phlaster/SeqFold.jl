@@ -1142,6 +1142,7 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
 
     branches_count = length(branches)
     unpaired = 0
+    asym_sum = 0
     e_sum = 0.0
 
     for (index, (i2, j2)) in enumerate(branches)
@@ -1194,6 +1195,7 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
 
         e_sum += de
         unpaired += unpaired_right
+        asym_sum += abs(unpaired_left - unpaired_right)
         @assert unpaired_right >= 0
 
         if (i2, j2) != (i, j)
@@ -1202,8 +1204,18 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
     end
     @assert unpaired >= 0
 
-    a, b, c, d = emap.MULTIBRANCH
-    e_multibranch = unpaired == 0 ? a + d : a + b * length(branches) + c * unpaired
+    if emap === RNA_ENERGIES
+        avg_asym = min(2.0, asym_sum / branches_count)
+        e_multibranch = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp) +
+                        avg_asym * _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp) +
+                        branches_count * _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
+        if branches_count == 3 && unpaired < 2
+            e_multibranch += _d_g(RNA_MULTIBRANCH_STRAIN[1], RNA_MULTIBRANCH_STRAIN[2], temp)
+        end
+    else
+        a, b, c, d = emap.MULTIBRANCH
+        e_multibranch = unpaired == 0 ? a + d : a + b * length(branches) + c * unpaired
+    end
     e = e_multibranch + e_sum
 
     if helix

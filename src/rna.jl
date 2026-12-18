@@ -810,6 +810,13 @@ Special hairpin loop stabilities (total loop ΔG°37 / ΔH°) for RNA:
 """
 # Additional Turner 2004 / NNDB hairpin parameters (ΔH kcal/mol, ΔS e.u.)
 # Source: NNDB turner_2004_hairpin_mismatch.htm and Watson-Crick/GU end penalties.
+# NNDB Turner 2004 multibranch-loop initiation parameters as (ΔH, ΔS) pairs
+# derived from ΔG°37/ΔH: a + b*average_asymmetry + c*branching_helices + strain.
+const RNA_MULTIBRANCH_A = (38.9, 95.6)
+const RNA_MULTIBRANCH_B = (12.9, 38.7)
+const RNA_MULTIBRANCH_C = (-11.9, -36.3)
+const RNA_MULTIBRANCH_STRAIN = (27.1, 77.3)
+
 const RNA_HAIRPIN_AU_GU_END_PENALTY = (3.72, 10.5)
 const RNA_HAIRPIN_MISMATCH_UU_GA = (-5.8, -15.8)
 const RNA_HAIRPIN_MISMATCH_GG = (0.0, 2.6)

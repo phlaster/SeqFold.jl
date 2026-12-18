@@ -32,6 +32,7 @@ FILES = {
     "hairpin_mm": "turner_2004_hairpin_mismatch.htm",
     "wc_html": "turner_2004_watson_crick_stack.htm",
     "gu_html": "turner_2004_gu_pair.htm",
+    "multibranch_html": "turner_2004_multi_branch.htm",
     "int11_dg": "turner_2004_int11_dg.txt",
     "int11_dh": "turner_2004_int11_dh.txt",
     "int21_dg": "turner_2004_int21_dg.txt",
@@ -377,6 +378,11 @@ def main():
         raise SystemExit(f"unexpected AU/GU end penalties: {end_penalties}")
     dg, dh = next(iter(end_penalties.values()))
     emit("END_PENALTY", "AU_GU_END", dg, dh, FILES["wc_html"])
+
+    # RNA multibranch-loop initiation parameters.
+    for label, dg, dh in parse_numeric_html_table(files["multibranch_html"]):
+        if label in ("a", "b", "c", "strain"):
+            emit("MULTIBRANCH", label, dg, dh, FILES["multibranch_html"])
 
     # RNA internal loops: 1x1 / 1x2 / 2x2 tables and generic parameters.
     for table, dg_key, dh_key in [

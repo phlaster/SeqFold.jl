@@ -54,6 +54,12 @@ const HAIRPIN_MM_TABLE = Dict(
 const END_PENALTY_TABLE = Dict(
     "AU_GU_END" => SeqFold.RNA_HAIRPIN_AU_GU_END_PENALTY,
 )
+const MULTIBRANCH_TABLE = Dict(
+    "a" => SeqFold.RNA_MULTIBRANCH_A,
+    "b" => SeqFold.RNA_MULTIBRANCH_B,
+    "c" => SeqFold.RNA_MULTIBRANCH_C,
+    "strain" => SeqFold.RNA_MULTIBRANCH_STRAIN,
+)
 
 function lookup_internal_table(table::AbstractString, key::AbstractString)
     if table == "INT11"
@@ -143,6 +149,11 @@ function check(; verbose::Bool = true)
                 error("line $lineno: unknown END_PENALTY key $key")
             end
             dh_ours, ds_ours = END_PENALTY_TABLE[key]
+        elseif table == "MULTIBRANCH"
+            if !haskey(MULTIBRANCH_TABLE, key)
+                error("line $lineno: unknown MULTIBRANCH key $key")
+            end
+            dh_ours, ds_ours = MULTIBRANCH_TABLE[key]
         elseif table in ("INT11", "INT21", "INT22")
             dh_ours, ds_ours = lookup_internal_table(table, key)
         elseif table == "INTERNAL_PARAM"

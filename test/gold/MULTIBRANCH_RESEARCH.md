@@ -1,6 +1,7 @@
 # Multibranch-loop research notes
 
-Status: research/reference only; no model change adopted from these findings.
+Status: RNA multibranch initiation was later adopted from NNDB Turner 2004
+(average asymmetry + strain); DNA multibranch remains research/reference only.
 
 ## Sources reviewed
 
@@ -73,7 +74,12 @@ For `unpaired > 0`, current energy is `2.6 + 0.2*helices + 0.2*unpaired`
 
 ## Assessment
 
-The available sources do not agree on one DNA multibranch parameterisation.
+For RNA, adopting the NNDB Turner 2004 initiation model (a=9.25, b=0.91,
+c=-0.63, strain=3.14 with average asymmetry and three-way strain) improved
+ArchiveII F1 from 0.476 to 0.510 (80-RNA subset) and from 0.409 to 0.435
+(heavy 125-RNA subset) with unchanged DNA behavior.
+
+The available DNA sources do not agree on one multibranch parameterisation.
 Table S2 is preliminary and contains an anomalous 4-way row with undefined
 extrapolation/upper-bound rules; NNDB uses a different linear fit and stacking
 model; direct experimental DNA multibranch-loop NN data are sparse. Therefore

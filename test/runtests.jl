@@ -60,7 +60,7 @@ end
 
 @testset "Gold parameter constants" begin
     rna_gold = GoldNNDBTurner2004.check(; verbose = false)
-    @test rna_gold.checked == 12405
+    @test rna_gold.checked == 12409
     @test isempty(rna_gold.failures)
     @test rna_gold.max_dg_err <= 0.08
 
@@ -347,12 +347,12 @@ end
         structs = fold(seq)
         @test any(s -> occursin("BIFURCATION", s.desc) && (8, 42) in s.ij, structs)
 
-        # Turner-2004 internal-loop tables changed the MFE of the former
-        # long RNA case; this sequence still folds as a multibranch RNA.
-        seq = "GGGCGAUGAGGCCCGCCCAAACUGCCCUGAAAAGGGCUGAUGGCCUCUACUG"
+        # Turner-2004 multibranch parameters changed MFE for the former
+        # compact RNA case; this sequence folds as a multibranch RNA.
+        seq = "GGGGGCAUAGCUCAGCUGGGAGAGCGCCUGCUUUGCACGCAGGAGGUCUGCGGUUCGAUCCCGCGCGCUCCCACCA"
 
         structs = fold(seq)
-        @test any(s -> occursin("BIFURCATION", s.desc) && (2, 44) in s.ij, structs)
+        @test any(s -> occursin("BIFURCATION", s.desc) && (2, 74) in s.ij, structs)
     end
 
     @testset "_pair" begin
