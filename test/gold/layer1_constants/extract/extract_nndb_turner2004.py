@@ -33,6 +33,7 @@ FILES = {
     "wc_html": "turner_2004_watson_crick_stack.htm",
     "gu_html": "turner_2004_gu_pair.htm",
     "multibranch_html": "turner_2004_multi_branch.htm",
+    "coax_html": "turner_2004_coax.html",
     "int11_dg": "turner_2004_int11_dg.txt",
     "int11_dh": "turner_2004_int11_dh.txt",
     "int21_dg": "turner_2004_int21_dg.txt",
@@ -200,6 +201,12 @@ def parse_numeric_html_table(path):
             rows.append((cleaned[0], dg, dh))
     return rows
 
+
+COAX_KEYS = {
+    "Mismatch stack, backbone not continuous": "MISMATCH_DISCONTINUOUS",
+    '"Mismatch" is potentially a Watson-Crick pair': "MISMATCH_WC_BONUS",
+    '"Mismatch is potentially a GU pair': "MISMATCH_GU_BONUS",
+}
 
 HAIRPIN_MM_KEYS = {
     "UU or GA first mismatch": "UU_GA",
@@ -383,6 +390,12 @@ def main():
     for label, dg, dh in parse_numeric_html_table(files["multibranch_html"]):
         if label in ("a", "b", "c", "strain"):
             emit("MULTIBRANCH", label, dg, dh, FILES["multibranch_html"])
+
+    # RNA mismatch-mediated coaxial stacking parameters.
+    for label, dg, dh in parse_numeric_html_table(files["coax_html"]):
+        key = COAX_KEYS.get(label)
+        if key is not None:
+            emit("COAX", key, dg, dh, FILES["coax_html"])
 
     # RNA internal loops: 1x1 / 1x2 / 2x2 tables and generic parameters.
     for table, dg_key, dh_key in [

@@ -1,7 +1,10 @@
 # Multibranch-loop research notes
 
 Status: RNA multibranch initiation was later adopted from NNDB Turner 2004
-(average asymmetry + strain); DNA multibranch remains research/reference only.
+(average asymmetry + strain), and the NNDB coaxial-stacking table is extracted
+and gold-checked (`COAX` rows in `layer1_constants/data/nndb_turner2004_rna.tsv`).
+The stacking-configuration model (dangles/terminal mismatches/coaxial stacking)
+is the next implementation step; DNA multibranch remains research/reference only.
 
 ## Sources reviewed
 

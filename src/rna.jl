@@ -817,6 +817,14 @@ const RNA_MULTIBRANCH_B = (12.9, 38.7)
 const RNA_MULTIBRANCH_C = (-11.9, -36.3)
 const RNA_MULTIBRANCH_STRAIN = (27.1, 77.3)
 
+# NNDB Turner 2004 mismatch-mediated coaxial stacking (Mathews et al. 2004;
+# Lu et al. 2006): ΔG°37 and ΔH converted to ΔH/ΔS. Flush coaxial stacking and
+# the continuous-backbone mismatch stack reuse the helical NN and terminal
+# mismatch tables, respectively.
+const RNA_COAX_MISMATCH_DISCONTINUOUS = (-8.46, (-8.46 + 2.1) * 1000 / 310.15)
+const RNA_COAX_MISMATCH_WC_BONUS = (-0.4, 0.0)
+const RNA_COAX_MISMATCH_GU_BONUS = (-0.2, 0.0)
+
 const RNA_HAIRPIN_AU_GU_END_PENALTY = (3.72, 10.5)
 const RNA_HAIRPIN_MISMATCH_UU_GA = (-5.8, -15.8)
 const RNA_HAIRPIN_MISMATCH_GG = (0.0, 2.6)

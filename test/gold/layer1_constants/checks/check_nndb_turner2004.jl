@@ -60,6 +60,11 @@ const MULTIBRANCH_TABLE = Dict(
     "c" => SeqFold.RNA_MULTIBRANCH_C,
     "strain" => SeqFold.RNA_MULTIBRANCH_STRAIN,
 )
+const COAX_TABLE = Dict(
+    "MISMATCH_DISCONTINUOUS" => SeqFold.RNA_COAX_MISMATCH_DISCONTINUOUS,
+    "MISMATCH_WC_BONUS" => SeqFold.RNA_COAX_MISMATCH_WC_BONUS,
+    "MISMATCH_GU_BONUS" => SeqFold.RNA_COAX_MISMATCH_GU_BONUS,
+)
 
 function lookup_internal_table(table::AbstractString, key::AbstractString)
     if table == "INT11"
@@ -154,6 +159,11 @@ function check(; verbose::Bool = true)
                 error("line $lineno: unknown MULTIBRANCH key $key")
             end
             dh_ours, ds_ours = MULTIBRANCH_TABLE[key]
+        elseif table == "COAX"
+            if !haskey(COAX_TABLE, key)
+                error("line $lineno: unknown COAX key $key")
+            end
+            dh_ours, ds_ours = COAX_TABLE[key]
         elseif table in ("INT11", "INT21", "INT22")
             dh_ours, ds_ours = lookup_internal_table(table, key)
         elseif table == "INTERNAL_PARAM"

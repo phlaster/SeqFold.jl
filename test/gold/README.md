@@ -117,6 +117,7 @@ python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
 | `INT22` | `RNA_INT22_DG/DH` | 9216 | 2x2 internal-loop table |
 | `INTERNAL_PARAM` | `RNA_INTERNAL_*` | 15 | initiation/asymmetry/AU-GU closure/mismatch terms |
 | `MULTIBRANCH` | `RNA_MULTIBRANCH_{A,B,C,STRAIN}` | 4 | a, b, c, strain (ΔG°37 and ΔH°) |
+| `COAX` | `RNA_COAX_MISMATCH_*` | 3 | mismatch-mediated coaxial stacking terms (references to helical/terminal-mismatch tables for the other terms) |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
@@ -124,7 +125,7 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`layer1_constants/checks/check_nndb_turner2004.jl` checks **12409** entries (hairpin terms, internal-loop tables and worked examples):
+`layer1_constants/checks/check_nndb_turner2004.jl` checks **12412** entries (hairpin terms, internal-loop tables and worked examples):
 
 - max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**

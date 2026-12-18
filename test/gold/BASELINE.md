@@ -23,7 +23,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 
 | Check | Source | Entries | Result | Max deviation |
 |---|---|---:|---|---|
-| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12409 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12412 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
 | DNA Tables 1–4 + suppl. Table S1 | SantaLucia & Hicks (2004) | 271 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
 | DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
 

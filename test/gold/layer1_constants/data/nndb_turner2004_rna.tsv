@@ -296,6 +296,9 @@ RNA	MULTIBRANCH	a	9.25	38.9	turner_2004_multi_branch.htm
 RNA	MULTIBRANCH	b	0.91	12.9	turner_2004_multi_branch.htm
 RNA	MULTIBRANCH	c	-0.63	-11.9	turner_2004_multi_branch.htm
 RNA	MULTIBRANCH	strain	3.14	27.1	turner_2004_multi_branch.htm
+RNA	COAX	MISMATCH_DISCONTINUOUS	-2.1	-8.46	turner_2004_coax.html
+RNA	COAX	MISMATCH_WC_BONUS	-0.4	-0.4	turner_2004_coax.html
+RNA	COAX	MISMATCH_GU_BONUS	-0.2	-0.2	turner_2004_coax.html
 RNA	INT11	AA/UU:AA	1.9	-0.5	turner_2004_int11_dg.txt
 RNA	INT11	AA/UU:AC	1.9	-0.5	turner_2004_int11_dg.txt
 RNA	INT11	AA/UU:AG	1.9	-0.5	turner_2004_int11_dg.txt
