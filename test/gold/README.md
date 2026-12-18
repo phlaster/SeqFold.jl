@@ -15,7 +15,7 @@ test/gold/
     checks/                  Julia gold checks (run standalone or via Pkg.test)
   layer2_tm/
     data/                    experimental Tm dataset (TSV)
-    extract/                 Owczarzy 2008 extractor
+    extract/                 Owczarzy 2008/2004 extractors
     checks/                  Tm gold check
   layer3_structure/
     data/                    ArchiveII fixed subset (CSV)
@@ -46,6 +46,10 @@ test/gold/
   Tables 1 and S1 of Owczarzy et al. (2008) into `layer2_tm/data/owczarzy2008_tm.tsv`.
 - `layer2_tm/checks/check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
   experimental Tm data.
+- `layer2_tm/extract/extract_owczarzy2004_tm.py` — extracts Table 2 of
+  Owczarzy et al. (2004) into `layer2_tm/data/owczarzy2004_tm.tsv`.
+- `layer2_tm/checks/check_owczarzy2004_tm.jl` — Layer-2 check against the
+  Owczarzy 2004 Na+ dataset.
 - `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
 - `layer3_structure/extract/extract_archiveii_subset.py` — selects that subset from ArchiveII.
 - `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check.
@@ -59,6 +63,7 @@ julia --project=. test/gold/layer1_constants/checks/check_nndb_turner2004.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
+julia --project=. test/gold/layer2_tm/checks/check_owczarzy2004_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 ```
 
@@ -261,9 +266,27 @@ Thresholds: MAE ≤ 1.0 °C, RMS ≤ 1.2 °C, max ≤ 3.0 °C.
 - Tables 1/S1 have R = √[Mg2+]/[Mon+] > 6 (Mg-dominant branch); Table 4 covers
   R = 0.22–6.0 (monovalent competition branch) and its 60 Mg2+=0 points
   (MAE 1.84, RMS 2.28, max 4.8 °C) exercise the monovalent-only salt correction.
-- Owczarzy et al. (2004), Biochemistry 43:3537 PDF is closed access and no
-  repository copy was found; its monovalent sodium correction is however
-  exercised by the Mg2+=0 points of Table 4 (1–1005 mM monovalent).
+### Owczarzy et al. (2004) Na+ dataset
+
+Reference: Owczarzy R, Vallone PM, Gallo FJ, Paner TM, Lane MJ, Benight AS.
+(2004) Effects of sodium ions on DNA duplex oligomers: improved predictions of
+melting temperatures. *Biochemistry* **43**(12):3537–3554, doi:10.1021/bi034621r.
+
+Table 2 lists UV Tm for 92 duplexes at five total Na+ concentrations
+(69, 119, 220, 621, 1020 mM), Ct = 2 ± 0.2 µM, buffer 3.87 mM NaH2PO4 +
+6.13 mM Na2HPO4 + 1 mM Na2EDTA + NaCl (no Tris/K/Mg), 460 measurements:
+
+```bash
+pdftotext -layout owczarzy2004.pdf owczarzy2004.txt
+python3 test/gold/layer2_tm/extract/extract_owczarzy2004_tm.py owczarzy2004.txt \
+    > test/gold/layer2_tm/data/owczarzy2004_tm.tsv
+```
+
+Results:
+- absolute `tm` (n=460): bias +1.03, MAE **1.66**, RMS **2.18**, max **6.3** °C;
+- salt-correction-only with measured 1020 mM Na+ reference (n=368):
+  MAE **0.48**, RMS **0.62**, max **1.92** °C.
+
 - SantaLucia (1998) reports only regression/parameter tables in its open PNAS
   article; SeqFold implements the later Owczarzy 2004/2008 salt equations, so
   the 1998 26-duplex salt formula is not directly applicable to `tm`.

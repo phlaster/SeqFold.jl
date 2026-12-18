@@ -69,8 +69,12 @@ max ≤ 3.0 °C.
 Table 4 Mg2+=0 subset (n=60, monovalent branch): MAE 1.84, RMS 2.28,
 max 4.8 °C.
 
-Layer 2 gaps: Owczarzy 2004 PDF closed/unavailable; SantaLucia 1998 open
-PNAS has no raw Tm table and its salt formula is superseded in `tm.jl`.
+Owczarzy et al. (2004) Table 2 (92 duplexes × 5 Na+ concentrations, 460 points):
+absolute bias +1.03, MAE 1.66, RMS 2.18, max 6.3 °C; salt-only (measured
+1020 mM reference, n=368): MAE 0.48, RMS 0.62, max 1.92 °C.
+
+Layer 2 gaps: SantaLucia 1998 open PNAS has no raw Tm table and its salt
+formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
 
 ## Implemented model improvements since baseline
 
