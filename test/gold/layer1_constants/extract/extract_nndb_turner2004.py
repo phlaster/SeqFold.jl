@@ -34,6 +34,7 @@ FILES = {
     "gu_html": "turner_2004_gu_pair.htm",
     "multibranch_html": "turner_2004_multi_branch.htm",
     "coax_html": "turner_2004_coax.html",
+    "bulge_html": "turner_2004_bulge_loop.html",
     "int11_dg": "turner_2004_int11_dg.txt",
     "int11_dh": "turner_2004_int11_dh.txt",
     "int21_dg": "turner_2004_int21_dg.txt",
@@ -207,6 +208,27 @@ COAX_KEYS = {
     '"Mismatch" is potentially a Watson-Crick pair': "MISMATCH_WC_BONUS",
     '"Mismatch is potentially a GU pair': "MISMATCH_GU_BONUS",
 }
+
+def parse_bulge_special_c(path):
+    """Parse the Special C Bulge row (dG, dH; dH is printed as integer 0)."""
+    with open(path, encoding="utf-8") as fh:
+        page = fh.read()
+    for tr in re.findall(r"<tr>(.*?)</tr>", page, re.S):
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+        if len(cells) != 3:
+            continue
+        cleaned = [
+            re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", c))).strip()
+            for c in cells
+        ]
+        if cleaned[0] == "Special C Bulge":
+            dg = first_float(cleaned[1])
+            dh = float(cleaned[2]) if re.fullmatch(r"[+\-–−]?\d+", cleaned[2]) else first_float(cleaned[2])
+            if dg is None or dh is None:
+                raise SystemExit(f"unexpected Special C Bulge row: {cleaned}")
+            return dg, dh
+    raise SystemExit("Special C Bulge row not found")
+
 
 HAIRPIN_MM_KEYS = {
     "UU or GA first mismatch": "UU_GA",
@@ -396,6 +418,10 @@ def main():
         key = COAX_KEYS.get(label)
         if key is not None:
             emit("COAX", key, dg, dh, FILES["coax_html"])
+
+    # RNA special C bulge term (single-nucleotide bulge adjacent to paired C).
+    dg, dh = parse_bulge_special_c(files["bulge_html"])
+    emit("BULGE", "SPECIAL_C", dg, dh, FILES["bulge_html"])
 
     # RNA internal loops: 1x1 / 1x2 / 2x2 tables and generic parameters.
     for table, dg_key, dh_key in [

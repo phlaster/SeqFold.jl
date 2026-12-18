@@ -118,6 +118,7 @@ python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
 | `INTERNAL_PARAM` | `RNA_INTERNAL_*` | 15 | initiation/asymmetry/AU-GU closure/mismatch terms |
 | `MULTIBRANCH` | `RNA_MULTIBRANCH_{A,B,C,STRAIN}` | 4 | a, b, c, strain (ΔG°37 and ΔH°) |
 | `COAX` | `RNA_COAX_MISMATCH_*` | 3 | mismatch-mediated coaxial stacking terms (references to helical/terminal-mismatch tables for the other terms) |
+| `BULGE` | `RNA_BULGE_SPECIAL_C` | 1 | single-nucleotide special C bulge term |
 
 NNDB matrices are indexed by the two variable bases of the block header; the
 extraction script maps each cell to SeqFold's `XY/ZW` lookup key. Dangle
@@ -125,7 +126,7 @@ blocks come in two orientations (`AX/B` -> `AX/B.`, `A/BX` -> `A./BX`).
 
 ### RNA result
 
-`layer1_constants/checks/check_nndb_turner2004.jl` checks **12412** entries (hairpin terms, internal-loop tables and worked examples):
+`layer1_constants/checks/check_nndb_turner2004.jl` checks **12413** entries (hairpin terms, internal-loop tables and worked examples):
 
 - max |ΔG°37| deviation: **0.0154 kcal/mol** (table rounding)
 - max |ΔH°| deviation: **0.0000 kcal/mol**
@@ -334,12 +335,12 @@ Reference / provenance:
 
 Result (simplified SeqFold Turner model):
 
-- mean sensitivity **0.467**, mean PPV **0.570**, mean F1 **0.510** on 80 RNAs
+- mean sensitivity **0.465**, mean PPV **0.565**, mean F1 **0.506** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
 Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~7.3 s in
-current SeqFold.jl): overall sensitivity 0.406, PPV 0.481,
-F1 **0.435**; longer families remain weaker (tmRNA 0.278, 23S rRNA 0.168,
+current SeqFold.jl): overall sensitivity 0.405, PPV 0.478,
+F1 **0.433**; longer families remain weaker (tmRNA 0.273, 23S rRNA 0.205,
 group I intron 0.141) while short families remain stronger (tRNA 0.557,
 5S 0.543).
 Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.

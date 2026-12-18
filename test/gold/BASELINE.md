@@ -23,7 +23,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 
 | Check | Source | Entries | Result | Max deviation |
 |---|---|---:|---|---|
-| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12412 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12413 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
 | DNA Tables 1–4 + suppl. Table S1 | SantaLucia & Hicks (2004) | 271 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
 | DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
 
@@ -86,8 +86,8 @@ formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
   2x2 -1.1, 1x5 +5.1, 2x3 +1.3 reproduced within 0.01 kcal/mol).
 - RNA multibranch initiation per NNDB Turner 2004 (average asymmetry + strain;
   parameters a=9.25,b=0.91,c=-0.63,strain=3.14).
-- ArchiveII expanded subset F1 improved from 0.406 to 0.510 (sens 0.385→0.467,
-  PPV 0.431→0.570).
+- ArchiveII expanded subset F1 is 0.506 after the NNDB RNA bulge update
+  (sens 0.465, PPV 0.565; previously 0.510 before the bulge correction).
 
 ## Layer 3 — folding structure benchmark (ArchiveII)
 
@@ -98,12 +98,12 @@ Deterministic expanded subset `layer3_structure/data/archiveii_subset80.csv`: 25
 | Metric | Baseline |
 |---|---:|
 | n sequences | 80 |
-| mean sensitivity | 0.467 |
-| mean PPV | 0.570 |
-| mean F1 | 0.510 |
+| mean sensitivity | 0.465 |
+| mean PPV | 0.565 |
+| mean F1 | 0.506 |
 
 Heavy standalone subset (125 RNAs including longer families; not in routine
-`Pkg.test()`, ~7.3 s): overall sens 0.406, PPV 0.481, F1 0.435;
+`Pkg.test()`, ~7.4 s): overall sens 0.405, PPV 0.478, F1 0.433;
 per-family F1: tRNA 0.557, 5S 0.543, 16S 0.407, SRP 0.401, RNaseP 0.356,
 telomerase 0.318, tmRNA 0.278, 23S 0.168, group I intron 0.141.
 

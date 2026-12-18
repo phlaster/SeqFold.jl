@@ -821,6 +821,8 @@ const RNA_MULTIBRANCH_STRAIN = (27.1, 77.3)
 # Lu et al. 2006): ΔG°37 and ΔH converted to ΔH/ΔS. Flush coaxial stacking and
 # the continuous-backbone mismatch stack reuse the helical NN and terminal
 # mismatch tables, respectively.
+const RNA_BULGE_SPECIAL_C = (0.0, (0.0 + 0.9) * 1000 / 310.15)
+
 const RNA_COAX_MISMATCH_DISCONTINUOUS = (-8.46, (-8.46 + 2.1) * 1000 / 310.15)
 const RNA_COAX_MISMATCH_WC_BONUS = (-0.4, 0.0)
 const RNA_COAX_MISMATCH_GU_BONUS = (-0.2, 0.0)

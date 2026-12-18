@@ -12410,3 +12410,4 @@ RNA	INTERNAL_PARAM	MMOTHER_GA	-1.0	-7.6	turner_2004_internal_loop_dg.txt
 RNA	INTERNAL_PARAM	MMOTHER_GG	-1.2	2.8	turner_2004_internal_loop_dg.txt
 RNA	INTERNAL_PARAM	MMOTHER_UU	-0.7	-5.8	turner_2004_internal_loop_dg.txt
 RNA	INTERNAL_PARAM	MM23_RY_AG	0.0	0.0	turner_2004_internal_loop_dg.txt
+RNA	BULGE	SPECIAL_C	-0.9	0.0	turner_2004_bulge_loop.html

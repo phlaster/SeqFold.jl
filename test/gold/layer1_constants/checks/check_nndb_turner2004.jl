@@ -60,6 +60,9 @@ const MULTIBRANCH_TABLE = Dict(
     "c" => SeqFold.RNA_MULTIBRANCH_C,
     "strain" => SeqFold.RNA_MULTIBRANCH_STRAIN,
 )
+const BULGE_TABLE = Dict(
+    "SPECIAL_C" => SeqFold.RNA_BULGE_SPECIAL_C,
+)
 const COAX_TABLE = Dict(
     "MISMATCH_DISCONTINUOUS" => SeqFold.RNA_COAX_MISMATCH_DISCONTINUOUS,
     "MISMATCH_WC_BONUS" => SeqFold.RNA_COAX_MISMATCH_WC_BONUS,
@@ -159,6 +162,11 @@ function check(; verbose::Bool = true)
                 error("line $lineno: unknown MULTIBRANCH key $key")
             end
             dh_ours, ds_ours = MULTIBRANCH_TABLE[key]
+        elseif table == "BULGE"
+            if !haskey(BULGE_TABLE, key)
+                error("line $lineno: unknown BULGE key $key")
+            end
+            dh_ours, ds_ours = BULGE_TABLE[key]
         elseif table == "COAX"
             if !haskey(COAX_TABLE, key)
                 error("line $lineno: unknown COAX key $key")

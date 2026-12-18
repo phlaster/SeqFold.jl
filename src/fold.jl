@@ -846,14 +846,52 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
         d_g = _j_s(loop_len, 30, d_g, temp)
     end
 
+    is_rna = emap.COMPLEMENT['A'] == 'U'
     if loop_len == 1
         # if len 1, include the delta G of intervening NN (SantaLucia 2004)
         pair = _pair(seq, i, i1, j, j1)
         @assert pair in keys(emap.NN)
         d_g += _stack(seq, i, i1, j, j1, temp, emap)
+        if is_rna
+            if i1 > i + 1
+                bulged = seq[i + 1]
+                adjacent = seq[i] == 'C' || seq[i1] == 'C'
+            else
+                bulged = seq[j - 1]
+                adjacent = seq[j] == 'C' || seq[j1] == 'C'
+            end
+            if bulged == 'C' && adjacent
+                d_g += _d_g(RNA_BULGE_SPECIAL_C[1], RNA_BULGE_SPECIAL_C[2], temp)
+            end
+            p = i1 > i + 1 ? i + 1 : j - 1
+            nstates = 1
+            q = p - 1
+            while q >= 1 && seq[q] == seq[p]
+                nstates += 1; q -= 1
+            end
+            q = p + 1
+            while q <= length(seq) && seq[q] == seq[p]
+                nstates += 1; q += 1
+            end
+            if nstates > 1
+                d_g -= 1.9872e-3 * temp * log(nstates)
+            end
+        end
     end
-    # penalize AT terminal bonds
-    if any(k->(seq[k]=='A'), (i, i1, j, j1))
+    if is_rna
+        if loop_len > 1
+            # NNDB Turner 2004: bulges of 2+ nt carry the terminal AU/GU
+            # end penalty on each flanking helix end; single-nt bulges do not.
+            for (a, b) in ((seq[i], seq[j]), (seq[i1], seq[j1]))
+                if (a == 'A' && b == 'U') || (a == 'U' && b == 'A') ||
+                   (a == 'G' && b == 'U') || (a == 'U' && b == 'G')
+                    d_g += _d_g(RNA_HAIRPIN_AU_GU_END_PENALTY[1],
+                                RNA_HAIRPIN_AU_GU_END_PENALTY[2], temp)
+                end
+            end
+        end
+    elseif any(k->(seq[k]=='A'), (i, i1, j, j1))
+        # Legacy DNA AT terminal-bond penalty.
         d_g += 0.5
     end
     return d_g
