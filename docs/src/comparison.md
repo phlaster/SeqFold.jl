@@ -93,7 +93,7 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
   (Na⁺, K⁺, Mg²⁺, Tris, dNTPs, oligomer concentrations) and are validated
   against experimental Tm datasets.
 - The Julia API is type-stable and extensible; `DePPA.jl` adds PCR primer
-  construction and degenerate IUPAC support through its `SeqFoldExt` extension.
+  construction and degenerate IUPAC support.
 
 The original `seqfold` remains a valuable reference implementation and provided
 the starting point for this work. SeqFold.jl is an independent package that

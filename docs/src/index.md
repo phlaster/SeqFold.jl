@@ -40,8 +40,7 @@ faster than the original pure-Python package. See
 details.
 
 > **For PCR primer construction and degenerate IUPAC bases see
-> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl
-> through its `SeqFoldExt` extension.**
+> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl.**
 
 ## Package overview
 

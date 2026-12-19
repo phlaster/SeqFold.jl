@@ -16,8 +16,7 @@ parameters for DNA (SantaLucia, 2004) and RNA (NNDB Turner, 2004), and provides
 explicit control over the ionic conditions used for $T_m$ calculations.
 
 > **For PCR primer construction and degenerate IUPAC bases see
-> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl
-> through its `SeqFoldExt` extension.**
+> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl.**
 
 ## Why Julia?
 
