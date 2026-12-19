@@ -314,7 +314,7 @@ Returns:
 function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 
     
-    if w_cache[i][j] != STRUCT_DEFAULT
+    if w_cache[i][j] !== STRUCT_DEFAULT
         return w_cache[i][j]
     end
 
@@ -335,8 +335,20 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     best_w4_unpaired = 0
     best_w4_count = 0
     for k in (i + 1):(j - 2)
-        e, unpaired = _multi_branch_raw!(branches_buf, seq, i, k, j, temp, v_cache, w_cache, emap, false)
-        if isfinite(e) && e < best_w4_e
+        left = w_cache[i][k]
+        right = w_cache[k + 1][j]
+        if left === STRUCT_DEFAULT
+            left = _w!(seq, i, k, temp, v_cache, w_cache, emap)
+        end
+        if right === STRUCT_DEFAULT
+            right = _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
+        end
+        if !isfinite(left.e) || !isfinite(right.e)
+            continue
+        end
+        e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                         temp, v_cache, w_cache, emap, false)
+        if e < best_w4_e
             best_w4_e = e
             best_w4_branches = copy(branches_buf)
             best_w4_unpaired = unpaired
@@ -376,7 +388,7 @@ Returns:
     Structure: The minimum free energy structure possible between i and j.
 """
 function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
-    if v_cache[i][j] != STRUCT_DEFAULT
+    if v_cache[i][j] !== STRUCT_DEFAULT
         return v_cache[i][j]
     end
 
@@ -456,8 +468,12 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
                 continue
             end
 
-            e2_test_energy += _v!(seq, i1, j1, temp, v_cache, w_cache, emap).e
-            if e2_test_energy > -Inf && e2_test_energy < best_e2_e
+            inner = v_cache[i1][j1]
+            if inner === STRUCT_DEFAULT
+                inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
+            end
+            e2_test_energy += inner.e
+            if e2_test_energy < best_e2_e
                 best_e2_e = e2_test_energy
                 best_kind = kind
                 best_i1 = i1
@@ -498,8 +514,20 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
         best_e3_unpaired = 0
         best_e3_count = 0
         for k in (i + 1):(j - 2)
-            e, unpaired = _multi_branch_raw!(branches_buf, seq, i, k, j, temp, v_cache, w_cache, emap, true)
-            if isfinite(e) && e < best_e3_e
+            left = w_cache[i + 1][k]
+            right = w_cache[k + 1][j - 1]
+            if left === STRUCT_DEFAULT
+                left = _w!(seq, i + 1, k, temp, v_cache, w_cache, emap)
+            end
+            if right === STRUCT_DEFAULT
+                right = _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap)
+            end
+            if !isfinite(left.e) || !isfinite(right.e)
+                continue
+            end
+            e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                             temp, v_cache, w_cache, emap, true)
+            if e < best_e3_e
                 best_e3_e = e
                 best_e3_branches = copy(branches_buf)
                 best_e3_unpaired = unpaired
@@ -548,10 +576,10 @@ Args:
 Returns:
     struct: The min free energy structure
 """
-function _min_struct(structs...)
+@inline function _min_struct(structs...)
     str = STRUCT_NULL
     for s in structs
-        if s.e > -Inf && s.e < str.e
+        if s.e < str.e
             str = s
         end
     end
@@ -568,7 +596,7 @@ Args:
 Returns:
     The free energy increment in kcal / (mol x K)
 """
-function _d_g(d_h, d_s, temp_K)
+@inline function _d_g(d_h, d_s, temp_K)
     d_h - temp_K * d_s / 1000.0
 end
 
@@ -587,9 +615,14 @@ Args:
 Returns:
     Free energy for a structure of length `query_len`
 """
-function _j_s(query_len, known_len, d_g_x, temp_K)::Float64
-    gas_constant = 1.9872e-3  # kcal/mol·K
-    return d_g_x + 2.44 * gas_constant * temp_K * log(query_len / known_len)
+const _JS_COEF = 2.44 * 1.9872e-3  # kcal/mol·K
+const _LOG_RATIO_30 = [log(i / 30.0) for i in 0:4096]
+
+@inline function _j_s(query_len, known_len, d_g_x, temp_K)::Float64
+    if known_len == 30 && query_len <= 4096
+        return d_g_x + _JS_COEF * temp_K * _LOG_RATIO_30[query_len + 1]
+    end
+    return d_g_x + _JS_COEF * temp_K * log(query_len / known_len)
 end
 
 """
@@ -728,7 +761,7 @@ function _hairpin(seq, i, j, temp, emap)::Float64
         return _d_g(d_h, d_s, temp)
     end
 
-    is_rna = emap.COMPLEMENT['A'] == 'U'
+    is_rna = emap === RNA_ENERGIES
 
     # --- Initialize Energy ---
     d_g::Float64 = 0.0
@@ -846,7 +879,7 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
         d_g = _j_s(loop_len, 30, d_g, temp)
     end
 
-    is_rna = emap.COMPLEMENT['A'] == 'U'
+    is_rna = emap === RNA_ENERGIES
     if loop_len == 1
         # if len 1, include the delta G of intervening NN (SantaLucia 2004)
         pair = _pair(seq, i, i1, j, j1)
@@ -949,13 +982,13 @@ end
 
 @inline function _rna_mm_other(c1::AbstractChar, c2::AbstractChar, temp::Float64)
     if c1 == 'A' && c2 == 'G'
-        h, s = RNA_INTERNAL_MM_OTHER["AG"]
+        h, s = RNA_INTERNAL_MM_AG
     elseif c1 == 'G' && c2 == 'A'
-        h, s = RNA_INTERNAL_MM_OTHER["GA"]
+        h, s = RNA_INTERNAL_MM_GA
     elseif c1 == 'G' && c2 == 'G'
-        h, s = RNA_INTERNAL_MM_OTHER["GG"]
+        h, s = RNA_INTERNAL_MM_GG
     elseif c1 == 'U' && c2 == 'U'
-        h, s = RNA_INTERNAL_MM_OTHER["UU"]
+        h, s = RNA_INTERNAL_MM_UU
     else
         return 0.0
     end
@@ -984,10 +1017,9 @@ end
 end
 
 function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
-    p1 = _rna_pair_idx(seq[i], seq[j])
-    p2 = _rna_pair_idx(seq[i1], seq[j1])
-
     if loop_left == 1 && loop_right == 1
+        p1 = _rna_pair_idx(seq[i], seq[j])
+        p2 = _rna_pair_idx(seq[i1], seq[j1])
         x = _rna_base_idx(seq[i + 1])
         y = _rna_base_idx(seq[j - 1])
         idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
@@ -995,6 +1027,8 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
         dh = RNA_INT11_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 1 && loop_right == 2
+        p1 = _rna_pair_idx(seq[i], seq[j])
+        p2 = _rna_pair_idx(seq[i1], seq[j1])
         x = _rna_base_idx(seq[i + 1])
         y = _rna_base_idx(seq[j - 1])
         z = _rna_base_idx(seq[j - 2])
@@ -1014,6 +1048,8 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
         dh = RNA_INT21_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 2 && loop_right == 2
+        p1 = _rna_pair_idx(seq[i], seq[j])
+        p2 = _rna_pair_idx(seq[i1], seq[j1])
         x1 = _rna_base_idx(seq[i + 1])
         y1 = _rna_base_idx(seq[i + 2])
         x2 = _rna_base_idx(seq[j - 1])
@@ -1041,12 +1077,14 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
         d_g += asym * _d_g(d_h, d_s, temp)
     end
 
-    for (a, b) in ((seq[i], seq[j]), (seq[i1], seq[j1]))
-        if (a == 'A' && b == 'U') || (a == 'U' && b == 'A') ||
-           (a == 'G' && b == 'U') || (a == 'U' && b == 'G')
-            d_h, d_s = RNA_INTERNAL_AU_GU_CLOSURE
-            d_g += _d_g(d_h, d_s, temp)
-        end
+    closure = _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
+    if (seq[i] == 'A' && seq[j] == 'U') || (seq[i] == 'U' && seq[j] == 'A') ||
+       (seq[i] == 'G' && seq[j] == 'U') || (seq[i] == 'U' && seq[j] == 'G')
+        d_g += closure
+    end
+    if (seq[i1] == 'A' && seq[j1] == 'U') || (seq[i1] == 'U' && seq[j1] == 'A') ||
+       (seq[i1] == 'G' && seq[j1] == 'U') || (seq[i1] == 'U' && seq[j1] == 'G')
+        d_g += closure
     end
 
     if loop_left > 1 && loop_right > 1
@@ -1074,7 +1112,7 @@ function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
         throw(ErrorException("Internal loop sides must each have at least one unpaired base."))
     end
 
-    if emap.COMPLEMENT['A'] == 'U'
+    if emap === RNA_ENERGIES
         return _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
     end
 
@@ -1140,7 +1178,7 @@ Returns:
     Structure: A multi-branch structure.
 """
 function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
-    if !Bool(s) || isempty(s.ij)
+    if !isfinite(s.e) || isempty(s.ij)
         return
     end
     if length(s.ij) == 1
@@ -1154,21 +1192,23 @@ function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
     return
 end
 
-function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k, j, temp, v_cache, w_cache, emap, helix)
-    left = helix ?
-        _w!(seq, i + 1, k, temp, v_cache, w_cache, emap) :
-        _w!(seq, i, k, temp, v_cache, w_cache, emap)
-    right = helix ?
-        _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap) :
-        _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
-
+function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, right::Structure,
+                             seq::SeqData, i, j, temp, v_cache, w_cache, emap, helix)
     empty!(branches)
-    if !Bool(left) || !Bool(right)
+    if !isfinite(left.e) || !isfinite(right.e)
         return (Inf, 0)
     end
 
-    _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
-    _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
+    if length(left.ij) == 1
+        push!(branches, left.ij[1])
+    else
+        _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
+    end
+    if length(right.ij) == 1
+        push!(branches, right.ij[1])
+    else
+        _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
+    end
 
     if length(branches) < 2
         return (Inf, 0)
@@ -1183,17 +1223,22 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
     asym_sum = 0
     e_sum = 0.0
 
-    for (index, (i2, j2)) in enumerate(branches)
-        _, j1 = branches[mod1(index - 1, branches_count)]
-        i3, j3 = branches[mod1(index + 1, branches_count)]
+    for index in 1:branches_count
+        i2, j2 = branches[index]
+        prev_idx = index == 1 ? branches_count : index - 1
+        next_idx = index == branches_count ? 1 : index + 1
+        j1 = branches[prev_idx][2]
+        i3, j3 = branches[next_idx]
 
         unpaired_left = 0
         unpaired_right = 0
         de = 0.0
+        is_enclosing = (i2 == i) && (j2 == j)
+        next_is_enclosing = (i3 == i) && (j3 == j)
 
-        if index == length(branches) && !helix
+        if index == branches_count && !helix
             # Do nothing for the last branch if not enclosed by a helix.
-        elseif (i3, j3) == (i, j)
+        elseif next_is_enclosing
             unpaired_left = i2 - j1 - 1
             unpaired_right = j3 - j2 - 1
 
@@ -1205,7 +1250,7 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
                     de = min(_stack(seq, i3, -1, j3, j3 - 1, temp, emap), de)
                 end
             end
-        elseif (i2, j2) == (i, j)
+        elseif is_enclosing
             unpaired_left = j2 - j1 - 1
             unpaired_right = i3 - i2 - 1
 
@@ -1234,13 +1279,15 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
         e_sum += de
         unpaired += unpaired_right
         asym_sum += abs(unpaired_left - unpaired_right)
-        @assert unpaired_right >= 0
 
-        if (i2, j2) != (i, j)
-            e_sum += _w!(seq, i2, j2, temp, v_cache, w_cache, emap).e
+        if !is_enclosing
+            bs = w_cache[i2][j2]
+            if bs === STRUCT_DEFAULT
+                bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
+            end
+            e_sum += bs.e
         end
     end
-    @assert unpaired >= 0
 
     if emap === RNA_ENERGIES
         avg_asym = min(2.0, asym_sum / branches_count)
@@ -1261,6 +1308,18 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
     end
 
     return (e, unpaired)
+end
+
+function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k, j,
+                             temp, v_cache, w_cache, emap, helix)
+    left = helix ?
+        _w!(seq, i + 1, k, temp, v_cache, w_cache, emap) :
+        _w!(seq, i, k, temp, v_cache, w_cache, emap)
+    right = helix ?
+        _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap) :
+        _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
+    return _multi_branch_from!(branches, left, right, seq, i, j, temp,
+                               v_cache, w_cache, emap, helix)
 end
 
 function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::Structure

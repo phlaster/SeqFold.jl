@@ -3,11 +3,15 @@
 const RNA_INTERNAL_ASYMMETRY = (3.2, 8.4)
 const RNA_INTERNAL_AU_GU_CLOSURE = (5.0, 13.9)
 # Terminal mismatch parameters for internal loops, keyed by oriented mismatch pair.
+const RNA_INTERNAL_MM_AG = (-3.4, -8.4)
+const RNA_INTERNAL_MM_GA = (-7.6, -21.3)
+const RNA_INTERNAL_MM_GG = (2.8, 12.9)
+const RNA_INTERNAL_MM_UU = (-5.8, -16.4)
 const RNA_INTERNAL_MM_OTHER = Dict(
-    "AG" => (-3.4, -8.4),
-    "GA" => (-7.6, -21.3),
-    "GG" => (2.8, 12.9),
-    "UU" => (-5.8, -16.4),
+    "AG" => RNA_INTERNAL_MM_AG,
+    "GA" => RNA_INTERNAL_MM_GA,
+    "GG" => RNA_INTERNAL_MM_GG,
+    "UU" => RNA_INTERNAL_MM_UU,
 )
 const RNA_INTERNAL_MM_2X3 = Dict(
     "RY_AG" => (0.0, 0.0),
