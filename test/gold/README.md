@@ -358,6 +358,11 @@ per-family F1: tRNA 0.534, 5S 0.509, SRP 0.436, telomerase 0.376,
 Run it manually with
 `julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl`;
 regression floors are overall sensitivity/PPV/F1 ≥ 0.28/0.28/0.25.
+`test/gold/layer3_structure/checks/analyze_archiveii_errors.jl` prints error
+patterns (per-family/length and missed-pair classes). Current diagnosis: the
+model under-pairs long RNAs (251–512 nt F1 0.239; sensitivity 0.223 vs PPV
+0.262) and misses reference pairs broadly across leaf/single/multi-child stem
+classes, not only multibranch junctions.
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:
 the simplified model lacks coaxial stacking, full dangling-end/terminal-mismatch

@@ -134,6 +134,15 @@ context, special hairpins, AU/GU closure terms, etc.).
 - NNDB bulge correction is retained: on the extended 234-RNA set it gives F1
   0.352 vs 0.351 with the old bulge heuristic (80: 0.506 vs 0.510; heavy:
   0.433 vs 0.435), i.e. approximately neutral while matching the NNDB model.
+- Correcting the cyclic NNDB average-asymmetry geometry for enclosed
+  multibranch loops was tested: 80 F1 0.505, heavy 0.427 vs baseline 0.506/0.433;
+  reverted.
+- Extended error analysis (`analyze_archiveii_errors.jl`): long sequences
+  (251–512 nt) have F1 0.239 (sens 0.223, PPV 0.262); the model predicts 13481
+  pairs vs 15657 reference pairs on extended, with high missed-pair rates across
+  leaf/single/multi-child stem classes (~65–90% missed), so the dominant gap is
+  under-pairing of long RNAs rather than a specific multibranch-junction count
+  deficit (predicted vs reference multibranch-pair counts are comparable).
 
 ## Baseline interpretation
 
