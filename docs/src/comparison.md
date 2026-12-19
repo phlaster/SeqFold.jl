@@ -82,6 +82,25 @@ implementation. On the heavy subset runtime is at parity with the Rust core.
 The exact numbers depend on CPU, Julia version and Python package version; use
 these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
+## Per-call microbenchmark
+
+The chart below compares per-call runtime on random DNA sequences of lengths
+5, 10, 20, 40 and 80 nt, using the same sequences for all implementations.
+Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 on Julia
+1.13.5, Python `seqfold` 0.10.2 (Rust core) and `seqfold` 0.9.0 (pure Python).
+Points show mean wall-clock time per call on a log-log scale; the underlying
+mean/median/p90 data are available in
+[`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
+
+![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
+
+At 20 nt — a typical PCR primer length — SeqFold.jl is faster than both the
+Rust-backed and pure-Python `seqfold` implementations for both `tm` and `fold`,
+and it remains faster from 10 nt upward in these measurements. At 5 nt its
+per-call overhead puts it close to pure Python and behind the Rust core. The
+advantage over pure Python grows rapidly with sequence length; the Rust core
+remains the closest competitor.
+
 ## What changed compared with `seqfold.py`
 
 - The folding DP was re-engineered around an iterative core with typed
