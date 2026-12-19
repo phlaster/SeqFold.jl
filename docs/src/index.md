@@ -34,8 +34,9 @@ Turner 2004, SantaLucia 2004, Owczarzy 2004/2008). It is no longer a port of an
 algorithm, but an independent scientific library intended to be extended and
 embedded in downstream bioinformatics software. In accuracy it surpasses the
 original implementation on the structural benchmarks, and it delivers high
-performance — comparable to the Rust-based `seqfold` core and substantially
-faster than the original pure-Python package. See
+performance — faster than Python `seqfold` 0.10.2 on the short and heavy
+benchmark subsets and broadly comparable across sequence lengths, while
+substantially faster than the original `seqfold` 0.9.0 package. See
 [Comparison with `seqfold`](comparison.md) for benchmark numbers and validation
 details.
 

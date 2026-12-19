@@ -30,8 +30,8 @@ package is used only as a secondary comparison point for accuracy and runtime.
 ## Structural accuracy (ArchiveII benchmark)
 
 Mean sensitivity / PPV / F1 on accepted reference structures. The comparison
-against Python `seqfold` 0.10.2 (Rust core) uses the same sequence subsets on
-the same machine.
+against Python `seqfold` 0.10.2 uses the same sequence subsets on the same
+machine.
 
 ### 80-RNA subset
 
@@ -40,8 +40,7 @@ the same machine.
 | Implementation | sensitivity | PPV | F1 |
 |---|---:|---:|---:|
 | SeqFold.jl | **0.465** | **0.565** | **0.506** |
-| Python `seqfold` 0.10.2 (Rust core) | 0.387 | 0.433 | 0.407 |
-| Python `seqfold` 0.9.0 (pure Python) | 0.387 | 0.433 | 0.407 |
+| Python `seqfold` 0.10.2 | 0.387 | 0.433 | 0.407 |
 
 ### Heavy 125-RNA subset
 
@@ -51,7 +50,7 @@ tmRNA, 16S, 23S, group I intron, telomerase).
 | Implementation | sensitivity | PPV | F1 |
 |---|---:|---:|---:|
 | SeqFold.jl | **0.405** | **0.478** | **0.433** |
-| Python `seqfold` 0.10.2 (Rust core) | 0.352 | 0.377 | 0.360 |
+| Python `seqfold` 0.10.2 | 0.352 | 0.377 | 0.360 |
 
 ### Extended 234-RNA subset
 
@@ -62,6 +61,7 @@ regressions and is not part of the routine test gate.
 | Implementation | sensitivity | PPV | F1 |
 |---|---:|---:|---:|
 | SeqFold.jl | **0.327** | **0.388** | **0.352** |
+| Python `seqfold` 0.10.2 | 0.268 | 0.285 | 0.275 |
 
 Routine regression floors for the 80-RNA gate are mean sensitivity, PPV and
 F1 ≥ 0.30. The extended benchmark has documented floors
@@ -72,16 +72,20 @@ sensitivity/PPV/F1 ≥ 0.28/0.28/0.25.
 Representative same-machine wall-clock measurements of the folding loop after
 warm-up (interpreter startup excluded; single runs are shown, so small
 run-to-run variation is expected). The Python implementation includes its
-Python-to-Rust boundary overhead.
+Python package wrapper overhead.
 
-| Subset | SeqFold.jl | Python `seqfold` 0.10.2 (Rust core) | Python `seqfold` 0.9.0 (pure Python) |
+| Subset | SeqFold.jl | Python `seqfold` 0.10.2 | Python `seqfold` 0.9.0 |
 |---|---:|---:|---:|
 | 80 RNA | **~0.21 s** | ~0.34 s | ~43.4 s |
 | Heavy 125 RNA | **~1.96 s** | ~2.00 s | not measured |
+| Extended 234 RNA | ~29.4 s | **~21.3 s** | not measured |
 
-For the short subset SeqFold.jl is roughly 1.5–1.6× faster than the Rust core
-and about two orders of magnitude faster than the original pure-Python
-implementation. On the heavy subset runtime is at parity with the Rust core.
+For the short subset SeqFold.jl is roughly 1.5–1.6× faster than Python
+`seqfold` 0.10.2 and about two orders of magnitude faster than the original
+Python `seqfold` 0.9.0 implementation. On the heavy subset runtime is at parity
+with `seqfold` 0.10.2. On the extended long-family subset `seqfold` 0.10.2 is
+faster in this measurement (~21 s vs ~29 s), while SeqFold.jl remains faster on
+the short and heavy subsets.
 The exact numbers depend on CPU, Julia version and Python package version; use
 these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
@@ -90,7 +94,7 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 The chart below compares per-call runtime on random DNA sequences of lengths
 5, 10, 20, 40 and 80 nt, using the same sequences for all implementations.
 Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 on Julia
-1.13.5, Python `seqfold` 0.10.2 (Rust core) and `seqfold` 0.9.0 (pure Python).
+1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0.
 Points show mean wall-clock time per call on a log-log scale; the underlying
 mean/median/p90 data are available in
 [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
@@ -98,11 +102,11 @@ mean/median/p90 data are available in
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
 At 20 nt — a typical PCR primer length — SeqFold.jl is faster than both the
-Rust-backed and pure-Python `seqfold` implementations for both `tm` and `fold`,
+`seqfold` 0.10.2 and 0.9.0 implementations for both `tm` and `fold`,
 and it remains faster from 10 nt upward in these measurements. At 5 nt its
-per-call overhead puts it close to pure Python and behind the Rust core. The
-advantage over pure Python grows rapidly with sequence length; the Rust core
-remains the closest competitor.
+per-call overhead puts it close to `seqfold` 0.9.0 and behind `seqfold` 0.10.2.
+The advantage over `seqfold` 0.9.0 grows rapidly with sequence length;
+`seqfold` 0.10.2 remains the closest competitor.
 
 ## What changed compared with `seqfold.py`
 
