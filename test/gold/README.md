@@ -373,6 +373,20 @@ part of the routine test suite for runtime reasons.
 
 ## Known differences / gaps (not failures)
 
+- **RNA multibranch/exterior stacking uses the legacy `_stack` approximation.**
+  Using the NNDB terminal-mismatch table/orientations for branch stacking was
+  tested after the extended benchmark was added and regressed all validation
+  sets (80 RNA F1 0.506 -> 0.435; heavy 0.433 -> 0.373; extended 0.352 -> 0.307),
+  so it was reverted. Full NNDB stacking-configuration optimization (dangles,
+  terminal mismatches, flush/mismatch-mediated coaxial stacking) remains a
+  future model candidate, but requires accompanying model corrections rather
+  than a TMM swap alone.
+- **RNA bulge model:** the NNDB Turner-2004 bulge correction (removing the
+  legacy `+0.5` A heuristic, adding AU/GU end penalties and single-C bulge
+  terms) is literature-correct and neutral-to-slightly-negative on ArchiveII:
+  80 RNA F1 0.506 vs 0.510 legacy, heavy 0.433 vs 0.435, extended 0.352 vs
+  0.351 legacy. It is kept as the documented NNDB model rather than tuned to
+  the regression benchmark.
 - **NNDB's DNA section is not the SantaLucia & Hicks (2004) set.** It is the
   RNAstructure DNA parameter set (Reuter & Mathews 2010), which differs from
   SeqFold's declared sources in many values. NNDB DNA values must therefore
