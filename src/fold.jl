@@ -247,6 +247,21 @@ mutable struct FoldWorkspace
     tmm_e::Vector{Float64}
     imm_e::Vector{Float64}
     de_e::Vector{Float64}
+    int_loop_e::Vector{Float64}
+    bulge_loop_e::Vector{Float64}
+    hairpin_loop_e::Vector{Float64}
+    asym_e::Float64
+    closure_e::Float64
+    mm_ag_e::Float64
+    mm_ga_e::Float64
+    mm_gg_e::Float64
+    mm_uu_e::Float64
+    mm23_ry_ag_e::Float64
+    mm23_yr_ag_e::Float64
+    mm23_ry_ga_e::Float64
+    mm23_yr_ga_e::Float64
+    mm23_gg_e::Float64
+    mm23_uu_e::Float64
 end
 
 function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
@@ -269,11 +284,31 @@ end
         _fill_energy_lut!(ws.tmm_e, RNA_TMM_LUT, temp)
         _fill_energy_lut!(ws.imm_e, RNA_IMM_LUT, temp)
         _fill_energy_lut!(ws.de_e, RNA_DE_LUT, temp)
+        ws.asym_e = _d_g(RNA_INTERNAL_ASYMMETRY[1], RNA_INTERNAL_ASYMMETRY[2], temp)
+        ws.closure_e = _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
+        ws.mm_ag_e = _d_g(RNA_INTERNAL_MM_AG[1], RNA_INTERNAL_MM_AG[2], temp)
+        ws.mm_ga_e = _d_g(RNA_INTERNAL_MM_GA[1], RNA_INTERNAL_MM_GA[2], temp)
+        ws.mm_gg_e = _d_g(RNA_INTERNAL_MM_GG[1], RNA_INTERNAL_MM_GG[2], temp)
+        ws.mm_uu_e = _d_g(RNA_INTERNAL_MM_UU[1], RNA_INTERNAL_MM_UU[2], temp)
+        ws.mm23_ry_ag_e = _d_g(RNA_INTERNAL_MM_2X3_RY_AG[1], RNA_INTERNAL_MM_2X3_RY_AG[2], temp)
+        ws.mm23_yr_ag_e = _d_g(RNA_INTERNAL_MM_2X3_YR_AG[1], RNA_INTERNAL_MM_2X3_YR_AG[2], temp)
+        ws.mm23_ry_ga_e = _d_g(RNA_INTERNAL_MM_2X3_RY_GA[1], RNA_INTERNAL_MM_2X3_RY_GA[2], temp)
+        ws.mm23_yr_ga_e = _d_g(RNA_INTERNAL_MM_2X3_YR_GA[1], RNA_INTERNAL_MM_2X3_YR_GA[2], temp)
+        ws.mm23_gg_e = _d_g(RNA_INTERNAL_MM_2X3_GG[1], RNA_INTERNAL_MM_2X3_GG[2], temp)
+        ws.mm23_uu_e = _d_g(RNA_INTERNAL_MM_2X3_UU[1], RNA_INTERNAL_MM_2X3_UU[2], temp)
     elseif emap === DNA_ENERGIES
         _fill_energy_lut!(ws.nn_e, DNA_NN_LUT, temp)
         _fill_energy_lut!(ws.tmm_e, DNA_TMM_LUT, temp)
         _fill_energy_lut!(ws.imm_e, DNA_IMM_LUT, temp)
         _fill_energy_lut!(ws.de_e, DNA_DE_LUT, temp)
+    end
+    for k in 1:30
+        d_h, d_s = emap.INTERNAL_LOOPS[k]
+        ws.int_loop_e[k] = _d_g(d_h, d_s, temp)
+        d_h, d_s = emap.BULGE_LOOPS[k]
+        ws.bulge_loop_e[k] = _d_g(d_h, d_s, temp)
+        d_h, d_s = emap.HAIRPIN_LOOPS[k]
+        ws.hairpin_loop_e[k] = _d_g(d_h, d_s, temp)
     end
     return ws
 end
@@ -316,7 +351,9 @@ function _seqdata(seq::AbstractString)
         push!(pos[b], i)
     end
     ws = FoldWorkspace(0, [Tuple{Int,Int}[] for _ in 1:(length(st) + 4)], 0.0, 0.0, 0.0, 0.0,
-                       310.15, RNA_ENERGIES, fill(NaN, 625), fill(NaN, 625), fill(NaN, 625), fill(NaN, 625))
+                       310.15, RNA_ENERGIES, fill(NaN, 625), fill(NaN, 625), fill(NaN, 625), fill(NaN, 625),
+                       zeros(30), zeros(30), zeros(30), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                       0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     return SeqData(st, code, pos, ws)
 end
 
@@ -544,7 +581,12 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
                 if pair_inner
                     continue
                 end
-                e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
+                if is_rna
+                    e2_test_energy = _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1,
+                                                             temp, emap, i1 - i - 1, j - j1 - 1)
+                else
+                    e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
+                end
                 kind = 2
             elseif bulge_left && !bulge_right
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
@@ -1237,19 +1279,34 @@ const _CODE_TO_CHAR = ('A', 'C', 'G', 'U')
     return v
 end
 
-@inline function _rna_mm_other_code(c1::Int, c2::Int, temp::Float64)
+@inline function _rna_mm_other_code(c1::Int, c2::Int, ws::FoldWorkspace)
     if c1 == 1 && c2 == 3
-        h, s = RNA_INTERNAL_MM_AG
+        return ws.mm_ag_e
     elseif c1 == 3 && c2 == 1
-        h, s = RNA_INTERNAL_MM_GA
+        return ws.mm_ga_e
     elseif c1 == 3 && c2 == 3
-        h, s = RNA_INTERNAL_MM_GG
+        return ws.mm_gg_e
     elseif c1 == 4 && c2 == 4
-        h, s = RNA_INTERNAL_MM_UU
-    else
-        return 0.0
+        return ws.mm_uu_e
     end
-    return _d_g(h, s, temp)
+    return 0.0
+end
+
+@inline function _rna_mm_2x3_code(ct::Int, cb::Int, mt::Int, mb::Int, ws::FoldWorkspace)
+    closing_purine = ct == 1 || ct == 3
+    closing_pyrimidine = cb == 2 || cb == 4
+    rY = closing_purine && closing_pyrimidine
+    yR = (ct == 2 || ct == 4) && (cb == 1 || cb == 3)
+    if mt == 3 && mb == 3
+        return ws.mm23_gg_e
+    elseif mt == 4 && mb == 4
+        return ws.mm23_uu_e
+    elseif mt == 1 && mb == 3
+        return rY ? ws.mm23_ry_ag_e : (yR ? ws.mm23_yr_ag_e : 0.0)
+    elseif mt == 3 && mb == 1
+        return rY ? ws.mm23_ry_ga_e : (yR ? ws.mm23_yr_ga_e : 0.0)
+    end
+    return 0.0
 end
 
 @inline function _is_au_gu_code(a::Int, b::Int)
@@ -1257,8 +1314,8 @@ end
            (a == 3 && b == 4) || (a == 4 && b == 3)
 end
 
-function _internal_loop_rna_code(code::Vector{UInt8}, i, i1, j, j1, temp, emap,
-                                 loop_left, loop_right)
+function _internal_loop_rna_code(code::Vector{UInt8}, ws::FoldWorkspace, i, i1, j, j1,
+                                 temp, emap, loop_left, loop_right)
     if loop_left == 1 && loop_right == 1
         p1 = _rna_pair_idx_code(Int(code[i]), Int(code[j]))
         p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
@@ -1305,50 +1362,47 @@ function _internal_loop_rna_code(code::Vector{UInt8}, i, i1, j, j1, temp, emap,
     loop_len = loop_left + loop_right
     d_g = 0.0
     if 1 <= loop_len <= 30
-        d_h, d_s = emap.INTERNAL_LOOPS[loop_len]
-        d_g += _d_g(d_h, d_s, temp)
+        d_g += ws.int_loop_e[loop_len]
     else
-        d_h, d_s = emap.INTERNAL_LOOPS[30]
-        d_g_base = _d_g(d_h, d_s, temp)
-        d_g += _j_s(loop_len, 30, d_g_base, temp)
+        d_g += _j_s(loop_len, 30, ws.int_loop_e[30], temp)
     end
 
     asym = abs(loop_left - loop_right)
     if asym > 0
-        d_g += asym * _d_g(RNA_INTERNAL_ASYMMETRY[1], RNA_INTERNAL_ASYMMETRY[2], temp)
+        d_g += asym * ws.asym_e
     end
 
     if _is_au_gu_code(Int(code[i]), Int(code[j]))
-        d_g += _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
+        d_g += ws.closure_e
     end
     if _is_au_gu_code(Int(code[i1]), Int(code[j1]))
-        d_g += _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
+        d_g += ws.closure_e
     end
 
     if loop_left > 1 && loop_right > 1
         is_2x3 = (loop_left == 2 && loop_right == 3) ||
                  (loop_left == 3 && loop_right == 2)
         if is_2x3
-            d_g += _rna_mm_2x3(_CODE_TO_CHAR[Int(code[i])], _CODE_TO_CHAR[Int(code[j])],
-                                _CODE_TO_CHAR[Int(code[i + 1])], _CODE_TO_CHAR[Int(code[j - 1])], temp)
-            d_g += _rna_mm_2x3(_CODE_TO_CHAR[Int(code[j1])], _CODE_TO_CHAR[Int(code[i1])],
-                                _CODE_TO_CHAR[Int(code[j1 + 1])], _CODE_TO_CHAR[Int(code[i1 - 1])], temp)
+            d_g += _rna_mm_2x3_code(Int(code[i]), Int(code[j]),
+                                    Int(code[i + 1]), Int(code[j - 1]), ws)
+            d_g += _rna_mm_2x3_code(Int(code[j1]), Int(code[i1]),
+                                    Int(code[j1 + 1]), Int(code[i1 - 1]), ws)
         else
-            d_g += _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), temp)
-            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), temp)
+            d_g += _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), ws)
+            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), ws)
         end
     end
     return d_g
 end
 
 function _internal_loop_rna(seq::SeqData, i, i1, j, j1, temp, emap, loop_left, loop_right)
-    return _internal_loop_rna_code(seq.code, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    return _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1, temp, emap, loop_left, loop_right)
 end
 
 function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
     sd = _seqdata(seq)
     _init_ws!(sd.ws, temp, emap)
-    return _internal_loop_rna_code(sd.code, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    return _internal_loop_rna_code(sd.code, sd.ws, i, i1, j, j1, temp, emap, loop_left, loop_right)
 end
 
 function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
@@ -1486,8 +1540,8 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
         unpaired_left = 0
         unpaired_right = 0
         de = 0.0
-        is_enclosing = (i2 == i) && (j2 == j)
-        next_is_enclosing = (i3 == i) && (j3 == j)
+        is_enclosing = helix && (index == branches_count)
+        next_is_enclosing = helix && (index == branches_count - 1)
 
         if index == branches_count && !helix
             # Do nothing for the last branch if not enclosed by a helix.
