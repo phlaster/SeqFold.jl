@@ -328,12 +328,11 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     w2 = _w!(seq, i, j - 1, temp, v_cache, w_cache, emap)
     w3 = _v!(seq, i, j, temp, v_cache, w_cache, emap)
 
-    w4 = STRUCT_NULL
+    best123 = _min_struct(w1, w2, w3)
     branches_buf = Tuple{Int,Int}[]
     best_w4_e = Inf
-    best_w4_branches = Tuple{Int,Int}[]
+    best_w4_k = 0
     best_w4_unpaired = 0
-    best_w4_count = 0
     for k in (i + 1):(j - 2)
         left = w_cache[i][k]
         right = w_cache[k + 1][j]
@@ -350,20 +349,30 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
                                          temp, v_cache, w_cache, emap, false)
         if e < best_w4_e
             best_w4_e = e
-            best_w4_branches = copy(branches_buf)
+            best_w4_k = k
             best_w4_unpaired = unpaired
-            best_w4_count = length(branches_buf)
         end
     end
-    if isfinite(best_w4_e)
+    if best_w4_k != 0 && best_w4_e < best123.e
+        left = w_cache[i][best_w4_k]
+        right = w_cache[best_w4_k + 1][j]
+        if left === STRUCT_DEFAULT
+            left = _w!(seq, i, best_w4_k, temp, v_cache, w_cache, emap)
+        end
+        if right === STRUCT_DEFAULT
+            right = _w!(seq, best_w4_k + 1, j, temp, v_cache, w_cache, emap)
+        end
+        _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                            temp, v_cache, w_cache, emap, false)
+        best_w4_count = length(branches_buf)
         w4 = Structure(
             best_w4_e,
             "BIFURCATION:" * string(best_w4_unpaired) * "n/" * string(best_w4_count) * "h",
-            best_w4_branches,
+            branches_buf,
         )
+        return w_cache[i][j] = w4
     end
-    
-    return w_cache[i][j] = _min_struct(w1, w2, w3, w4)
+    return w_cache[i][j] = best123
 end
 
 function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
@@ -415,11 +424,10 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     end
 
     # --- Energy E1: Hairpin Loop ---
-    pair_hairpin = _pair(s, i, i + 1, j, j - 1)
     e1_energy = _hairpin(s, i, j, temp, emap)
-    e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
-
     if j - i == 4
+        pair_hairpin = _pair(s, i, i + 1, j, j - 1)
+        e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
         v_cache[i][j] = e1
         w_cache[i][j] = e1
         return v_cache[i][j]
@@ -482,37 +490,19 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
         end
     end
 
-    if best_kind == 0
-        e2 = Structure(Inf)
-    elseif best_kind == 1
-        pair = _pair(s, i, best_i1, j, best_j1)
-        e2_test_type = "STACK:" * pair
-        if (i > 1 && j == n) || (i == 1 && j < n)
-            e2_test_type = "STACK_DE:" * pair
-        end
-        e2 = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
-    elseif best_kind == 2
-        loop_size_left = best_i1 - i
-        loop_size_right = j - best_j1
-        e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
-        if loop_size_left == 2 && loop_size_right == 2
-            e2_test_type = string("STACK:", s[i:best_i1], '/', reverse(s[best_j1:j]))
-        end
-        e2 = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
-    elseif best_kind == 3
-        e2 = Structure(best_e2_e, string("BULGE:", best_i1 - i), [(best_i1, best_j1)])
-    else
-        e2 = Structure(best_e2_e, string("BULGE:", j - best_j1), [(best_i1, best_j1)])
+    best12 = 1
+    best12_e = e1_energy
+    if best_kind != 0 && best_e2_e < best12_e
+        best12 = 2
+        best12_e = best_e2_e
     end
 
     # --- Energy E3: Multibranch Loop ---
-    e3 = STRUCT_NULL
     if !isolated_outer || i == 1 || j == n
         branches_buf = Tuple{Int,Int}[]
         best_e3_e = Inf
-        best_e3_branches = Tuple{Int,Int}[]
+        best_e3_k = 0
         best_e3_unpaired = 0
-        best_e3_count = 0
         for k in (i + 1):(j - 2)
             left = w_cache[i + 1][k]
             right = w_cache[k + 1][j - 1]
@@ -529,21 +519,55 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
                                              temp, v_cache, w_cache, emap, true)
             if e < best_e3_e
                 best_e3_e = e
-                best_e3_branches = copy(branches_buf)
+                best_e3_k = k
                 best_e3_unpaired = unpaired
-                best_e3_count = length(branches_buf) + 1
             end
         end
-        if isfinite(best_e3_e)
+        if best_e3_k != 0 && best_e3_e < best12_e
+            left = w_cache[i + 1][best_e3_k]
+            right = w_cache[best_e3_k + 1][j - 1]
+            if left === STRUCT_DEFAULT
+                left = _w!(seq, i + 1, best_e3_k, temp, v_cache, w_cache, emap)
+            end
+            if right === STRUCT_DEFAULT
+                right = _w!(seq, best_e3_k + 1, j - 1, temp, v_cache, w_cache, emap)
+            end
+            _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                temp, v_cache, w_cache, emap, true)
+            e3_count = length(branches_buf) + 1
             e3 = Structure(
                 best_e3_e,
-                "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(best_e3_count) * "h",
-                best_e3_branches,
+                "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(e3_count) * "h",
+                branches_buf,
             )
+            return v_cache[i][j] = e3
         end
     end
 
-    return v_cache[i][j] = _min_struct(e1, e2, e3)
+    if best12 == 2
+        if best_kind == 1
+            pair = _pair(s, i, best_i1, j, best_j1)
+            e2_test_type = "STACK:" * pair
+            if (i > 1 && j == n) || (i == 1 && j < n)
+                e2_test_type = "STACK_DE:" * pair
+            end
+        elseif best_kind == 2
+            loop_size_left = best_i1 - i
+            loop_size_right = j - best_j1
+            e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
+            if loop_size_left == 2 && loop_size_right == 2
+                e2_test_type = string("STACK:", s[i:best_i1], '/', reverse(s[best_j1:j]))
+            end
+        elseif best_kind == 3
+            e2_test_type = string("BULGE:", best_i1 - i)
+        else
+            e2_test_type = string("BULGE:", j - best_j1)
+        end
+        return v_cache[i][j] = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
+    end
+
+    pair_hairpin = _pair(s, i, i + 1, j, j - 1)
+    return v_cache[i][j] = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
 end
 
 function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
