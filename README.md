@@ -9,62 +9,34 @@
 
 ## What is SeqFold.jl?
 
-`SeqFold.jl` is a high-performance, dependency-free Julia library for predicting
-nucleic-acid secondary structures and calculating melting temperatures. It
-implements Zuker-style dynamic programming with nearest-neighbour thermodynamic
-parameters for DNA (SantaLucia, 2004) and RNA (NNDB Turner, 2004), and provides
-explicit control over the ionic conditions used for $T_m$ calculations.
+`SeqFold.jl` is a high-performance, dependency-free Julia library for nucleic
+acid secondary-structure prediction and melting-temperature calculation. It
+implements Zuker-style dynamic programming with nearest-neighbour parameters
+for DNA (SantaLucia, 2004) and RNA (NNDB Turner, 2004), and exposes explicit
+control over the ionic conditions used for $T_m$ calculations.
 
 > **For PCR primer construction and degenerate IUPAC bases see
 > [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl.**
 
 ## Why Julia?
 
-Computational biology benefits from tools that are both fast and transparent: an
-algorithm should be readable in the language of the paper and still run at
-native speed on real datasets. Julia occupies this middle ground well. It
-combines a high-level, mathematically expressive syntax with a compiler that
-produces efficient native code, making it possible to prototype a model and
-ship the same implementation as a reusable library.
-
-The Julia ecosystem already has strong foundations in scientific computing, but
-bioinformatics tooling remains comparatively sparse. We believe the language
-deserves a broader bioinformatics ecosystem — packages that are well-tested,
-independently validated, and pleasant to compose. `SeqFold.jl` is our
-contribution in that direction: a dependency-free folding and melting-temperature
-library designed both for direct analysis and as a building block for downstream
-packages such as [DePPA.jl](https://github.com/phlaster/DePPA.jl).
-
-## Genesis and relation to `seqfold`
-
-`SeqFold.jl` began as a port of the ideas and algorithmic foundations of the
-Python [`seqfold`](https://github.com/Lattice-Automation/seqfold) library, but
-it has since outgrown that origin. The folding core and thermodynamic model are
-now developed independently against an external gold-validation base (NNDB
-Turner 2004, SantaLucia 2004, Owczarzy 2004/2008). It is no longer a port of an
-algorithm, but an independent scientific library intended to be extended and
-embedded in downstream bioinformatics software. In accuracy it surpasses the
-original implementation on the structural benchmarks, and it delivers high
-performance — faster than Python `seqfold` 0.10.2 on the short and heavy
-benchmark subsets and broadly comparable across sequence lengths, while
-substantially faster than the original `seqfold` 0.9.0 package. For the benchmark setup,
-version-specific numbers and validation details, see the
-[comparison with `seqfold`](https://phlaster.github.io/SeqFold.jl/stable/comparison/)
-section in the documentation.
+Computational biology benefits from tools that are both fast and transparent:
+algorithms should stay readable in the language of the paper and still run at
+native speed. Julia sits comfortably in that middle ground, and its ecosystem
+deserves a stronger bioinformatics presence. `SeqFold.jl` aims to be part of
+that: a compact, validated library useful on its own and easy to build upon.
 
 ## Highlights
 
-- Zuker-style secondary structure prediction for DNA and RNA, with dot-bracket
-  output and per-element free-energy decomposition.
-- DNA melting-temperature calculation with explicit salt, Mg²⁺, dNTP and
-  oligomer-concentration control, with PCR/standard presets and fully custom
-  `MeltingConditions`.
-- Thermodynamic parameter tables verified against independent primary-source
-  gold data (NNDB Turner 2004, SantaLucia 2004); melting-temperature predictions
-  checked against Owczarzy 2004/2008 experimental datasets.
-- No external dependencies beyond the Julia standard library.
-- Extensible public API used by downstream packages such as
-  [DePPA.jl](https://github.com/phlaster/DePPA.jl).
+- Zuker-style folding for DNA and RNA, with dot-bracket output and per-element
+  free-energy decomposition.
+- DNA $T_m$ calculation with salt, Mg²⁺, dNTP and oligomer-concentration
+  control, plus standard and custom `MeltingConditions`.
+- Thermodynamic parameters checked against independent primary-source gold data
+  (NNDB Turner 2004, SantaLucia 2004), with $T_m$ validated against Owczarzy
+  2004/2008 experimental datasets.
+- Pure Julia, no external dependencies; extensible API used by downstream
+  packages such as [DePPA.jl](https://github.com/phlaster/DePPA.jl).
 
 ## Installation
 
@@ -82,7 +54,7 @@ Pkg.add("SeqFold")
 
 ## Documentation
 
-- [Home and overview](https://phlaster.github.io/SeqFold.jl/stable/)
+- [Home and documentation guide](https://phlaster.github.io/SeqFold.jl/stable/)
 - [Melting temperature calculation](https://phlaster.github.io/SeqFold.jl/stable/tm/)
 - [Sequence folding](https://phlaster.github.io/SeqFold.jl/stable/fold/)
 - [Utility functions](https://phlaster.github.io/SeqFold.jl/stable/utils/)

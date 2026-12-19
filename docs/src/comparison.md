@@ -6,6 +6,20 @@ thermodynamic model, folding core and validation base are now developed
 independently. This page records the evidence behind the comparison claims in
 the README.
 
+## Genesis and relation to `seqfold`
+
+`SeqFold.jl` began as a port of the ideas and algorithmic foundations of the
+Python [`seqfold`](https://github.com/Lattice-Automation/seqfold) library, but
+it has since outgrown that origin. The folding core and thermodynamic model are
+now developed independently against an external gold-validation base (NNDB
+Turner 2004, SantaLucia 2004, Owczarzy 2004/2008). It is no longer a port of an
+algorithm, but an independent scientific library intended to be extended and
+embedded in downstream bioinformatics software. In accuracy it surpasses the
+original implementation on the structural benchmarks, and it delivers high
+performance — faster than Python `seqfold` 0.10.2 on the short and heavy
+benchmark subsets and broadly comparable across sequence lengths, while
+substantially faster than the original `seqfold` 0.9.0 package.
+
 ## Validation base
 
 Unlike the original implementation, SeqFold.jl is checked against an
