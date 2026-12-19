@@ -176,7 +176,6 @@ end
             )
 
             for (seq, expected_tms) in tm_test_cases
-                seq_complement = SeqFold.complement(seq)
                 for (Mg, expected_tm) in zip(Mgs, expected_tms)
                     calc_tm = tm(seq; conditions=common_conds, Mg=Mg)
                     calc_tm_comp = tm(seq; conditions=common_conds, Mg=Mg)
@@ -443,6 +442,140 @@ end
             structs = fold(seq)
             @test isapprox(str.e, sum(s.e for s in structs); atol=0.2)
         end
+    end
+
+    @testset "fallback and validation paths" begin
+        temp = 310.15
+        _mkseq(n, placements) = begin
+            chars = fill('A', n)
+            for (idx, ch) in placements
+                chars[idx] = ch
+            end
+            String(chars)
+        end
+        _keyseq(n, key, pos) = _mkseq(n, [
+            (pos[1], key[1]), (pos[2], key[2]),
+            (pos[3], key[4]), (pos[4], key[5]),
+        ])
+
+        for emap in (SeqFold.RNA_ENERGIES, SeqFold.DNA_ENERGIES)
+            nnkey = first(k for k in keys(emap.NN) if length(k) == 5)
+            immkey = first(k for k in keys(emap.INTERNAL_MM) if length(k) == 5)
+            tmmkey = first(k for k in keys(emap.TERMINAL_MM) if length(k) == 5 && !haskey(emap.NN, k))
+
+            seq = _keyseq(16, nnkey, (3, 4, 14, 13))
+            sd = SeqFold._seqdata(seq)
+            SeqFold._init_ws!(sd.ws, temp, emap)
+            fresh = SeqFold._seqdata(seq)
+            SeqFold._init_ws!(fresh.ws, temp + 0.5, emap)
+            @test SeqFold._stack(sd, 3, 4, 14, 13, temp + 0.5, emap) ==
+                  SeqFold._stack(fresh, 3, 4, 14, 13, temp + 0.5, emap)
+            @test SeqFold._stack_internal4(sd, 3, 4, 14, 13, temp + 0.5, emap) ==
+                  SeqFold._stack_internal4(fresh, 3, 4, 14, 13, temp + 0.5, emap)
+
+            seqimm = _keyseq(16, immkey, (3, 4, 14, 13))
+            sdimm = SeqFold._seqdata(seqimm)
+            SeqFold._init_ws!(sdimm.ws, temp, emap)
+            freshimm = SeqFold._seqdata(seqimm)
+            SeqFold._init_ws!(freshimm.ws, temp + 0.5, emap)
+            @test SeqFold._stack(sdimm, 3, 4, 14, 13, temp + 0.5, emap) ==
+                  SeqFold._stack(freshimm, 3, 4, 14, 13, temp + 0.5, emap)
+            @test SeqFold._stack_internal4(sdimm, 3, 4, 14, 13, temp + 0.5, emap) ==
+                  SeqFold._stack_internal4(freshimm, 3, 4, 14, 13, temp + 0.5, emap)
+
+            # boundary modes: i==1 && j==n, i>1 && j==n, i==1 && j<n
+            for (n, pos, call) in [
+                (6, (1, 2, 6, 5), (1, 2, 6, 5)),
+                (8, (2, 3, 8, 7), (2, 3, 8, 7)),
+                (8, (1, 2, 6, 5), (1, 2, 6, 5)),
+            ]
+                skey = _keyseq(n, tmmkey, pos)
+                sd = SeqFold._seqdata(skey)
+                SeqFold._init_ws!(sd.ws, temp, emap)
+                fr = SeqFold._seqdata(skey)
+                SeqFold._init_ws!(fr.ws, temp + 0.5, emap)
+                @test SeqFold._stack(sd, call..., temp + 0.5, emap) ==
+                      SeqFold._stack(fr, call..., temp + 0.5, emap)
+                # also cover the canonical NN path at the same boundary
+                snn = _keyseq(n, nnkey, pos)
+                sdnn = SeqFold._seqdata(snn)
+                SeqFold._init_ws!(sdnn.ws, temp, emap)
+                frnn = SeqFold._seqdata(snn)
+                SeqFold._init_ws!(frnn.ws, temp + 0.5, emap)
+                @test SeqFold._stack(sdnn, call..., temp + 0.5, emap) ==
+                      SeqFold._stack(frnn, call..., temp + 0.5, emap)
+            end
+
+            dekey = first(k for k in keys(emap.DE) if startswith(k, "."))
+            sded = _mkseq(8, [(2, dekey[2]), (5, dekey[5]), (6, dekey[4])])
+            sdde = SeqFold._seqdata(sded)
+            SeqFold._init_ws!(sdde.ws, temp, emap)
+            frde = SeqFold._seqdata(sded)
+            SeqFold._init_ws!(frde.ws, temp + 0.5, emap)
+            @test SeqFold._stack(sdde, -1, 2, 6, 5, temp + 0.5, emap) ==
+                  SeqFold._stack(frde, -1, 2, 6, 5, temp + 0.5, emap)
+        end
+
+        # Workspace growth and large-query extrapolation fallback
+        sd = SeqFold._seqdata("ACGTACGT")
+        ws = sd.ws
+        old_len = length(ws.bufs)
+        ws.depth = old_len
+        buf = SeqFold._acquire_branch_buf!(ws)
+        @test isempty(buf)
+        @test length(ws.bufs) == old_len + 1
+        SeqFold._release_branch_buf!(ws)
+        @test SeqFold._j_s(5000, 30, 0.0, temp) ≈
+              2.44 * 1.9872e-3 * temp * log(5000 / 30)
+        @test SeqFold._j_s(40, 20, 0.0, temp) ≈
+              2.44 * 1.9872e-3 * temp * log(2)
+
+        # Boundary short W interval and partial cache energy restoration
+        short = "GCUC"
+        n = length(short)
+        vc = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+        wc = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+        @test SeqFold._w!(short, 1, 4, temp, vc, wc, SeqFold.RNA_ENERGIES) === SeqFold.STRUCT_NULL
+
+        seq16 = "GCUCAGCUGGGAGAGC"
+        sd16 = SeqFold._seqdata(seq16)
+        SeqFold._init_ws!(sd16.ws, temp, SeqFold.RNA_ENERGIES)
+        n16 = length(seq16)
+        vc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
+        wc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
+        vc16[2][3] = SeqFold.Structure(-1.0, "TEST")
+        wc16[2][3] = SeqFold.Structure(-1.0, "TEST")
+        SeqFold._fill_range!(sd16, 1, 4, temp, vc16, wc16, SeqFold.RNA_ENERGIES)
+        @test wc16[1][4] === SeqFold.STRUCT_NULL
+        @test vc16[2][3].e == -1.0
+        @test wc16[2][3].e == -1.0
+
+        # Validation/error paths in energy functions
+        @test_throws ErrorException SeqFold._hairpin("ACGUGG", 1, 6, temp, SeqFold.RNA_ENERGIES)
+        @test_throws ErrorException SeqFold._bulge("ACGTACGT", 1, 2, 8, 7, temp, SeqFold.RNA_ENERGIES)
+        @test_throws ArgumentError SeqFold._rna_pair_idx('A', 'A')
+        seqloop = "ACCCCCTCCTTCCTTGGATCAAGGGGCTCAA"
+        sdloop = SeqFold._seqdata(seqloop)
+        SeqFold._init_ws!(sdloop.ws, temp, SeqFold.RNA_ENERGIES)
+        @test isapprox(
+            SeqFold._internal_loop_rna(sdloop, 7, 11, 22, 18, temp, SeqFold.RNA_ENERGIES, 3, 3),
+            SeqFold._internal_loop_rna(seqloop, 7, 11, 22, 18, temp, SeqFold.RNA_ENERGIES, 3, 3);
+            atol=0.0,
+        )
+        @test_throws ErrorException SeqFold._internal_loop(seqloop, 7, 8, 22, 21, temp, SeqFold.RNA_ENERGIES)
+        @test SeqFold._base4('X') == 0
+
+        # Tm fallback/error paths
+        @test isfinite(SeqFold.tm("GCAA", "CCAA"))
+        @test isfinite(SeqFold.tm("AGCAA", "ACCAA"))
+        @test size(SeqFold.tm_cache("AGCAA", "ACCAA")) == (5, 5)
+        @test size(SeqFold.tm_cache("AAAA", "CCCC")) == (4, 4)
+        @test_throws ArgumentError SeqFold.MeltingConditions(
+            seq1_conc=10, seq2_conc=10, Na=0, K=0, Tris=0, Mg=0, dNTPs=0,
+        )
+        @test_throws ArgumentError SeqFold.MeltingConditions(SeqFold.MeltingConditions(:std); bogus=1)
+        mgonly = SeqFold.MeltingConditions(seq1_conc=250, seq2_conc=0, Na=0, K=0, Tris=0, Mg=5, dNTPs=0)
+        @test isfinite(SeqFold._calc_tm(0.0, 0.0, 0.5, 4, mgonly))
     end
 end
 
