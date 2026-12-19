@@ -144,6 +144,12 @@ context, special hairpins, AU/GU closure terms, etc.).
   under-pairing of long RNAs rather than a specific multibranch-junction count
   deficit (predicted vs reference multibranch-pair counts are comparable).
 
+- NNDB RNA large-loop extrapolation (>30 nt) was aligned from the legacy
+  `2.44 RT ln(n/30)` coefficient to the NNDB `1.75 RT ln(n/30)` continuation
+  for RNA hairpins/bulges/internal loops. This is literature-correct but left
+  the 80, heavy125 and extended234 metrics unchanged; retained as model
+  correction.
+
 ## Baseline interpretation
 
 - Layer 1 and salt-correction Layer 2 are strict literature checks: any failure

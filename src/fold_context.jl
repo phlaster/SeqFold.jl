@@ -192,12 +192,13 @@ Args:
 Returns:
     Free energy for a structure of length `query_len`
 """
-const _JS_COEF = 2.44 * 1.9872e-3  # kcal/mol·K
+const _JS_COEF = 1.9872e-3  # kcal/mol·K (gas constant)
 const _LOG_RATIO_30 = [log(i / 30.0) for i in 0:4096]
 
-@inline function _j_s(query_len, known_len, d_g_x, temp_K)::Float64
+@inline function _j_s(query_len, known_len, d_g_x, temp_K, coef::Float64=2.44)::Float64
+    c = coef * _JS_COEF
     if known_len == 30 && query_len <= 4096
-        return d_g_x + _JS_COEF * temp_K * _LOG_RATIO_30[query_len + 1]
+        return d_g_x + c * temp_K * _LOG_RATIO_30[query_len + 1]
     end
-    return d_g_x + _JS_COEF * temp_K * log(query_len / known_len)
+    return d_g_x + c * temp_K * log(query_len / known_len)
 end

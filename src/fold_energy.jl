@@ -244,7 +244,7 @@ function _hairpin(seq, i, j, temp, emap)::Float64
         # Access the 30th element of the tuple for extrapolation
         d_h, d_s = emap.HAIRPIN_LOOPS[30]
         d_g_inc = _d_g(d_h, d_s, temp)
-        d_g += _j_s(hairpin_len, 30, d_g_inc, temp)
+        d_g += _j_s(hairpin_len, 30, d_g_inc, temp, is_rna ? 1.75 : 2.44)
     end
 
     # Add penalty if loop is long enough (> 3 unpaired bases) and pair exists
@@ -331,6 +331,7 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
 
     # --- Initialize Energy ---
     d_g = 0.0
+    is_rna = emap === RNA_ENERGIES
 
     # add penalty based on size
     if 1 <= loop_len <= 30
@@ -340,10 +341,9 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
         # it's too large for pre-calculated list, extrapolate
         d_h, d_s = emap.BULGE_LOOPS[30]
         d_g = _d_g(d_h, d_s, temp)
-        d_g = _j_s(loop_len, 30, d_g, temp)
+        d_g = _j_s(loop_len, 30, d_g, temp, is_rna ? 1.75 : 2.44)
     end
 
-    is_rna = emap === RNA_ENERGIES
     if loop_len == 1
         # if len 1, include the delta G of intervening NN (SantaLucia 2004)
         pair = _pair(seq, i, i1, j, j1)
@@ -542,7 +542,7 @@ function _internal_loop_rna_code(code::Vector{UInt8}, ws::FoldWorkspace, i, i1, 
     if 1 <= loop_len <= 30
         d_g += ws.int_loop_e[loop_len]
     else
-        d_g += _j_s(loop_len, 30, ws.int_loop_e[30], temp)
+        d_g += _j_s(loop_len, 30, ws.int_loop_e[30], temp, 1.75)
     end
 
     asym = abs(loop_left - loop_right)
