@@ -561,41 +561,88 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     best_kind = 0
     best_i1 = 0
     best_j1 = 0
-    for i1 in (i + 1):(j - 3)
+    # E2: stack / bulge / internal loop candidates.
+    # Treat the first i1 (stack or right bulge) separately so the remaining
+    # loop has bulge_left=true.  Within each i1, j1=j-1 is the last sorted
+    # candidate, so process it after earlier j1 values to preserve tie order.
+    if i + 1 <= j - 3
+        i1 = i + 1
+        bi1 = Int(code[i1])
+        pos = seq.pos[Int(_comp_code(bi1))]
+        kstart = searchsortedfirst(pos, i1 + 4)
+        kend = searchsortedlast(pos, j - 1)
+        if kstart <= kend
+            has_end = @inbounds pos[kend] == j - 1
+            last = kend - (has_end ? 1 : 0)
+            for kk in kstart:last
+                j1 = @inbounds pos[kk]
+                e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
+                kind = 4
+                inner = @inbounds v_cache[i1][j1]
+                if inner === STRUCT_DEFAULT
+                    inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
+                end
+                e2_test_energy += inner.e
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = kind
+                    best_i1 = i1
+                    best_j1 = j1
+                end
+            end
+            if has_end
+                j1 = j - 1
+                e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
+                inner = @inbounds v_cache[i1][j1]
+                if inner === STRUCT_DEFAULT
+                    inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
+                end
+                e2_test_energy += inner.e
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = 1
+                    best_i1 = i1
+                    best_j1 = j1
+                end
+            end
+        end
+    end
+
+    for i1 in (i + 2):(j - 3)
         bi1 = Int(code[i1])
         pos = seq.pos[Int(_comp_code(bi1))]
         kstart = searchsortedfirst(pos, i1 + 4)
         kend = searchsortedlast(pos, j - 1)
         kstart > kend && continue
-        bulge_left = i1 > i + 1
-        @inbounds for kk in kstart:kend
-            j1 = pos[kk]
-            bulge_right = j1 < j - 1
-
-            if !bulge_left && !bulge_right
-                e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
-                kind = 1
-            elseif bulge_left && bulge_right
+        has_end = @inbounds pos[kend] == j - 1
+        last = kend - (has_end ? 1 : 0)
+        if !pair_left_present
+            @inbounds for kk in kstart:last
+                j1 = pos[kk]
                 pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
-                pair_inner = pair_left_present || !isnan(nn_lut.dh[pair_right_idx])
-                if pair_inner
-                    continue
-                end
+                !isnan(nn_lut.dh[pair_right_idx]) && continue
                 if is_rna
                     e2_test_energy = _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1,
                                                              temp, emap, i1 - i - 1, j - j1 - 1)
                 else
                     e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
                 end
-                kind = 2
-            elseif bulge_left && !bulge_right
-                e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-                kind = 3
-            else
-                e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-                kind = 4
+                inner = @inbounds v_cache[i1][j1]
+                if inner === STRUCT_DEFAULT
+                    inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
+                end
+                e2_test_energy += inner.e
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = 2
+                    best_i1 = i1
+                    best_j1 = j1
+                end
             end
-
+        end
+        if has_end
+            j1 = j - 1
+            e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
             inner = @inbounds v_cache[i1][j1]
             if inner === STRUCT_DEFAULT
                 inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
@@ -603,13 +650,12 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
             e2_test_energy += inner.e
             if e2_test_energy < best_e2_e
                 best_e2_e = e2_test_energy
-                best_kind = kind
+                best_kind = 3
                 best_i1 = i1
                 best_j1 = j1
             end
         end
     end
-
     best12 = 1
     best12_e = e1_energy
     if best_kind != 0 && best_e2_e < best12_e
@@ -1530,7 +1576,8 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
     asym_sum = 0
     e_sum = 0.0
 
-    @inbounds for index in 1:branches_count
+    loop_count = helix ? branches_count : branches_count - 1
+    @inbounds for index in 1:loop_count
         i2, j2 = branches[index]
         prev_idx = index == 1 ? branches_count : index - 1
         next_idx = index == branches_count ? 1 : index + 1
@@ -1543,9 +1590,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
         is_enclosing = helix && (index == branches_count)
         next_is_enclosing = helix && (index == branches_count - 1)
 
-        if index == branches_count && !helix
-            # Do nothing for the last branch if not enclosed by a helix.
-        elseif next_is_enclosing
+        if next_is_enclosing
             unpaired_left = i2 - j1 - 1
             unpaired_right = j3 - j2 - 1
 
@@ -1588,6 +1633,16 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
         asym_sum += abs(unpaired_left - unpaired_right)
 
         if !is_enclosing
+            bs = w_cache[i2][j2]
+            if bs === STRUCT_DEFAULT
+                bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
+            end
+            e_sum += bs.e
+        end
+    end
+    if !helix
+        @inbounds i2, j2 = branches[branches_count]
+        if !((i2 == i) && (j2 == j))
             bs = w_cache[i2][j2]
             if bs === STRUCT_DEFAULT
                 bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
