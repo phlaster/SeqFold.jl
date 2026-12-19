@@ -332,18 +332,32 @@ Reference / provenance:
   each group sorted by id and evenly strided) into `layer3_structure/data/archiveii_subset80.csv`;
   `layer3_structure/checks/check_archiveii_structure.jl` folds each sequence and compares the
   predicted dot-bracket with the accepted structure.
+- `layer3_structure/extract/extract_archiveii_extended.py` selects the 234-RNA
+  all-family length-stratified validation set
+  (`layer3_structure/data/archiveii_extended.csv`), run via
+  `layer3_structure/checks/check_archiveii_extended.jl`.
 
 Result (simplified SeqFold Turner model):
 
 - mean sensitivity **0.465**, mean PPV **0.565**, mean F1 **0.506** on 80 RNAs
   (25 tRNA + 25 5S rRNA + 25 SRP + 5 16S rRNA).
 
-Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~7.3 s in
+Heavy standalone benchmark (`archiveii_subset_heavy.csv`, 125 RNAs, ~2.0 s in
 current SeqFold.jl): overall sensitivity 0.405, PPV 0.478,
 F1 **0.433**; longer families remain weaker (tmRNA 0.273, 23S rRNA 0.205,
-group I intron 0.141) while short families remain stronger (tRNA 0.557,
-5S 0.543).
+group I intron 0.167) while short families remain stronger (tRNA 0.538,
+5S 0.554).
 Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.
+
+Extended standalone validation (`extract_archiveii_extended.py` selects 234
+RNAs covering all nine standard ArchiveII families, stratified across each
+family's available length range into `archiveii_extended.csv`; ~30 s):
+overall sensitivity **0.327**, PPV **0.388**, F1 **0.352**;
+per-family F1: tRNA 0.534, 5S 0.509, SRP 0.436, telomerase 0.376,
+23S 0.326, 16S 0.299, RNaseP 0.265, group I intron 0.210, tmRNA 0.103.
+Run it manually with
+`julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl`;
+regression floors are overall sensitivity/PPV/F1 ≥ 0.28/0.28/0.25.
 
 This is a statistical regression benchmark, not a per-sequence exact oracle:
 the simplified model lacks coaxial stacking, full dangling-end/terminal-mismatch

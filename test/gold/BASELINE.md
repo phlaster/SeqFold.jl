@@ -14,6 +14,8 @@ julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
+julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
+julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
 `Pkg.test()` summary at this baseline: `Gold parameter constants 19/19`,
@@ -103,12 +105,19 @@ Deterministic expanded subset `layer3_structure/data/archiveii_subset80.csv`: 25
 | mean F1 | 0.506 |
 
 Heavy standalone subset (125 RNAs including longer families; not in routine
-`Pkg.test()`, ~7.4 s): overall sens 0.405, PPV 0.478, F1 0.433;
-per-family F1: tRNA 0.557, 5S 0.543, 16S 0.407, SRP 0.401, RNaseP 0.356,
-telomerase 0.318, tmRNA 0.278, 23S 0.168, group I intron 0.141.
+`Pkg.test()`, ~2.0 s): overall sens 0.405, PPV 0.478, F1 0.433;
+per-family F1: tRNA 0.538, 5S 0.554, 16S 0.396, SRP 0.400, RNaseP 0.346,
+telomerase 0.402, tmRNA 0.273, 23S 0.205, group I intron 0.167.
 
-Regression floors: mean sensitivity, PPV and F1 ≥ 0.30 (floor only, not a
-quality target). Baseline is limited by SeqFold's simplified model relative to
+Extended standalone subset (234 RNAs covering all nine standard families,
+length-stratified; not in routine `Pkg.test()`, ~30 s): overall sens 0.327,
+PPV 0.388, F1 0.352; per-family F1: tRNA 0.534, 5S 0.509, SRP 0.436,
+telomerase 0.376, 23S 0.326, 16S 0.299, RNaseP 0.265, group I intron 0.210,
+tmRNA 0.103.
+
+Regression floors: routine 80-RNA subset mean sensitivity, PPV and F1 ≥ 0.30;
+extended subset mean sensitivity/PPV/F1 ≥ 0.28/0.28/0.25 (floors only, not
+quality targets). Baseline is limited by SeqFold's simplified model relative to
 full Turner/RNAstructure (missing/approximated coaxial stacking, dangling-end
 context, special hairpins, AU/GU closure terms, etc.).
 
