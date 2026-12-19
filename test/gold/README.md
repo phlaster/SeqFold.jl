@@ -374,13 +374,14 @@ part of the routine test suite for runtime reasons.
 ## Known differences / gaps (not failures)
 
 - **RNA multibranch/exterior stacking uses the legacy `_stack` approximation.**
-  Using the NNDB terminal-mismatch table/orientations for branch stacking was
-  tested after the extended benchmark was added and regressed all validation
-  sets (80 RNA F1 0.506 -> 0.435; heavy 0.433 -> 0.373; extended 0.352 -> 0.307),
-  so it was reverted. Full NNDB stacking-configuration optimization (dangles,
-  terminal mismatches, flush/mismatch-mediated coaxial stacking) remains a
-  future model candidate, but requires accompanying model corrections rather
-  than a TMM swap alone.
+  NNDB-correct terminal-mismatch orientations were isolated by loop type:
+  enclosed multibranch (`helix=true`) regressed 80 RNA F1 0.506 -> 0.435 and
+  heavy 0.433 -> 0.373; exterior-only (`helix=false`) was neutral (80 0.506,
+  heavy 0.433, extended 0.352 vs 0.352) with 80/heavy sensitivity/PPV changes
+  within rounding. Both were reverted. Full NNDB stacking-configuration
+  optimization (dangles, terminal mismatches, flush/mismatch-mediated coaxial
+  stacking) remains a future model candidate, but requires accompanying model
+  corrections rather than a TMM swap alone.
 - **RNA bulge model:** the NNDB Turner-2004 bulge correction (removing the
   legacy `+0.5` A heuristic, adding AU/GU end penalties and single-C bulge
   terms) is literature-correct and neutral-to-slightly-negative on ArchiveII:

@@ -123,13 +123,14 @@ context, special hairpins, AU/GU closure terms, etc.).
 
 ## Rejected/diagnostic accuracy experiments
 
-- NNDB-correct terminal-mismatch/dangling orientations for multibranch and
-  exterior branch stacking (`CG/GA`-style pair-mismatch keys) were tested on
-  the unified DP after adding the extended benchmark. They regressed all
-  validation sets: 80 RNA F1 0.506 -> 0.435, heavy 0.433 -> 0.373, extended
-  0.352 -> 0.307. Reverted; legacy `_stack` branch stacking is retained as an
-  empirical simplified-model approximation. Full NNDB stacking-configuration
-  optimization should only be revisited together with other missing contexts.
+- NNDB-correct terminal-mismatch orientations for branch stacking were
+  isolated by loop type after adding the extended benchmark. Enclosed
+  multibranch (`helix=true`) TMM regressed all sets (80 0.506 -> 0.435, heavy
+  0.433 -> 0.373); exterior-only TMM was neutral (80 0.506, heavy 0.433,
+  extended 0.352 vs 0.352). Both were reverted; legacy `_stack` branch stacking
+  is retained as an empirical simplified-model approximation. Full NNDB
+  stacking-configuration optimization should only be revisited together with
+  other missing contexts.
 - NNDB bulge correction is retained: on the extended 234-RNA set it gives F1
   0.352 vs 0.351 with the old bulge heuristic (80: 0.506 vs 0.510; heavy:
   0.433 vs 0.435), i.e. approximately neutral while matching the NNDB model.
