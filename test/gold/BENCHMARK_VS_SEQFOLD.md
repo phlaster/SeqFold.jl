@@ -12,9 +12,9 @@ Metrics are mean pairwise sensitivity/PPV/F1.
 
 | Implementation | time (80 seqs) | sensitivity | PPV | F1 |
 |---|---:|---:|---:|---:|
-| SeqFold.jl (current model) | 0.31 s | 0.465 | 0.565 | 0.506 |
+| SeqFold.jl (current model) | 0.29 s | 0.465 | 0.565 | 0.506 |
 | Python `seqfold` 0.9.0 (pure Python) | 43.4 s | 0.387 | 0.433 | 0.407 |
-| Python `seqfold` 0.10.2 (Rust core) | 0.35 s | 0.387 | 0.433 | 0.407 |
+| Python `seqfold` 0.10.2 (Rust core) | 0.32 s | 0.387 | 0.433 | 0.407 |
 
 Notes:
 - Accuracy gain comes from gold-driven Turner 2004 improvements (special
@@ -30,8 +30,8 @@ Notes:
 
 | Implementation | time | sensitivity | PPV | F1 |
 |---|---:|---:|---:|---:|
-| SeqFold.jl (current model) | 3.1 s | 0.405 | 0.478 | **0.433** |
-| Python `seqfold` 0.10.2 (Rust core) | 2.0 s | 0.352 | 0.377 | 0.360 |
+| SeqFold.jl (current model) | 2.9 s | 0.405 | 0.478 | **0.433** |
+| Python `seqfold` 0.10.2 (Rust core) | 1.9 s | 0.352 | 0.377 | 0.360 |
 
 Accuracy advantage increased on the harder longer-family benchmark (+0.073 F1);
 runtime is ~1.5x slower than the Rust port (down from ~29x before hot-path
