@@ -1,8 +1,8 @@
 # Calling from Python scripts
-SeqFold can be called from Python scripts via `juliacall package`:
+SeqFold can be called from Python scripts via the [`juliacall`](https://pypi.org/project/juliacall) package:
 
 ## Showcase
-1. Install [`juliacall`](https://pypi.org/project/juliacall) package through you favourite package manager (pip, Conda, uv):
+1. Install [`juliacall`](https://pypi.org/project/juliacall) package through your favourite package manager (pip, Conda, uv):
 ```bash
 $ pip install juliacall
 ```
@@ -25,4 +25,4 @@ Julia:
 ```
 
 !!! note
-    Remember, that calling a function in Julia for the first time takes more time due to JIT compiliation.
+    Remember, that calling a function in Julia for the first time takes more time due to JIT compilation.

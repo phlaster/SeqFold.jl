@@ -56,10 +56,11 @@ section in the documentation.
 - Zuker-style secondary structure prediction for DNA and RNA, with dot-bracket
   output and per-element free-energy decomposition.
 - DNA melting-temperature calculation with explicit salt, Mg²⁺, dNTP and
-  oligomer-concentration control, plus validated buffer presets.
-- Thermodynamic tables checked against independently extracted primary-source
-  gold data, including NNDB Turner 2004, SantaLucia 2004 and Owczarzy
-  2004/2008.
+  oligomer-concentration control, with PCR/standard presets and fully custom
+  `MeltingConditions`.
+- Thermodynamic parameter tables verified against independent primary-source
+  gold data (NNDB Turner 2004, SantaLucia 2004); melting-temperature predictions
+  checked against Owczarzy 2004/2008 experimental datasets.
 - No external dependencies beyond the Julia standard library.
 - Extensible public API used by downstream packages such as
   [DePPA.jl](https://github.com/phlaster/DePPA.jl).
