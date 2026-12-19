@@ -49,5 +49,6 @@ SeqFold
 ```
 
 Start with [Melting Temperature](tm.md) or [Sequence Folding](fold.md) for
-worked examples, and see [Citations](citations.md) for the underlying
-literature.
+worked examples, see [Validation and gold baseline](validation.md) and
+[Comparison with `seqfold`](comparison.md) for benchmark method and results, and
+see [Citations](citations.md) for the underlying literature.

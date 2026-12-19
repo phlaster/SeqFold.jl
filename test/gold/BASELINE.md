@@ -1,24 +1,30 @@
 # SeqFold.jl gold baseline
 
-Status snapshot of the independent gold base on branch
-`gold-verification-base` (source code unchanged; verification data/tests only).
-Use this file as the reference baseline before any model or performance work.
+Current independent gold-validation baseline for SeqFold.jl 0.5.0. Gold data
+and checks are built from published primary sources, independently of
+`seqfold.py`/Biopython outputs. Use this file as the reference baseline before
+model or performance work.
 
 ## How to reproduce
 
+`Pkg.test()` runs the routine gold checks (Layer 1 constants, Layer 2 Tm
+datasets and the 80-RNA ArchiveII gate). Heavy/extended ArchiveII checks are
+standalone benchmarks.
+
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'   # runs all checks below
+julia --project=. -e 'using Pkg; Pkg.test()'   # routine checks
 # standalone checks:
 julia --project=. test/gold/layer1_constants/checks/check_nndb_turner2004.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
+julia --project=. test/gold/layer2_tm/checks/check_owczarzy2004_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
-`Pkg.test()` summary at this baseline: `Gold parameter constants 19/19`,
+`Pkg.test()` summary at this baseline: `Gold parameter constants 24/24`,
 `Aqua.jl 11/11`, `JET.jl 1/1`, remaining package test suites pass.
 
 ## Layer 1 — thermodynamic constants
@@ -78,7 +84,7 @@ absolute bias +1.03, MAE 1.66, RMS 2.18, max 6.3 °C; salt-only (measured
 Layer 2 gaps: SantaLucia 1998 open PNAS has no raw Tm table and its salt
 formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
 
-## Implemented model improvements since baseline
+## Implemented model improvements
 
 - RNA special hairpins (triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°).
 - RNA AU/GU helix-end penalty, UU/GA and GG first-mismatch bonuses, special
@@ -88,8 +94,11 @@ formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
   2x2 -1.1, 1x5 +5.1, 2x3 +1.3 reproduced within 0.01 kcal/mol).
 - RNA multibranch initiation per NNDB Turner 2004 (average asymmetry + strain;
   parameters a=9.25,b=0.91,c=-0.63,strain=3.14).
-- ArchiveII expanded subset F1 is 0.506 after the NNDB RNA bulge update
-  (sens 0.465, PPV 0.565; previously 0.510 before the bulge correction).
+- NNDB RNA large-loop extrapolation (>30 nt) uses the `1.75 RT ln(n/30)`
+  continuation for RNA hairpins/bulges/internal loops (legacy coefficient was
+  `2.44`); this is literature-correct and left the ArchiveII metrics unchanged.
+- ArchiveII metrics: 80-RNA F1 0.506 (sens 0.465, PPV 0.565), heavy-125 F1
+  0.433, extended-234 F1 0.352.
 
 ## Layer 3 — folding structure benchmark (ArchiveII)
 
@@ -117,9 +126,12 @@ tmRNA 0.103.
 
 Regression floors: routine 80-RNA subset mean sensitivity, PPV and F1 ≥ 0.30;
 extended subset mean sensitivity/PPV/F1 ≥ 0.28/0.28/0.25 (floors only, not
-quality targets). Baseline is limited by SeqFold's simplified model relative to
-full Turner/RNAstructure (missing/approximated coaxial stacking, dangling-end
-context, special hairpins, AU/GU closure terms, etc.).
+quality targets). The baseline is limited by SeqFold's simplified stacking
+approximation relative to full Turner/RNAstructure: special hairpins, bulge
+terms, internal-loop tables and basic multibranch initiation are implemented
+(see above), while multibranch/exterior stacking still uses the legacy
+`_stack` approximation and full coaxial/stacking configurations remain future
+model work.
 
 ## Rejected/diagnostic accuracy experiments
 
@@ -146,12 +158,6 @@ context, special hairpins, AU/GU closure terms, etc.).
   leaf/single/multi-child stem classes (~65–90% missed), so the dominant gap is
   under-pairing of long RNAs rather than a specific multibranch-junction count
   deficit (predicted vs reference multibranch-pair counts are comparable).
-
-- NNDB RNA large-loop extrapolation (>30 nt) was aligned from the legacy
-  `2.44 RT ln(n/30)` coefficient to the NNDB `1.75 RT ln(n/30)` continuation
-  for RNA hairpins/bulges/internal loops. This is literature-correct but left
-  the 80, heavy125 and extended234 metrics unchanged; retained as model
-  correction.
 
 ## Baseline interpretation
 

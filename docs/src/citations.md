@@ -3,6 +3,10 @@
 `SeqFold.jl` grew out of the algorithmic ideas of the Python
 [`seqfold`](https://github.com/Lattice-Automation/seqfold) library. Its
 thermodynamic model and validation base rely on published primary literature.
+The NNDB parameter database is hosted at
+[RNAstructure/NNDB](https://rna.urmc.rochester.edu/NNDB/), and the original
+Python implementation is at
+[Lattice-Automation/seqfold](https://github.com/Lattice-Automation/seqfold).
 
 ## Thermodynamic parameters and validation
 

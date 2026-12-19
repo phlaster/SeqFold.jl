@@ -20,9 +20,12 @@ independently extracted gold base built from published primary sources:
 - ArchiveII structural benchmarks (Sloma & Mathews, 2016) at three scales.
 
 The gold checks and current baseline metrics are described in the repository's
-[`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md).
-They are not tuned against `seqfold.py`; the Python package is used only as a
-secondary comparison point for accuracy and runtime.
+[`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md)
+and [`test/gold/README.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/README.md),
+mirrored in [Validation and gold baseline](validation.md), with Layer 2
+details on [Melting Temperature](tm.md) and Layer 3 details on
+[Sequence Folding](fold.md). They are not tuned against `seqfold.py`; the Python
+package is used only as a secondary comparison point for accuracy and runtime.
 
 ## Structural accuracy (ArchiveII benchmark)
 
