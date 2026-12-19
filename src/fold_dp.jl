@@ -1,0 +1,780 @@
+# Folding DP: iterative cache fill, multibranch and traceback.
+
+"""Create caches for the w_cache and v_cache
+
+The Structs is useful for gathering many possible energies
+between a series of `(i,j)` combinations.
+
+Args:
+    seq: The sequence to fold
+
+Keyword Args:
+    temp: The temperature to fold at
+
+Returns:
+    `(w_cache, v_cache)` tuple
+"""
+function _cache(seq, temp)
+    if !(-50 ≤ temp ≤ 150)
+        throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
+    end
+    temp_K = temp + 273.15
+
+    seq, n, _, is_dna = _parse_input(seq, is_dna=nothing)
+
+    emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
+
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp_K, emap)
+    v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
+    w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
+
+    _fill_caches!(sd, n, temp_K, v_cache, w_cache, emap)
+
+    return v_cache, w_cache
+end
+
+"""
+Find and return the lowest free energy structure in Sij subsequence (1-based indices).
+This function calculates and stores results in `w_cache` to avoid recomputation.
+Figure 2B in Zuker and Stiegler, 1981.
+
+Args:
+    seq: The sequence being folded.
+    i: The start index.
+    j: The end index (1-based, inclusive).
+    temp: The temperature in Kelvin.
+    v_cache: Free energy cache for if `i` and `j` base pair. Stores `Structure`.
+    w_cache: Free energy cache for lowest energy structure from `i` to `j`. Stores `Structure`.
+    emap: Energy map for DNA/RNA (`Energies` struct).
+
+Returns:
+    Structure: The minimum free energy structure for the subsequence from `i` to `j`.
+"""
+function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
+    cached = w_cache[i][j]
+    cached !== STRUCT_DEFAULT && return cached
+    if j - i < 4
+        w_cache[i][j] = STRUCT_NULL
+        return w_cache[i][j]
+    end
+    _fill_range!(seq, i, j, temp, v_cache, w_cache, emap)
+    return w_cache[i][j]
+end
+
+function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _w!(sd, i, j, temp, v_cache, w_cache, emap)
+end
+
+"""
+Find, store and return the minimum free energy of the structure between i and j.
+If i and j don't base pair, store and return INF.
+See: Figure 2B of Zuker, 1981
+
+Args:
+    seq: The sequence being folded (uppercase).
+    i: The start index.
+    j: The end index (1-based, inclusive).
+    temp: The temperature in Kelvin.
+    v_cache: Free energy cache for if i and j base pair. Stores `Structure`.
+    w_cache: Free energy cache for lowest energy structure from i to j. Stores `Structure`.
+    emap: Energy map for DNA/RNA (`Energies` struct).
+
+Returns:
+    Structure: The minimum free energy structure possible between i and j.
+"""
+function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
+    cached = v_cache[i][j]
+    cached !== STRUCT_DEFAULT && return cached
+    _fill_range!(seq, i, j, temp, v_cache, w_cache, emap)
+    return v_cache[i][j]
+end
+
+function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _v!(sd, i, j, temp, v_cache, w_cache, emap)
+end
+
+function _fill_range!(seq::SeqData, lo, hi, temp, v_cache, w_cache, emap)
+    n = length(seq.code)
+    v_energy = [fill(Inf, n) for _ in 1:n]
+    w_energy = [fill(Inf, n) for _ in 1:n]
+    @inbounds for ii in lo:hi
+        for jj in ii:hi
+            vst = v_cache[ii][jj]
+            if vst !== STRUCT_DEFAULT
+                v_energy[ii][jj] = vst.e
+            end
+            wst = w_cache[ii][jj]
+            if wst !== STRUCT_DEFAULT
+                w_energy[ii][jj] = wst.e
+            end
+        end
+    end
+    if hi - lo < 4
+        if w_cache[lo][hi] === STRUCT_DEFAULT
+            w_cache[lo][hi] = STRUCT_NULL
+        end
+        return nothing
+    end
+    @inbounds for ii in lo:(hi - 3)
+        if w_cache[ii][ii + 3] === STRUCT_DEFAULT
+            w_cache[ii][ii + 3] = STRUCT_NULL
+            w_energy[ii][ii + 3] = Inf
+        end
+    end
+    for span in 4:(hi - lo)
+        @inbounds for ii in lo:(hi - span)
+            jj = ii + span
+            if v_cache[ii][jj] === STRUCT_DEFAULT
+                vst = _v_core!(seq, ii, jj, temp, v_cache, w_cache, emap, v_energy, w_energy)
+                v_energy[ii][jj] = vst.e
+            end
+            if w_cache[ii][jj] === STRUCT_DEFAULT
+                wst = _w_core!(seq, ii, jj, temp, v_cache, w_cache, emap, v_energy, w_energy)
+                w_energy[ii][jj] = wst.e
+            end
+        end
+    end
+    return nothing
+end
+
+function _fill_caches!(seq::SeqData, n, temp, v_cache, w_cache, emap)
+    v_energy = [fill(Inf, n) for _ in 1:n]
+    w_energy = [fill(Inf, n) for _ in 1:n]
+    if n >= 4
+        @inbounds for i in 1:(n - 3)
+            w_cache[i][i + 3] = STRUCT_NULL
+        end
+    elseif n >= 1
+        w_cache[1][n] = STRUCT_NULL
+    end
+    for span in 4:(n - 1)
+        @inbounds for i in 1:(n - span)
+            j = i + span
+            vst = _v_core!(seq, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)
+            v_energy[i][j] = vst.e
+            wst = _w_core!(seq, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)
+            w_energy[i][j] = wst.e
+        end
+    end
+    return nothing
+end
+
+function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::Structure
+
+
+    w1 = w_cache[i + 1][j]
+    w2 = w_cache[i][j - 1]
+    w3 = v_cache[i][j]
+
+    best123 = _min_struct(w1, w2, w3)
+    branches_buf = _acquire_branch_buf!(seq.ws)
+    best_w4_e = Inf
+    best_w4_k = 0
+    best_w4_unpaired::Int = 0
+    is_rna = emap === RNA_ENERGIES
+    mb_a = seq.ws.mb_a
+    mb_b = seq.ws.mb_b
+    mb_c = seq.ws.mb_c
+    ma, mb, mc, md = is_rna ? (0.0, 0.0, 0.0, 0.0) : emap.MULTIBRANCH
+    @inbounds for k in (i + 1):(j - 2)
+        le = w_energy[i][k]
+        re = w_energy[k + 1][j]
+        if !isfinite(le) || !isfinite(re)
+            continue
+        end
+        left = w_cache[i][k]
+        right = w_cache[k + 1][j]
+        if isempty(left.ij) || isempty(right.ij)
+            continue
+        end
+        if length(left.ij) == 1 && length(right.ij) == 1
+            i1, j1 = left.ij[1]
+            i2, j2 = right.ij[1]
+            ur = i2 - j1 - 1
+            de = ur != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
+            e_sum = de + w_energy[i1][j1] + w_energy[i2][j2]
+            if is_rna
+                asym = abs((i1 - j2 - 1) - ur)
+                avg_asym = min(2.0, asym / 2)
+                e_mb = mb_a + avg_asym * mb_b + 2 * mb_c
+            else
+                e_mb = ur == 0 ? ma + md : ma + 2 * mb + mc * ur
+            end
+            e = e_mb + e_sum
+            unpaired = ur
+        else
+            e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                             temp, v_cache, w_cache, emap, false)
+        end
+        if e < best_w4_e
+            best_w4_e = e
+            best_w4_k = k
+            best_w4_unpaired = unpaired
+        end
+    end
+    if best_w4_k != 0 && best_w4_e < best123.e
+        left = w_cache[i][best_w4_k]
+        right = w_cache[best_w4_k + 1][j]
+        _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                            temp, v_cache, w_cache, emap, false)
+        best_w4_count = length(branches_buf)
+        w4 = Structure(
+            best_w4_e,
+            "BIFURCATION:" * string(best_w4_unpaired) * "n/" * string(best_w4_count) * "h",
+            branches_buf,
+        )
+        # Transfer ownership of branches_buf to the structure and give the
+        # workspace a fresh empty buffer for future reuse.
+        seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
+        _release_branch_buf!(seq.ws)
+        return w_cache[i][j] = w4
+    end
+    _release_branch_buf!(seq.ws)
+    return w_cache[i][j] = best123
+end
+
+
+function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::Structure
+    s = seq.s
+    code = seq.code
+    bi = Int(code[i])
+    bj = Int(code[j])
+    if _comp_code(bi) != bj
+        v_cache[i][j] = STRUCT_NULL
+        return v_cache[i][j]
+    end
+
+    n = length(code)
+
+    isolated_outer = true
+    if i > 1 && j < n
+        isolated_outer = _comp_code(Int(code[i - 1])) != Int(code[j + 1])
+    end
+    isolated_inner = _comp_code(Int(code[i + 1])) != Int(code[j - 1])
+
+    if isolated_outer && isolated_inner
+        v_cache[i][j] = Structure(1600.0) # kcal/mol
+        return v_cache[i][j]
+    end
+
+    # --- Energy E1: Hairpin Loop ---
+    e1_energy = _hairpin(s, i, j, temp, emap)
+    if j - i == 4
+        pair_hairpin = _pair(s, i, i + 1, j, j - 1)
+        e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
+        v_cache[i][j] = e1
+        w_cache[i][j] = e1
+        return v_cache[i][j]
+    end
+
+    # --- Energy E2: Stacking/Bulge/Interior Loop ---
+    is_rna = emap === RNA_ENERGIES
+    nn_lut = is_rna ? RNA_NN_LUT : DNA_NN_LUT
+    pair_left_idx = _bp_index(bi, Int(code[i + 1]), bj, Int(code[j - 1]))
+    pair_left_present = !isnan(nn_lut.dh[pair_left_idx])
+
+    best_e2_e = Inf
+    best_kind = 0
+    best_i1 = 0
+    best_j1 = 0
+    kends = (searchsortedlast(seq.pos[1], j - 1),
+             searchsortedlast(seq.pos[2], j - 1),
+             searchsortedlast(seq.pos[3], j - 1),
+             searchsortedlast(seq.pos[4], j - 1))
+    # E2: stack / bulge / internal loop candidates.
+    # Treat the first i1 (stack or right bulge) separately so the remaining
+    # loop has bulge_left=true.  Within each i1, j1=j-1 is the last sorted
+    # candidate, so process it after earlier j1 values to preserve tie order.
+    if i + 1 <= j - 3
+        i1 = i + 1
+        bi1 = Int(code[i1])
+        pos = seq.pos[Int(_comp_code(bi1))]
+        kstart = searchsortedfirst(pos, i1 + 4)
+        kend = @inbounds kends[Int(_comp_code(bi1))]
+        if kstart <= kend
+            has_end = @inbounds pos[kend] == j - 1
+            last = kend - (has_end ? 1 : 0)
+            for kk in kstart:last
+                j1 = @inbounds pos[kk]
+                e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
+                kind = 4
+                e2_test_energy += @inbounds v_energy[i1][j1]
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = kind
+                    best_i1 = i1
+                    best_j1 = j1
+                end
+            end
+            if has_end
+                j1 = j - 1
+                e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
+                e2_test_energy += @inbounds v_energy[i1][j1]
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = 1
+                    best_i1 = i1
+                    best_j1 = j1
+                end
+            end
+        end
+    end
+
+    for i1 in (i + 2):(j - 3)
+        bi1 = Int(code[i1])
+        pos = seq.pos[Int(_comp_code(bi1))]
+        kstart = searchsortedfirst(pos, i1 + 4)
+        kend = @inbounds kends[Int(_comp_code(bi1))]
+        kstart > kend && continue
+        has_end = @inbounds pos[kend] == j - 1
+        last = kend - (has_end ? 1 : 0)
+        if !pair_left_present
+            @inbounds for kk in kstart:last
+                j1 = pos[kk]
+                pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
+                !isnan(nn_lut.dh[pair_right_idx]) && continue
+                if is_rna
+                    e2_test_energy = _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1,
+                                                             temp, emap, i1 - i - 1, j - j1 - 1)
+                else
+                    e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
+                end
+                e2_test_energy += @inbounds v_energy[i1][j1]
+                if e2_test_energy < best_e2_e
+                    best_e2_e = e2_test_energy
+                    best_kind = 2
+                    best_i1 = i1
+                    best_j1 = j1
+                end
+            end
+        end
+        if has_end
+            j1 = j - 1
+            e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
+            e2_test_energy += @inbounds v_energy[i1][j1]
+            if e2_test_energy < best_e2_e
+                best_e2_e = e2_test_energy
+                best_kind = 3
+                best_i1 = i1
+                best_j1 = j1
+            end
+        end
+    end
+    best12 = 1
+    best12_e = e1_energy
+    if best_kind != 0 && best_e2_e < best12_e
+        best12 = 2
+        best12_e = best_e2_e
+    end
+
+    # --- Energy E3: Multibranch Loop ---
+    if !isolated_outer || i == 1 || j == n
+        branches_buf = _acquire_branch_buf!(seq.ws)
+        best_e3_e = Inf
+        best_e3_k = 0
+        best_e3_unpaired::Int = 0
+        mb_a = seq.ws.mb_a
+        mb_b = seq.ws.mb_b
+        mb_c = seq.ws.mb_c
+        mb_strain = seq.ws.mb_strain
+        ma, mb, mc, md = is_rna ? (0.0, 0.0, 0.0, 0.0) : emap.MULTIBRANCH
+        @inbounds for k in (i + 1):(j - 2)
+            le = w_energy[i + 1][k]
+            re = w_energy[k + 1][j - 1]
+            if !isfinite(le) || !isfinite(re)
+                continue
+            end
+            left = w_cache[i + 1][k]
+            right = w_cache[k + 1][j - 1]
+            if isempty(left.ij) || isempty(right.ij)
+                continue
+            end
+            if length(left.ij) == 1 && length(right.ij) == 1
+                i1, j1 = left.ij[1]
+                i2, j2 = right.ij[1]
+                ul1 = i1 - j - 1
+                ur1 = i2 - j1 - 1
+                de1 = ur1 != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
+                e_sum = de1
+                unpaired = ur1
+                asym_sum = abs(ul1 - ur1)
+                e_sum += w_energy[i1][j1]
+                ul2 = i2 - j1 - 1
+                ur2 = j - j2 - 1
+                if ul2 != 0 && ur2 != 0
+                    de2 = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+                elseif ur2 != 0
+                    de2 = _stack(seq, -1, i2, j2 + 1, j2, temp, emap)
+                    if ur2 == 1
+                        de2 = min(_stack(seq, i, -1, j, j - 1, temp, emap), de2)
+                    end
+                else
+                    de2 = 0.0
+                end
+                e_sum += de2
+                unpaired += ur2
+                asym_sum += abs(ul2 - ur2)
+                e_sum += w_energy[i2][j2]
+                ul3 = j - j2 - 1
+                ur3 = i1 - i - 1
+                if ul3 != 0 && ur3 != 0
+                    de3 = _stack_internal4(seq, i - 1, i, j + 1, j, temp, emap)
+                elseif ur3 != 0
+                    de3 = _stack(seq, i, i + 1, j, -1, temp, emap)
+                    if ur3 == 1
+                        de3 = min(_stack(seq, i1 - 1, i1, -1, j1, temp, emap), de3)
+                    end
+                else
+                    de3 = 0.0
+                end
+                e_sum += de3
+                unpaired += ur3
+                asym_sum += abs(ul3 - ur3)
+                if is_rna
+                    avg_asym = min(2.0, asym_sum / 3)
+                    e_mb = mb_a + avg_asym * mb_b + 3 * mb_c
+                    if unpaired < 2
+                        e_mb += mb_strain
+                    end
+                else
+                    e_mb = unpaired == 0 ? ma + md : ma + 3 * mb + mc * unpaired
+                end
+                e = e_mb + e_sum
+            else
+                e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                                 temp, v_cache, w_cache, emap, true)
+            end
+            if e < best_e3_e
+                best_e3_e = e
+                best_e3_k = k
+                best_e3_unpaired = unpaired
+            end
+        end
+        if best_e3_k != 0 && best_e3_e < best12_e
+            left = w_cache[i + 1][best_e3_k]
+            right = w_cache[best_e3_k + 1][j - 1]
+            _multi_branch_from!(branches_buf, left, right, seq, i, j,
+                                temp, v_cache, w_cache, emap, true)
+            e3_count = length(branches_buf) + 1
+            e3 = Structure(
+                best_e3_e,
+                "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(e3_count) * "h",
+                branches_buf,
+            )
+            seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
+            _release_branch_buf!(seq.ws)
+            return v_cache[i][j] = e3
+        end
+        _release_branch_buf!(seq.ws)
+    end
+
+    if best12 == 2
+        if best_kind == 1
+            pair = _pair(s, i, best_i1, j, best_j1)
+            e2_test_type = "STACK:" * pair
+            if (i > 1 && j == n) || (i == 1 && j < n)
+                e2_test_type = "STACK_DE:" * pair
+            end
+        elseif best_kind == 2
+            loop_size_left = best_i1 - i
+            loop_size_right = j - best_j1
+            e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
+            if loop_size_left == 2 && loop_size_right == 2
+                e2_test_type = string("STACK:", s[i:best_i1], '/', reverse(s[best_j1:j]))
+            end
+        elseif best_kind == 3
+            e2_test_type = string("BULGE:", best_i1 - i)
+        else
+            e2_test_type = string("BULGE:", j - best_j1)
+        end
+        return v_cache[i][j] = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
+    end
+
+    pair_hairpin = _pair(s, i, i + 1, j, j - 1)
+    return v_cache[i][j] = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
+end
+
+"""
+Calculate a multi-branch energy penalty using a linear formula.
+
+From Jaeger, Turner, and Zuker, 1989.
+Found to be better than logarithmic in Ward, et al. 2017.
+
+Args:
+    seq: The sequence being folded (uppercase).
+    i: The left starting index.
+    k: The mid-point in the search.
+    j: The right ending index.
+    temp: Folding temp in Kelvin.
+    v_cache: Cache of energies where V(i,j) bond. Stores `Structure`.
+    w_cache: Cache of min energy of substructures between W(i,j). Stores `Structure`.
+    emap: Map to DNA/RNA energies (`Energies` struct).
+    helix: Whether this multibranch is enclosed by a helix (V(i,j) forms a base pair).
+
+Returns:
+    Structure: A multi-branch structure.
+"""
+function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
+    if !isfinite(s.e) || isempty(s.ij)
+        return
+    end
+    if length(s.ij) == 1
+        push!(branches, s.ij[1])
+        return
+    end
+    for (i1, j1) in s.ij
+        sub_struct = w_cache[i1][j1]
+        if sub_struct === STRUCT_DEFAULT
+            sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
+        end
+        _add_branch!(branches, sub_struct, seq, temp, v_cache, w_cache, emap)
+    end
+    return
+end
+
+function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, right::Structure,
+                             seq::SeqData, i, j, temp, v_cache, w_cache, emap, helix)::Tuple{Float64,Int}
+    empty!(branches)
+    if !isfinite(left.e) || !isfinite(right.e)
+        return (Inf, 0)
+    end
+
+    if length(left.ij) == 1
+        push!(branches, left.ij[1])
+    else
+        _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
+    end
+    if length(right.ij) == 1
+        push!(branches, right.ij[1])
+    else
+        _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
+    end
+
+    if length(branches) < 2
+        return (Inf, 0)
+    end
+
+    if helix
+        push!(branches, (i, j))
+    end
+
+    branches_count = length(branches)
+    unpaired = 0
+    asym_sum = 0
+    e_sum = 0.0
+
+    loop_count = helix ? branches_count : branches_count - 1
+    @inbounds for index in 1:loop_count
+        i2, j2 = branches[index]
+        prev_idx = index == 1 ? branches_count : index - 1
+        next_idx = index == branches_count ? 1 : index + 1
+        j1 = branches[prev_idx][2]
+        i3, j3 = branches[next_idx]
+
+        unpaired_left = 0
+        unpaired_right = 0
+        de = 0.0
+        is_enclosing = helix && (index == branches_count)
+        next_is_enclosing = helix && (index == branches_count - 1)
+
+        if next_is_enclosing
+            unpaired_left = i2 - j1 - 1
+            unpaired_right = j3 - j2 - 1
+
+            if unpaired_left != 0 && unpaired_right != 0
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+            elseif unpaired_right != 0
+                de = _stack(seq, -1, i2, j2 + 1, j2, temp, emap)
+                if unpaired_right == 1
+                    de = min(_stack(seq, i3, -1, j3, j3 - 1, temp, emap), de)
+                end
+            end
+        elseif is_enclosing
+            unpaired_left = j2 - j1 - 1
+            unpaired_right = i3 - i2 - 1
+
+            if unpaired_left != 0 && unpaired_right != 0
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+            elseif unpaired_right != 0
+                de = _stack(seq, i2, i2 + 1, j2, -1, temp, emap)
+                if unpaired_right == 1
+                    de = min(_stack(seq, i3 - 1, i3, -1, j3, temp, emap), de)
+                end
+            end
+        else
+            unpaired_left = i2 - j1 - 1
+            unpaired_right = i3 - j2 - 1
+
+            if unpaired_left != 0 && unpaired_right != 0
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+            elseif unpaired_right != 0
+                de = _stack(seq, -1, i2, j2 + 1, j2, temp, emap)
+                if unpaired_right == 1
+                    de = min(_stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap), de)
+                end
+            end
+        end
+
+        e_sum += de
+        unpaired += unpaired_right
+        asym_sum += abs(unpaired_left - unpaired_right)
+
+        if !is_enclosing
+            bs = w_cache[i2][j2]
+            if bs === STRUCT_DEFAULT
+                bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
+            end
+            e_sum += bs.e
+        end
+    end
+    if !helix
+        @inbounds i2, j2 = branches[branches_count]
+        if !((i2 == i) && (j2 == j))
+            bs = w_cache[i2][j2]
+            if bs === STRUCT_DEFAULT
+                bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
+            end
+            e_sum += bs.e
+        end
+    end
+
+    if emap === RNA_ENERGIES
+        avg_asym = min(2.0, asym_sum / branches_count)
+        e_multibranch = seq.ws.mb_a + avg_asym * seq.ws.mb_b + branches_count * seq.ws.mb_c
+        if branches_count == 3 && unpaired < 2
+            e_multibranch += seq.ws.mb_strain
+        end
+    else
+        a, b, c, d = emap.MULTIBRANCH
+        e_multibranch = unpaired == 0 ? a + d : a + b * length(branches) + c * unpaired
+    end
+    e = e_multibranch + e_sum
+
+    if helix
+        pop!(branches)
+    end
+
+    return (e, unpaired)
+end
+
+function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k, j,
+                             temp, v_cache, w_cache, emap, helix)::Tuple{Float64,Int}
+    left = helix ?
+        _w!(seq, i + 1, k, temp, v_cache, w_cache, emap) :
+        _w!(seq, i, k, temp, v_cache, w_cache, emap)
+    right = helix ?
+        _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap) :
+        _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
+    return _multi_branch_from!(branches, left, right, seq, i, j, temp,
+                               v_cache, w_cache, emap, helix)
+end
+
+function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::Structure
+    branches = Tuple{Int,Int}[]
+    e, unpaired = _multi_branch_raw!(branches, seq, i, k, j, temp, v_cache, w_cache, emap, helix)
+    isfinite(e) || return STRUCT_NULL
+    branches_count = length(branches) + (helix ? 1 : 0)
+    return Structure(
+        e,
+        "BIFURCATION:" * string(unpaired) * "n/" * string(branches_count) * "h",
+        branches,
+    )
+end
+
+"""
+Traceback thru the V(i,j) and W(i,j) caches to find the structure.
+
+For each step, get to the lowest energy W(i,j) within that block.
+Store the structure in W(i,j).
+Inc i and j.
+If the next structure is viable according to V(i,j), store as well.
+Repeat.
+
+Args:
+    i: The leftmost index to start searching in.
+    j: The rightmost index to start searching in.
+    v_cache: Cache of energies where i and j bond. Stores `Structure`.
+    w_cache: Cache of energies/sub-structures between or with i and j. Stores `Structure`.
+
+Returns:
+    Vector{Structure}: A list of Structs in the final secondary structure.
+"""
+function _traceback( i, j, v_cache, w_cache)::Vector{Structure}
+    s_w = w_cache[i][j]
+    if !occursin("HAIRPIN", s_w.desc)
+        while w_cache[i + 1][j] == s_w
+            i += 1
+        end
+        while w_cache[i][j - 1] == s_w
+            j -= 1
+        end
+    end
+
+    structs::Vector{Structure} = Structure[]
+    while true
+        s_v = v_cache[i][j]
+
+        # --- Handle Multibranch Structures ---
+        if length(s_w.ij) > 1
+            s_v = s_w
+        end
+
+        push!(structs, with_ij(s_v, [(i, j)]))
+
+        # --- Case 1: Multibranch ---
+        if length(s_v.ij) > 1
+            e_sum = 0.0
+            structs = _trackback_energy(structs)
+            branches = Structure[]
+            for (i1, j1) in s_v.ij
+                tb = _traceback(i1, j1, v_cache, w_cache)
+                if !isempty(tb) && !isempty(tb[1].ij)
+                    i2, j2 = tb[1].ij[1]
+                    e_sum += w_cache[i2][j2].e
+                    append!(branches, tb)
+                end
+            end
+            last_struct = last(structs)
+            corrected_energy = round(last_struct.e - e_sum, digits=1)
+            structs[end] = Structure(corrected_energy, last_struct.desc, collect(last_struct.ij))
+            return vcat(structs, branches)
+        end
+
+        # --- Case 2: Single Structure (Stack, Bulge, etc.) ---
+        if length(s_v.ij) == 1
+            i, j = only(s_v.ij)
+            continue
+        end
+
+        # --- Case 3: Hairpin (End of Structure) ---
+        return _trackback_energy(structs)
+    end
+end
+
+"""
+Add energy to each structure, based on how it's W(i,j) differs from the one after.
+
+Args:
+    structs: The structures for whom energy is being calculated.
+
+Returns:
+    Vector{Structure}: Structures in the folded DNA with energy.
+"""
+function _trackback_energy(structs)::Vector{Structure}
+    n = length(structs)
+    structs_e = Vector{Structure}(undef, n)
+
+    @inbounds for (i, str) in enumerate(structs)
+        e_next = i == n ? 0.0 : structs[i+1].e
+        e_corrected = round(str.e - e_next, digits=1)
+        corrected_struct = Structure(e_corrected, str.desc, copy(str.ij))
+        structs_e[i] = corrected_struct
+    end
+
+    return structs_e
+end

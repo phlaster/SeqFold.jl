@@ -27,6 +27,9 @@ include("rna.jl")
 include("dna.jl")
 include("lookups.jl")
 include("tm.jl")
+include("fold_context.jl")
+include("fold_energy.jl")
+include("fold_dp.jl")
 include("fold.jl")
 
 end # module

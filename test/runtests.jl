@@ -429,6 +429,21 @@ end
             @test isapprox(str.e, expected_e, atol=0.2)
         end
     end
+
+    @testset "_w! wrapper matches fold" begin
+        for (seq, emap) in [
+            ("GCUCAGCUGGGAGAGC", SeqFold.RNA_ENERGIES),
+            ("GGGAGGTCGTTACATCTGGGTAACACCGGTACTGATCCGGTGACCTCCC", SeqFold.DNA_ENERGIES),
+        ]
+            n = length(seq)
+            temp = 37 + 273.15
+            v_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+            w_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+            str = SeqFold._w!(seq, 1, n, temp, v_cache, w_cache, emap)
+            structs = fold(seq)
+            @test isapprox(str.e, sum(s.e for s in structs); atol=0.2)
+        end
+    end
 end
 
 @testset "utils.jl" begin

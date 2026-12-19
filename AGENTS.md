@@ -27,8 +27,13 @@ Module roles (the part that names alone do not tell you):
   presets, and their `Base.show` methods.
 - `src/tm.jl` — melting temperature, salt correction, and the `tm`/`gc_cache`
   caches.
-- `src/fold.jl` — folding recurrences, `fold`/`dg`/`dot_bracket`, structural
-  caches and traceback.
+- `src/fold_context.jl` — folding workspace/`SeqData`, temperature-scaled
+  energy LUTs and sequence metadata.
+- `src/fold_energy.jl` — energy functions for stacks, hairpins, bulges and
+  internal loops.
+- `src/fold_dp.jl` — iterative W/V cache fill, multibranch-loop energy and
+  traceback.
+- `src/fold.jl` — public folding API: `fold`/`dg`/`dg_cache`/`dot_bracket`.
 - `src/dna.jl`, `src/rna.jl` — nearest-neighbour energy tables and their lookup
   helpers.
 - `src/utils.jl` — input parsing/validation, complement/revcomp/GC helpers.
