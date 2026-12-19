@@ -13,13 +13,19 @@ const RNA_INTERNAL_MM_OTHER = Dict(
     "GG" => RNA_INTERNAL_MM_GG,
     "UU" => RNA_INTERNAL_MM_UU,
 )
+const RNA_INTERNAL_MM_2X3_RY_AG = (0.0, 0.0)
+const RNA_INTERNAL_MM_2X3_YR_AG = (-5.7, -16.8)
+const RNA_INTERNAL_MM_2X3_RY_GA = (-10.9, -31.3)
+const RNA_INTERNAL_MM_2X3_YR_GA = (-8.6, -24.2)
+const RNA_INTERNAL_MM_2X3_GG = (-9.0, -26.4)
+const RNA_INTERNAL_MM_2X3_UU = (-6.4, -19.3)
 const RNA_INTERNAL_MM_2X3 = Dict(
-    "RY_AG" => (0.0, 0.0),
-    "YR_AG" => (-5.7, -16.8),
-    "RY_GA" => (-10.9, -31.3),
-    "YR_GA" => (-8.6, -24.2),
-    "GG" => (-9.0, -26.4),
-    "UU" => (-6.4, -19.3),
+    "RY_AG" => RNA_INTERNAL_MM_2X3_RY_AG,
+    "YR_AG" => RNA_INTERNAL_MM_2X3_YR_AG,
+    "RY_GA" => RNA_INTERNAL_MM_2X3_RY_GA,
+    "YR_GA" => RNA_INTERNAL_MM_2X3_YR_GA,
+    "GG" => RNA_INTERNAL_MM_2X3_GG,
+    "UU" => RNA_INTERNAL_MM_2X3_UU,
 )
 
 const RNA_COMPLEMENT = Comp(('A' => 'U', 'U' => 'A', 'G' => 'C', 'C' => 'G', 'N' => 'N'))

@@ -234,10 +234,71 @@ function dot_bracket(seq::AbstractString, structs::Vector{Structure})
     return String(result)
 end
 
+mutable struct FoldWorkspace
+    depth::Int
+    bufs::Vector{Vector{Tuple{Int,Int}}}
+    mb_a::Float64
+    mb_b::Float64
+    mb_c::Float64
+    mb_strain::Float64
+    temp::Float64
+    emap::Energies
+    nn_e::Vector{Float64}
+    tmm_e::Vector{Float64}
+    imm_e::Vector{Float64}
+    de_e::Vector{Float64}
+end
+
+function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
+    @inbounds for i in eachindex(dest)
+        h = lut.dh[i]
+        dest[i] = isnan(h) ? NaN : (h - temp * lut.ds[i] / 1000.0)
+    end
+    return dest
+end
+
+@inline function _init_ws!(ws::FoldWorkspace, temp::Float64, emap::Energies=RNA_ENERGIES)
+    ws.mb_a = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp)
+    ws.mb_b = _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp)
+    ws.mb_c = _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
+    ws.mb_strain = _d_g(RNA_MULTIBRANCH_STRAIN[1], RNA_MULTIBRANCH_STRAIN[2], temp)
+    ws.temp = temp
+    ws.emap = emap
+    if emap === RNA_ENERGIES
+        _fill_energy_lut!(ws.nn_e, RNA_NN_LUT, temp)
+        _fill_energy_lut!(ws.tmm_e, RNA_TMM_LUT, temp)
+        _fill_energy_lut!(ws.imm_e, RNA_IMM_LUT, temp)
+        _fill_energy_lut!(ws.de_e, RNA_DE_LUT, temp)
+    elseif emap === DNA_ENERGIES
+        _fill_energy_lut!(ws.nn_e, DNA_NN_LUT, temp)
+        _fill_energy_lut!(ws.tmm_e, DNA_TMM_LUT, temp)
+        _fill_energy_lut!(ws.imm_e, DNA_IMM_LUT, temp)
+        _fill_energy_lut!(ws.de_e, DNA_DE_LUT, temp)
+    end
+    return ws
+end
+
 struct SeqData
     s::String
     code::Vector{UInt8}
     pos::NTuple{4,Vector{Int}}
+    ws::FoldWorkspace
+end
+
+@inline function _acquire_branch_buf!(ws::FoldWorkspace)
+    d = ws.depth + 1
+    ws.depth = d
+    if d > length(ws.bufs)
+        push!(ws.bufs, Tuple{Int,Int}[])
+    end
+    buf = ws.bufs[d]
+    empty!(buf)
+    return buf
+end
+
+@inline function _release_branch_buf!(ws::FoldWorkspace)
+    ws.depth -= 1
+    return nothing
 end
 
 Base.length(sd::SeqData) = length(sd.s)
@@ -254,7 +315,9 @@ function _seqdata(seq::AbstractString)
         code[i] = b
         push!(pos[b], i)
     end
-    return SeqData(st, code, pos)
+    ws = FoldWorkspace(0, [Tuple{Int,Int}[] for _ in 1:(length(st) + 4)], 0.0, 0.0, 0.0, 0.0,
+                       310.15, RNA_ENERGIES, fill(NaN, 625), fill(NaN, 625), fill(NaN, 625), fill(NaN, 625))
+    return SeqData(st, code, pos, ws)
 end
 
 @inline function _comp_code(b::Integer)::UInt8
@@ -286,6 +349,7 @@ function _cache(seq, temp)
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
 
     sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp_K, emap)
     v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
     w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
 
@@ -324,16 +388,25 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     end
 
 
-    w1 = _w!(seq, i + 1, j, temp, v_cache, w_cache, emap)
-    w2 = _w!(seq, i, j - 1, temp, v_cache, w_cache, emap)
-    w3 = _v!(seq, i, j, temp, v_cache, w_cache, emap)
+    w1 = w_cache[i + 1][j]
+    if w1 === STRUCT_DEFAULT
+        w1 = _w!(seq, i + 1, j, temp, v_cache, w_cache, emap)
+    end
+    w2 = w_cache[i][j - 1]
+    if w2 === STRUCT_DEFAULT
+        w2 = _w!(seq, i, j - 1, temp, v_cache, w_cache, emap)
+    end
+    w3 = v_cache[i][j]
+    if w3 === STRUCT_DEFAULT
+        w3 = _v!(seq, i, j, temp, v_cache, w_cache, emap)
+    end
 
     best123 = _min_struct(w1, w2, w3)
-    branches_buf = Tuple{Int,Int}[]
+    branches_buf = _acquire_branch_buf!(seq.ws)
     best_w4_e = Inf
     best_w4_k = 0
     best_w4_unpaired = 0
-    for k in (i + 1):(j - 2)
+    @inbounds for k in (i + 1):(j - 2)
         left = w_cache[i][k]
         right = w_cache[k + 1][j]
         if left === STRUCT_DEFAULT
@@ -342,7 +415,8 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
         if right === STRUCT_DEFAULT
             right = _w!(seq, k + 1, j, temp, v_cache, w_cache, emap)
         end
-        if !isfinite(left.e) || !isfinite(right.e)
+        if !isfinite(left.e) || !isfinite(right.e) ||
+           isempty(left.ij) || isempty(right.ij)
             continue
         end
         e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
@@ -370,13 +444,20 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
             "BIFURCATION:" * string(best_w4_unpaired) * "n/" * string(best_w4_count) * "h",
             branches_buf,
         )
+        # Transfer ownership of branches_buf to the structure and give the
+        # workspace a fresh empty buffer for future reuse.
+        seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
+        _release_branch_buf!(seq.ws)
         return w_cache[i][j] = w4
     end
+    _release_branch_buf!(seq.ws)
     return w_cache[i][j] = best123
 end
 
 function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
-    return _w!(_seqdata(seq), i, j, temp, v_cache, w_cache, emap)
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _w!(sd, i, j, temp, v_cache, w_cache, emap)
 end
 
 """
@@ -447,16 +528,15 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
         bi1 = Int(code[i1])
         pos = seq.pos[Int(_comp_code(bi1))]
         kstart = searchsortedfirst(pos, i1 + 4)
-        for kk in kstart:length(pos)
+        kend = searchsortedlast(pos, j - 1)
+        kstart > kend && continue
+        bulge_left = i1 > i + 1
+        @inbounds for kk in kstart:kend
             j1 = pos[kk]
-            j1 > j - 1 && break
-
-            stack = (i1 == i + 1) && (j1 == j - 1)
-            bulge_left = i1 > i + 1
             bulge_right = j1 < j - 1
 
-            if stack
-                e2_test_energy = _stack(seq, i, i1, j, j1, temp, emap)
+            if !bulge_left && !bulge_right
+                e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
                 kind = 1
             elseif bulge_left && bulge_right
                 pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
@@ -469,14 +549,12 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
             elseif bulge_left && !bulge_right
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
                 kind = 3
-            elseif !bulge_left && bulge_right
+            else
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
                 kind = 4
-            else
-                continue
             end
 
-            inner = v_cache[i1][j1]
+            inner = @inbounds v_cache[i1][j1]
             if inner === STRUCT_DEFAULT
                 inner = _v!(seq, i1, j1, temp, v_cache, w_cache, emap)
             end
@@ -499,11 +577,11 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 
     # --- Energy E3: Multibranch Loop ---
     if !isolated_outer || i == 1 || j == n
-        branches_buf = Tuple{Int,Int}[]
+        branches_buf = _acquire_branch_buf!(seq.ws)
         best_e3_e = Inf
         best_e3_k = 0
         best_e3_unpaired = 0
-        for k in (i + 1):(j - 2)
+        @inbounds for k in (i + 1):(j - 2)
             left = w_cache[i + 1][k]
             right = w_cache[k + 1][j - 1]
             if left === STRUCT_DEFAULT
@@ -512,7 +590,8 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
             if right === STRUCT_DEFAULT
                 right = _w!(seq, k + 1, j - 1, temp, v_cache, w_cache, emap)
             end
-            if !isfinite(left.e) || !isfinite(right.e)
+            if !isfinite(left.e) || !isfinite(right.e) ||
+               isempty(left.ij) || isempty(right.ij)
                 continue
             end
             e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
@@ -540,8 +619,11 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
                 "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(e3_count) * "h",
                 branches_buf,
             )
+            seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
+            _release_branch_buf!(seq.ws)
             return v_cache[i][j] = e3
         end
+        _release_branch_buf!(seq.ws)
     end
 
     if best12 == 2
@@ -571,7 +653,9 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 end
 
 function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
-    return _v!(_seqdata(seq), i, j, temp, v_cache, w_cache, emap)
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _v!(sd, i, j, temp, v_cache, w_cache, emap)
 end
 
 """Return a stack representation, a key for the NN maps
@@ -681,13 +765,65 @@ function _stack(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
     b3 = j < 1 ? 0 : Int(code[j])
     b4 = j1 < 1 ? 0 : Int(code[j1])
     idx = _bp_index(b1, b2, b3, b4)
+    ws = seq.ws
+    use_ws = (emap === ws.emap) && (temp == ws.temp)
     is_rna = emap === RNA_ENERGIES
 
     if b1 == 0 || b2 == 0 || b3 == 0 || b4 == 0
+        if use_ws
+            e = ws.de_e[idx]
+            isnan(e) && error("missing dangling-end energy entry")
+            return e
+        end
         lut = is_rna ? RNA_DE_LUT : DNA_DE_LUT
-        h = lut.dh[idx]
+        h = @inbounds lut.dh[idx]
         isnan(h) && error("missing dangling-end energy entry")
-        return _d_g(h, lut.ds[idx], temp)
+        return _d_g(h, @inbounds(lut.ds[idx]), temp)
+    end
+
+    if use_ws
+        if i > 1 && j < n
+            e = @inbounds ws.nn_e[idx]
+            if isnan(e)
+                e = @inbounds ws.imm_e[idx]
+                isnan(e) && error("missing internal-mismatch energy entry")
+            end
+            return e
+        elseif i == 1 && j == n
+            e = @inbounds ws.nn_e[idx]
+            if isnan(e)
+                e = @inbounds ws.tmm_e[idx]
+                isnan(e) && error("missing terminal-mismatch energy entry")
+            end
+            return e
+        elseif i > 1 && j == n
+            e = @inbounds ws.nn_e[idx]
+            if isnan(e)
+                e = @inbounds ws.tmm_e[idx]
+                isnan(e) && error("missing terminal-mismatch energy entry")
+            end
+            d_g = e
+            de_idx = _bp_index(Int(code[i - 1]), b1, 0, b3)
+            e_de = @inbounds ws.de_e[de_idx]
+            if !isnan(e_de)
+                d_g += e_de
+            end
+            return d_g
+        elseif i == 1 && j < n
+            e = @inbounds ws.nn_e[idx]
+            if isnan(e)
+                e = @inbounds ws.tmm_e[idx]
+                isnan(e) && error("missing terminal-mismatch energy entry")
+            end
+            d_g = e
+            de_idx = _bp_index(0, b1, Int(code[j + 1]), b3)
+            e_de = @inbounds ws.de_e[de_idx]
+            if !isnan(e_de)
+                d_g += e_de
+            end
+            return d_g
+        end
+        return 0.0
     end
 
     nn = is_rna ? RNA_NN_LUT : DNA_NN_LUT
@@ -746,8 +882,45 @@ function _stack(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
     return 0.0
 end
 
+@inline function _stack_internal4(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
+    n = length(seq.code)
+    if i > 1 && j < n && i <= n && i1 >= 1 && i1 <= n && j1 >= 1 && j1 <= n
+        code = seq.code
+        b1 = Int(@inbounds code[i])
+        b2 = Int(@inbounds code[i1])
+        b3 = Int(@inbounds code[j])
+        b4 = Int(@inbounds code[j1])
+        if b1 != 0 && b2 != 0 && b3 != 0 && b4 != 0
+            ws = seq.ws
+            if emap === ws.emap && temp == ws.temp
+                idx = _bp_index(b1, b2, b3, b4)
+                e = @inbounds ws.nn_e[idx]
+                if isnan(e)
+                    e = @inbounds ws.imm_e[idx]
+                    isnan(e) && error("missing internal-mismatch energy entry")
+                end
+                return e
+            end
+            idx = _bp_index(b1, b2, b3, b4)
+            is_rna = emap === RNA_ENERGIES
+            nn = is_rna ? RNA_NN_LUT : DNA_NN_LUT
+            imm = is_rna ? RNA_IMM_LUT : DNA_IMM_LUT
+            h = @inbounds nn.dh[idx]
+            if isnan(h)
+                h = @inbounds imm.dh[idx]
+                isnan(h) && error("missing internal-mismatch energy entry")
+                return _d_g(h, @inbounds(imm.ds[idx]), temp)
+            end
+            return _d_g(h, @inbounds(nn.ds[idx]), temp)
+        end
+    end
+    return _stack(seq, i, i1, j, j1, temp, emap)
+end
+
 function _stack(seq::AbstractString, i, i1, j, j1, temp, emap)::Float64
-    return _stack(_seqdata(seq), i, i1, j, j1, temp, emap)
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _stack(sd, i, i1, j, j1, temp, emap)
 end
 
 """
@@ -1025,62 +1198,107 @@ end
     rY = closing_purine && closing_pyrimidine
     yR = (ct == 'C' || ct == 'U') && (cb == 'A' || cb == 'G')
     if mt == 'G' && mb == 'G'
-        key = "GG"
+        h, s = RNA_INTERNAL_MM_2X3_GG
     elseif mt == 'U' && mb == 'U'
-        key = "UU"
+        h, s = RNA_INTERNAL_MM_2X3_UU
     elseif mt == 'A' && mb == 'G'
-        key = rY ? "RY_AG" : (yR ? "YR_AG" : "")
+        if rY
+            h, s = RNA_INTERNAL_MM_2X3_RY_AG
+        elseif yR
+            h, s = RNA_INTERNAL_MM_2X3_YR_AG
+        else
+            return 0.0
+        end
     elseif mt == 'G' && mb == 'A'
-        key = rY ? "RY_GA" : (yR ? "YR_GA" : "")
+        if rY
+            h, s = RNA_INTERNAL_MM_2X3_RY_GA
+        elseif yR
+            h, s = RNA_INTERNAL_MM_2X3_YR_GA
+        else
+            return 0.0
+        end
     else
-        key = ""
+        return 0.0
     end
-    isempty(key) && return 0.0
-    d_h, d_s = RNA_INTERNAL_MM_2X3[key]
-    return _d_g(d_h, d_s, temp)
+    return _d_g(h, s, temp)
 end
 
-function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
+const _RNA_PAIR_IDX_CODE = (
+    -1, -1, -1, 0,
+    -1, -1, 2, -1,
+    -1, 3, -1, 4,
+    1, -1, 5, -1,
+)
+const _CODE_TO_CHAR = ('A', 'C', 'G', 'U')
+
+@inline function _rna_pair_idx_code(a::Int, b::Int)
+    v = @inbounds _RNA_PAIR_IDX_CODE[((a - 1) << 2) + b]
+    v < 0 && throw(ArgumentError("invalid RNA base pair $(a),$(b)"))
+    return v
+end
+
+@inline function _rna_mm_other_code(c1::Int, c2::Int, temp::Float64)
+    if c1 == 1 && c2 == 3
+        h, s = RNA_INTERNAL_MM_AG
+    elseif c1 == 3 && c2 == 1
+        h, s = RNA_INTERNAL_MM_GA
+    elseif c1 == 3 && c2 == 3
+        h, s = RNA_INTERNAL_MM_GG
+    elseif c1 == 4 && c2 == 4
+        h, s = RNA_INTERNAL_MM_UU
+    else
+        return 0.0
+    end
+    return _d_g(h, s, temp)
+end
+
+@inline function _is_au_gu_code(a::Int, b::Int)
+    return (a == 1 && b == 4) || (a == 4 && b == 1) ||
+           (a == 3 && b == 4) || (a == 4 && b == 3)
+end
+
+function _internal_loop_rna_code(code::Vector{UInt8}, i, i1, j, j1, temp, emap,
+                                 loop_left, loop_right)
     if loop_left == 1 && loop_right == 1
-        p1 = _rna_pair_idx(seq[i], seq[j])
-        p2 = _rna_pair_idx(seq[i1], seq[j1])
-        x = _rna_base_idx(seq[i + 1])
-        y = _rna_base_idx(seq[j - 1])
+        p1 = _rna_pair_idx_code(Int(code[i]), Int(code[j]))
+        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+        x = Int(code[i + 1]) - 1
+        y = Int(code[j - 1]) - 1
         idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
-        dg = RNA_INT11_DG[idx] / 10.0
-        dh = RNA_INT11_DH[idx] / 10.0
+        dg = @inbounds RNA_INT11_DG[idx] / 10.0
+        dh = @inbounds RNA_INT11_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 1 && loop_right == 2
-        p1 = _rna_pair_idx(seq[i], seq[j])
-        p2 = _rna_pair_idx(seq[i1], seq[j1])
-        x = _rna_base_idx(seq[i + 1])
-        y = _rna_base_idx(seq[j - 1])
-        z = _rna_base_idx(seq[j - 2])
+        p1 = _rna_pair_idx_code(Int(code[i]), Int(code[j]))
+        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+        x = Int(code[i + 1]) - 1
+        y = Int(code[j - 1]) - 1
+        z = Int(code[j - 2]) - 1
         idx = ((((p1 * 6 + p2) * 4 + x) * 4 + y) * 4 + z) + 1
-        dg = RNA_INT21_DG[idx] / 10.0
-        dh = RNA_INT21_DH[idx] / 10.0
+        dg = @inbounds RNA_INT21_DG[idx] / 10.0
+        dh = @inbounds RNA_INT21_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 2 && loop_right == 1
         # Rotate the 2x1 loop 180 degrees to match the 1x2 table layout.
-        q1 = _rna_pair_idx(seq[j1], seq[i1])
-        q2 = _rna_pair_idx(seq[j], seq[i])
-        x = _rna_base_idx(seq[j - 1])
-        y = _rna_base_idx(seq[i + 2])
-        z = _rna_base_idx(seq[i + 1])
+        q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
+        q2 = _rna_pair_idx_code(Int(code[j]), Int(code[i]))
+        x = Int(code[j - 1]) - 1
+        y = Int(code[i + 2]) - 1
+        z = Int(code[i + 1]) - 1
         idx = ((((q1 * 6 + q2) * 4 + x) * 4 + y) * 4 + z) + 1
-        dg = RNA_INT21_DG[idx] / 10.0
-        dh = RNA_INT21_DH[idx] / 10.0
+        dg = @inbounds RNA_INT21_DG[idx] / 10.0
+        dh = @inbounds RNA_INT21_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 2 && loop_right == 2
-        p1 = _rna_pair_idx(seq[i], seq[j])
-        p2 = _rna_pair_idx(seq[i1], seq[j1])
-        x1 = _rna_base_idx(seq[i + 1])
-        y1 = _rna_base_idx(seq[i + 2])
-        x2 = _rna_base_idx(seq[j - 1])
-        y2 = _rna_base_idx(seq[j - 2])
+        p1 = _rna_pair_idx_code(Int(code[i]), Int(code[j]))
+        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+        x1 = Int(code[i + 1]) - 1
+        y1 = Int(code[i + 2]) - 1
+        x2 = Int(code[j - 1]) - 1
+        y2 = Int(code[j - 2]) - 1
         idx = (((((p1 * 6 + p2) * 4 + x1) * 4 + y1) * 4 + x2) * 4 + y2) + 1
-        dg = RNA_INT22_DG[idx] / 10.0
-        dh = RNA_INT22_DH[idx] / 10.0
+        dg = @inbounds RNA_INT22_DG[idx] / 10.0
+        dh = @inbounds RNA_INT22_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     end
 
@@ -1097,32 +1315,40 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
 
     asym = abs(loop_left - loop_right)
     if asym > 0
-        d_h, d_s = RNA_INTERNAL_ASYMMETRY
-        d_g += asym * _d_g(d_h, d_s, temp)
+        d_g += asym * _d_g(RNA_INTERNAL_ASYMMETRY[1], RNA_INTERNAL_ASYMMETRY[2], temp)
     end
 
-    closure = _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
-    if (seq[i] == 'A' && seq[j] == 'U') || (seq[i] == 'U' && seq[j] == 'A') ||
-       (seq[i] == 'G' && seq[j] == 'U') || (seq[i] == 'U' && seq[j] == 'G')
-        d_g += closure
+    if _is_au_gu_code(Int(code[i]), Int(code[j]))
+        d_g += _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
     end
-    if (seq[i1] == 'A' && seq[j1] == 'U') || (seq[i1] == 'U' && seq[j1] == 'A') ||
-       (seq[i1] == 'G' && seq[j1] == 'U') || (seq[i1] == 'U' && seq[j1] == 'G')
-        d_g += closure
+    if _is_au_gu_code(Int(code[i1]), Int(code[j1]))
+        d_g += _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
     end
 
     if loop_left > 1 && loop_right > 1
         is_2x3 = (loop_left == 2 && loop_right == 3) ||
                  (loop_left == 3 && loop_right == 2)
         if is_2x3
-            d_g += _rna_mm_2x3(seq[i], seq[j], seq[i + 1], seq[j - 1], temp)
-            d_g += _rna_mm_2x3(seq[j1], seq[i1], seq[j1 + 1], seq[i1 - 1], temp)
+            d_g += _rna_mm_2x3(_CODE_TO_CHAR[Int(code[i])], _CODE_TO_CHAR[Int(code[j])],
+                                _CODE_TO_CHAR[Int(code[i + 1])], _CODE_TO_CHAR[Int(code[j - 1])], temp)
+            d_g += _rna_mm_2x3(_CODE_TO_CHAR[Int(code[j1])], _CODE_TO_CHAR[Int(code[i1])],
+                                _CODE_TO_CHAR[Int(code[j1 + 1])], _CODE_TO_CHAR[Int(code[i1 - 1])], temp)
         else
-            d_g += _rna_mm_other(seq[i + 1], seq[j - 1], temp)
-            d_g += _rna_mm_other(seq[j1 + 1], seq[i1 - 1], temp)
+            d_g += _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), temp)
+            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), temp)
         end
     end
     return d_g
+end
+
+function _internal_loop_rna(seq::SeqData, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    return _internal_loop_rna_code(seq.code, i, i1, j, j1, temp, emap, loop_left, loop_right)
+end
+
+function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    sd = _seqdata(seq)
+    _init_ws!(sd.ws, temp, emap)
+    return _internal_loop_rna_code(sd.code, i, i1, j, j1, temp, emap, loop_left, loop_right)
 end
 
 function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
@@ -1210,7 +1436,10 @@ function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
         return
     end
     for (i1, j1) in s.ij
-        sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
+        sub_struct = w_cache[i1][j1]
+        if sub_struct === STRUCT_DEFAULT
+            sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
+        end
         _add_branch!(branches, sub_struct, seq, temp, v_cache, w_cache, emap)
     end
     return
@@ -1247,7 +1476,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
     asym_sum = 0
     e_sum = 0.0
 
-    for index in 1:branches_count
+    @inbounds for index in 1:branches_count
         i2, j2 = branches[index]
         prev_idx = index == 1 ? branches_count : index - 1
         next_idx = index == branches_count ? 1 : index + 1
@@ -1267,7 +1496,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
             unpaired_right = j3 - j2 - 1
 
             if unpaired_left != 0 && unpaired_right != 0
-                de = _stack(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
             elseif unpaired_right != 0
                 de = _stack(seq, -1, i2, j2 + 1, j2, temp, emap)
                 if unpaired_right == 1
@@ -1279,7 +1508,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
             unpaired_right = i3 - i2 - 1
 
             if unpaired_left != 0 && unpaired_right != 0
-                de = _stack(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
             elseif unpaired_right != 0
                 de = _stack(seq, i2, i2 + 1, j2, -1, temp, emap)
                 if unpaired_right == 1
@@ -1291,11 +1520,11 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
             unpaired_right = i3 - j2 - 1
 
             if unpaired_left != 0 && unpaired_right != 0
-                de = _stack(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
+                de = _stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap)
             elseif unpaired_right != 0
                 de = _stack(seq, -1, i2, j2 + 1, j2, temp, emap)
                 if unpaired_right == 1
-                    de = min(_stack(seq, i2 - 1, i2, j2 + 1, j2, temp, emap), de)
+                    de = min(_stack_internal4(seq, i2 - 1, i2, j2 + 1, j2, temp, emap), de)
                 end
             end
         end
@@ -1315,11 +1544,9 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
 
     if emap === RNA_ENERGIES
         avg_asym = min(2.0, asym_sum / branches_count)
-        e_multibranch = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp) +
-                        avg_asym * _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp) +
-                        branches_count * _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
+        e_multibranch = seq.ws.mb_a + avg_asym * seq.ws.mb_b + branches_count * seq.ws.mb_c
         if branches_count == 3 && unpaired < 2
-            e_multibranch += _d_g(RNA_MULTIBRANCH_STRAIN[1], RNA_MULTIBRANCH_STRAIN[2], temp)
+            e_multibranch += seq.ws.mb_strain
         end
     else
         a, b, c, d = emap.MULTIBRANCH
