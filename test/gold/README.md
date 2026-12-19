@@ -383,10 +383,12 @@ part of the routine test suite for runtime reasons.
   enclosed multibranch (`helix=true`) regressed 80 RNA F1 0.506 -> 0.435 and
   heavy 0.433 -> 0.373; exterior-only (`helix=false`) was neutral (80 0.506,
   heavy 0.433, extended 0.352 vs 0.352) with 80/heavy sensitivity/PPV changes
-  within rounding. Both were reverted. Full NNDB stacking-configuration
-  optimization (dangles, terminal mismatches, flush/mismatch-mediated coaxial
-  stacking) remains a future model candidate, but requires accompanying model
-  corrections rather than a TMM swap alone.
+  within rounding. A subsequent full NNDB stacking-configuration optimizer
+  (dangles + terminal mismatches + flush/mismatch-mediated coaxial stacking,
+  corrected orientations) was also tested: all loops active gave 80 F1 0.452 /
+  heavy 0.404; enclosed-only gave 80 0.455 / heavy 0.389. Both regressed
+  strongly and were reverted. Full NNDB stacking remains a future candidate
+  only together with other missing model contexts.
 - **RNA bulge model:** the NNDB Turner-2004 bulge correction (removing the
   legacy `+0.5` A heuristic, adding AU/GU end penalties and single-C bulge
   terms) is literature-correct and neutral-to-slightly-negative on ArchiveII:

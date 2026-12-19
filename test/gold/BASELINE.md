@@ -127,10 +127,13 @@ context, special hairpins, AU/GU closure terms, etc.).
   isolated by loop type after adding the extended benchmark. Enclosed
   multibranch (`helix=true`) TMM regressed all sets (80 0.506 -> 0.435, heavy
   0.433 -> 0.373); exterior-only TMM was neutral (80 0.506, heavy 0.433,
-  extended 0.352 vs 0.352). Both were reverted; legacy `_stack` branch stacking
-  is retained as an empirical simplified-model approximation. Full NNDB
-  stacking-configuration optimization should only be revisited together with
-  other missing contexts.
+  extended 0.352 vs 0.352). A full NNDB stacking-configuration optimizer
+  (dangles + TMM + flush/mismatch-mediated coaxial stacking, corrected
+  orientations) was also tested and regressed: full 80 F1 0.452 / heavy 0.404;
+  enclosed-only 80 0.455 / heavy 0.389. All experiments were reverted; legacy
+  `_stack` branch stacking is retained as an empirical simplified-model
+  approximation. Full NNDB stacking-configuration optimization should only be
+  revisited together with other missing contexts.
 - NNDB bulge correction is retained: on the extended 234-RNA set it gives F1
   0.352 vs 0.351 with the old bulge heuristic (80: 0.506 vs 0.510; heavy:
   0.433 vs 0.435), i.e. approximately neutral while matching the NNDB model.
