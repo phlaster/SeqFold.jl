@@ -1,6 +1,23 @@
-# Citations
+# Citations and references
 
-This package is inspired by Python library [`seqfold`](https://github.com/Lattice-Automation/seqfold), which cites folowing papers:
+`SeqFold.jl` grew out of the algorithmic ideas of the Python
+[`seqfold`](https://github.com/Lattice-Automation/seqfold) library. The
+thermodynamic model and validation base use published primary literature:
+
+* **Mathews et al. (2004):**
+  > Mathews, D. H., Disney, M. D., Childs, J. L., Schroeder, S. J., Zuker, M., & Turner, D. H. (2004). Incorporating chemical modification constraints into a dynamic programming algorithm for prediction of RNA secondary structure. *Proceedings of the National Academy of Sciences*, 101(19), 7287–7292.
+* **SantaLucia & Hicks (2004):**
+  > SantaLucia Jr, J., & Hicks, D. (2004). The thermodynamics of DNA structural motifs. *Annual Review of Biophysics and Biomolecular Structure*, 33, 415–440.
+* **Owczarzy et al. (2004, 2008):**
+  > Owczarzy, R., Vallone, P. M., Gallo, F. J., Paner, T. M., Lane, M. J., & Benight, A. S. (2004). Effects of sodium ions on DNA duplex oligomers: improved predictions of melting temperatures. *Biochemistry*, 43(12), 3537–3554.
+  >
+  > Owczarzy, R., Moreira, B. G., You, Y., Behlke, M. A., & Walder, J. A. (2008). Predicting stability of DNA duplexes in solutions containing magnesium and monovalent cations. *Biochemistry*, 47(19), 5336–5353.
+* **Sloma & Mathews (2016):**
+  > Sloma, M. F., & Mathews, D. H. (2016). Exact calculation of loop formation probability identifies folding motifs in RNA secondary structures. *RNA*, 22(12), 1808–1818.
+* **NNDB (Turner 2004):**
+  > Turner, D. H., & Mathews, D. H. (2009). NNDB: the nearest neighbor parameter database for predicting stability of nucleic acid secondary structure. *Nucleic Acids Research*, 38(suppl_1), D280–D282.
+
+The original `seqfold` README cites:
 
 * **Nussinov, 1980:**
   >Nussinov, Ruth, and Ann B. Jacobson. "Fast algorithm for predicting the secondary structure of single-stranded RNA." Proceedings of the National Academy of Sciences 77.11 (1980): 6309-6313.

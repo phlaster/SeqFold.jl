@@ -139,10 +139,13 @@ The algorithm has `O(n²)` time and space complexity, where `n` is the sequence 
 This approach avoids redundant calculations when multiple energy values for different subsequences are needed.
 
 !!! note
-    The reliability of this function is questionable. For given `SeqFold.dg_cache(seq)` its `[1, end]`-th element
-    always equals to the `dg(seq)` called for the same `temp` value, but other `[i, j]` values
-    oftentimes fail to represent exact `dg(seq[i:j])`. The flaw may be with the original algorithm, as
-    [was shown](https://github.com/Lattice-Automation/seqfold/issues/20).
+    The matrix is computed from the DP caches of the full sequence with its boundary
+    conditions. Therefore `cache[1, end]` agrees with `dg(seq; temp)`, but arbitrary
+    `cache[i, j]` values can differ from folding the isolated subsequence `seq[i:j]`
+    (where positions `i` and `j` are treated as sequence ends). For exact standalone
+    subinterval energies, call `dg(seq[i:j]; temp)` directly; this behaviour was also
+    observed in the original Python implementation
+    ([seqfold#20](https://github.com/Lattice-Automation/seqfold/issues/20)).
 
 # See also
 [`fold`](@ref), [`SeqFold.tm_cache`](@ref), [`SeqFold.gc_cache`](@ref)

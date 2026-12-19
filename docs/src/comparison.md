@@ -1,0 +1,101 @@
+# Comparison with `seqfold`
+
+`SeqFold.jl` originated from the Python
+[`seqfold`](https://github.com/Lattice-Automation/seqfold) project, but the
+thermodynamic model, folding core and validation base are now developed
+independently. This page records the evidence behind the comparison claims in
+the README.
+
+## Validation base
+
+Unlike the original implementation, SeqFold.jl is checked against an
+independently extracted gold base built from published primary sources:
+
+- NNDB Turner 2004 RNA tables (12,413 parameter entries checked, including
+  special hairpins, internal loops, multibranch initiation and coaxial-stacking
+  parameters);
+- SantaLucia & Hicks (2004) DNA tables (including supplemental Table S1);
+- SantaLucia & Peyret (2001) DNA terminal mismatches;
+- experimental melting-temperature datasets from Owczarzy et al. (2004, 2008);
+- ArchiveII structural benchmarks (Sloma & Mathews, 2016) at three scales.
+
+The gold checks and current baseline metrics are described in the repository's
+[`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md).
+They are not tuned against `seqfold.py`; the Python package is used only as a
+secondary comparison point for accuracy and runtime.
+
+## Structural accuracy (ArchiveII benchmark)
+
+Mean sensitivity / PPV / F1 on accepted reference structures. The comparison
+against Python `seqfold` 0.10.2 (Rust core) uses the same sequence subsets on
+the same machine.
+
+### 80-RNA subset
+
+25 tRNA ≤90 nt, 25 5S rRNA ≤125 nt, 25 SRP ≤120 nt, 5 16S rRNA ≤140 nt.
+
+| Implementation | sensitivity | PPV | F1 |
+|---|---:|---:|---:|
+| SeqFold.jl | **0.465** | **0.565** | **0.506** |
+| Python `seqfold` 0.10.2 (Rust core) | 0.387 | 0.433 | 0.407 |
+| Python `seqfold` 0.9.0 (pure Python) | 0.387 | 0.433 | 0.407 |
+
+### Heavy 125-RNA subset
+
+The 80-RNA subset plus representatives from longer families (SRP, RNaseP,
+tmRNA, 16S, 23S, group I intron, telomerase).
+
+| Implementation | sensitivity | PPV | F1 |
+|---|---:|---:|---:|
+| SeqFold.jl | **0.405** | **0.478** | **0.433** |
+| Python `seqfold` 0.10.2 (Rust core) | 0.352 | 0.377 | 0.360 |
+
+### Extended 234-RNA subset
+
+A deterministic length-stratified sample covering all nine standard ArchiveII
+families. This standalone benchmark is intended for detecting long-RNA
+regressions and is not part of the routine test gate.
+
+| Implementation | sensitivity | PPV | F1 |
+|---|---:|---:|---:|
+| SeqFold.jl | **0.327** | **0.388** | **0.352** |
+
+Routine regression floors for the 80-RNA gate are mean sensitivity, PPV and
+F1 ≥ 0.30. The extended benchmark has documented floors
+sensitivity/PPV/F1 ≥ 0.28/0.28/0.25.
+
+## Runtime comparison
+
+Representative same-machine wall-clock measurements of the folding loop after
+warm-up (interpreter startup excluded; single runs are shown, so small
+run-to-run variation is expected). The Python implementation includes its
+Python-to-Rust boundary overhead.
+
+| Subset | SeqFold.jl | Python `seqfold` 0.10.2 (Rust core) | Python `seqfold` 0.9.0 (pure Python) |
+|---|---:|---:|---:|
+| 80 RNA | **~0.21 s** | ~0.34 s | ~43.4 s |
+| Heavy 125 RNA | **~1.96 s** | ~2.00 s | not measured |
+
+For the short subset SeqFold.jl is roughly 1.5–1.6× faster than the Rust core
+and about two orders of magnitude faster than the original pure-Python
+implementation. On the heavy subset runtime is at parity with the Rust core.
+The exact numbers depend on CPU, Julia version and Python package version; use
+these tables as order-of-magnitude evidence rather than fixed benchmarks.
+
+## What changed compared with `seqfold.py`
+
+- The folding DP was re-engineered around an iterative core with typed
+  workspaces, compact lookup tables and fast paths for common loop shapes.
+- Thermodynamic tables were independently extracted and verified against
+  primary literature; RNA parameters follow NNDB Turner 2004 and the RNA
+  multibranch/bulge/stacking diagnostics are documented in the gold base.
+- Melting-temperature calculations expose fine-grained buffer control
+  (Na⁺, K⁺, Mg²⁺, Tris, dNTPs, oligomer concentrations) and are validated
+  against experimental Tm datasets.
+- The Julia API is type-stable and extensible; `DePPA.jl` adds PCR primer
+  construction and degenerate IUPAC support through its `SeqFoldExt` extension.
+
+The original `seqfold` remains a valuable reference implementation and provided
+the starting point for this work. SeqFold.jl is an independent package that
+aims to carry those algorithmic ideas further within the Julia bioinformatics
+ecosystem.

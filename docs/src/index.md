@@ -1,46 +1,54 @@
 # Home
 
-## Introduction
+[`SeqFold.jl`](https://github.com/phlaster/SeqFold.jl) is a high-performance,
+dependency-free Julia library for nucleic acid secondary structure prediction
+and melting-temperature calculation. It implements Zuker-style dynamic
+programming with nearest-neighbour thermodynamic parameters for DNA
+(SantaLucia, 2004) and RNA (NNDB Turner, 2004), with explicit control over
+buffer conditions for $T_m$ calculations.
 
-[`SeqFold.jl`](https://github.com/phlaster/SeqFold.jl) is a high-performance Julia reimplementation of [`seqfold`](https://github.com/Lattice-Automation/seqfold) Python library for predicting nucleic acid secondary structures and calculating melting temperatures, which is, in turn, an implementation of the `Zuker, 1981` dynamic programming algorithm, the basis for [UNAFold/mfold](https://www.unafold.org/), with energy functions from `SantaLucia, 2004` (DNA) and `Turner, 2009` (RNA).
+## Why Julia?
 
-## Motivation
+Computational biology benefits from tools that are both fast and transparent: an
+algorithm should be readable in the language of the paper and still run at
+native speed on real datasets. Julia occupies this middle ground well. It
+combines a high-level, mathematically expressive syntax with a compiler that
+produces efficient native code, making it possible to prototype a model and
+ship the same implementation as a reusable library.
 
-* Secondary structure prediction is essential for:
-  - Designing PCR primers with minimal secondary structure;
-  - Creating oligos for genome editing techniques like MAGE;
-  - Tuning ribosome binding site (RBS) expression rates;
-  - Analyzing potential off-target binding in CRISPR applications.
+The Julia ecosystem already has strong foundations in scientific computing, but
+bioinformatics tooling remains comparatively sparse. We believe the language
+deserves a broader bioinformatics ecosystem — packages that are well-tested,
+independently validated, and pleasant to compose. `SeqFold.jl` is our
+contribution in that direction: a dependency-free folding and melting-temperature
+library designed both for direct analysis and as a building block for downstream
+packages such as [DePPA.jl](https://github.com/phlaster/DePPA.jl).
 
-* While the Python `seqfold` library provides a minimalist open-source alternative to proprietary UNAFold/mfold, it has several limitations:
-  - Performance bottlenecks in the pure Python implementation;
-  - Undocumented bugs in melting temperature calculations;
-  - Limited control over buffer conditions for $T_m$ calculations.
+## Genesis and relation to `seqfold`
 
-* `SeqFold.jl` addresses these issues, here are the key points:
-  - For sequence folding the compatibility with the original `seqfold` library results is preserved (identical folding algorithm is used);
-  - For accurate $T_m$ calculation buffer condition control is provided to user (physically impossible buffer conditions cause errors with meaningful error messages);
-  - Results of $T_m$ calculation are validated against Biopython's reference implementation;
-  - Significantly improved performance through Julia's JIT compilation. For oligs of 20 nt (a typical length for primer sequences) more than 4× speedup for `tm` and more than 20× speedup for `fold` is achieved:
-    ![seqfold vs SeqFold.jl](assets/benchmark.png)
+`SeqFold.jl` began as a port of the ideas and algorithmic foundations of the
+Python [`seqfold`](https://github.com/Lattice-Automation/seqfold) library, but
+it has since outgrown that origin. The folding core and thermodynamic model are
+now developed independently against an external gold-validation base (NNDB
+Turner 2004, SantaLucia 2004, Owczarzy 2004/2008). It is no longer a port of an
+algorithm, but an independent scientific library intended to be extended and
+embedded in downstream bioinformatics software. In accuracy it surpasses the
+original implementation on the structural benchmarks, and it delivers high
+performance — comparable to the Rust-based `seqfold` core and substantially
+faster than the original pure-Python package. See
+[Comparison with `seqfold`](comparison.md) for benchmark numbers and validation
+details.
 
-## Installation
+> **For PCR primer construction and degenerate IUPAC bases see
+> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl
+> through its `SeqFoldExt` extension.**
 
-First option (inside Julia REPL):
-```julia
-julia> ]
-pkg> add SeqFold
-```
-Second option (from Julia scripts):
-```julia
-using Pkg
-Pkg.add("SeqFold")
-```
-either way you should now be able to call the package:
-```julia
-using SeqFold
-```
+## Package overview
 
 ```@docs
 SeqFold
 ```
+
+Start with [Melting Temperature](tm.md) or [Sequence Folding](fold.md) for
+worked examples, and see [Citations](citations.md) for the underlying
+literature.
