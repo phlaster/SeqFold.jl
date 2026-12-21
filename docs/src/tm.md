@@ -62,10 +62,11 @@ The full gold methodology is described in [Validation and gold baseline](validat
 the repository source of truth is
 [`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md).
 The experimental datasets, extractors and checks live in
-[`test/gold/layer2_tm`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold/layer2_tm):
-[Owczarzy 2008 data](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer2_tm/data/owczarzy2008_tm.tsv),
-[Owczarzy 2004 data](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer2_tm/data/owczarzy2004_tm.tsv), and the
-[check](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl).
+[`test/gold/layer2_tm`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold/layer2_tm),
+including [Owczarzy 2008 data](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer2_tm/data/owczarzy2008_tm.tsv)
+and [Owczarzy 2004 data](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer2_tm/data/owczarzy2004_tm.tsv).
+
+All errors below are in °C.
 
 ### Owczarzy et al. (2008)
 
@@ -81,24 +82,28 @@ Absolute `SeqFold.tm` predictions:
 | Table S1 1 M Na⁺ | 74 | +0.91 | 1.65 | 2.14 | 6.00 |
 | Table 4 mixed | 516 | +1.25 | 1.66 | 2.03 | 5.90 |
 | **All** | **1270** | **+1.06** | **1.58** | **2.01** | **6.00** |
+| Regression bounds | — | — | ≤ 2.0 | ≤ 2.5 | ≤ 7.0 |
 
-Regression bounds: absolute MAE ≤ 2.0 °C, RMS ≤ 2.5 °C, max ≤ 7.0 °C
-(nearest-neighbour prediction standard error ~1.8 °C).
+The bounds reflect the nearest-neighbour prediction standard error of ~1.8 °C.
 
-Salt-correction-only check (Table S1, n=518, using measured 1 M Na⁺ as
-reference): MAE 0.42 °C, RMS 0.55 °C, max 2.78 °C — reproduces the paper's
-reported 0.5 °C average / 2.9 °C max accuracy. Bounds: MAE ≤ 1.0, RMS ≤ 1.2,
-max ≤ 3.0 °C.
+Secondary checks:
 
-Table 4 Mg²⁺=0 subset (n=60, monovalent branch): MAE 1.84, RMS 2.28,
-max 4.8 °C.
+| Check | n | MAE | RMS | max \|err\| | Regression bounds |
+|---|---:|---:|---:|---:|---|
+| Salt-correction only, Table S1 (reference: measured 1 M Na⁺) | 518 | 0.42 | 0.55 | 2.78 | MAE ≤ 1.0, RMS ≤ 1.2, max ≤ 3.0 |
+| Table 4, Mg²⁺ = 0 (monovalent branch) | 60 | 1.84 | 2.28 | 4.80 | — |
+
+The salt-correction-only check reproduces the paper's reported 0.5 °C average
+/ 2.9 °C max accuracy.
 
 ### Owczarzy et al. (2004)
 
-Table 2 (92 duplexes × 5 Na⁺ concentrations, 460 points): absolute bias +1.03,
-MAE 1.66, RMS 2.18, max 6.3 °C; salt-only (measured 1020 mM reference, n=368):
-MAE 0.48, RMS 0.62, max 1.92 °C.
+| Check | n | bias | MAE | RMS | max \|err\| |
+|---|---:|---:|---:|---:|---:|
+| Absolute, Table 2 (92 duplexes × 5 Na⁺ concentrations) | 460 | +1.03 | 1.66 | 2.18 | 6.30 |
+| Salt-only (reference: measured 1020 mM Na⁺) | 368 | — | 0.48 | 0.62 | 1.92 |
 
-Validation gaps: SantaLucia (1998) open PNAS has no raw Tm table and its salt
-formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset is
-currently included.
+!!! note "Validation gaps"
+    - SantaLucia (1998) open PNAS has no raw Tm table, and its salt formula is
+      superseded in `tm.jl`.
+    - No RNA/DNA hybrid or RNA duplex Tm dataset is currently included.

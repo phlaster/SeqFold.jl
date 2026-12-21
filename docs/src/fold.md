@@ -69,11 +69,16 @@ Data and checks:
 
 ### Datasets
 
+Deterministic samples from ArchiveII:
+
 | Subset | n | Composition | Runs in |
 |---|---:|---|---|
-| Routine 80-RNA | 80 | 25 tRNA ≤90 nt, 25 5S rRNA ≤125 nt, 25 SRP ≤120 nt, 5 16S rRNA ≤140 nt | `Pkg.test()` |
-| Heavy 125-RNA | 125 | 80-RNA subset + longer SRP, RNaseP, tmRNA, 16S, 23S, group I intron, telomerase | standalone, ~2 s |
-| Extended 234-RNA | 234 | Length-stratified sample, all nine standard families | standalone, ~30 s |
+| Routine 80-RNA | 80 | tRNA, 5S rRNA, SRP, 16S rRNA | `Pkg.test()` |
+| Heavy 125-RNA | 125 | Routine + longer families (SRP, RNaseP, tmRNA, 16S, 23S, group I intron, telomerase) | standalone, ~2 s |
+| Extended 234-RNA | 234 | Length-stratified, all nine standard families | standalone, ~30 s |
+
+Routine subset: 25 tRNA ≤90 nt, 25 5S rRNA ≤125 nt, 25 SRP ≤120 nt,
+5 16S rRNA ≤140 nt.
 
 Source: ArchiveII (Sloma & Mathews, 2016;
 [Q1Fold Zenodo record 10.5281/zenodo.24330964](https://doi.org/10.5281/zenodo.24330964)).
@@ -127,20 +132,33 @@ model work.
 
 ### Experiments that were reverted
 
-- **Terminal-mismatch orientations for branch stacking** (NNDB-correct):
-  enclosed multibranch regressed all sets (80-RNA F1 0.506 → 0.435, heavy
-  0.433 → 0.373); exterior-only was neutral (0.506 / 0.433 / 0.352). Reverted.
-- **Full NNDB stacking-configuration optimizer** (dangles + TMM + flush /
-  mismatch-mediated coaxial stacking): 80-RNA F1 0.452, heavy 0.404 (full);
-  0.455 / 0.389 (enclosed-only). Reverted.
-- **Cyclic average-asymmetry geometry for enclosed multibranch loops**:
-  80-RNA F1 0.505, heavy 0.427 vs baseline 0.506 / 0.433. Reverted.
+F1 values (baseline in the first row):
+
+| Experiment | 80-RNA | Heavy | Extended | Outcome |
+|---|---:|---:|---:|---|
+| Baseline (current model) | 0.506 | 0.433 | 0.352 | — |
+| NNDB terminal-mismatch orientations, enclosed multibranch | 0.435 | 0.373 | — | regressed |
+| NNDB terminal-mismatch orientations, exterior only | 0.506 | 0.433 | 0.352 | neutral |
+| Full NNDB stacking-configuration optimizer | 0.452 | 0.404 | — | regressed |
+| Stacking optimizer, enclosed only | 0.455 | 0.389 | — | regressed |
+| Cyclic average-asymmetry geometry, enclosed loops | 0.505 | 0.427 | — | regressed |
+
+All experiments were reverted; legacy `_stack` branch stacking is retained as
+an empirical simplified-model approximation.
 
 ### Error analysis
 
 [`analyze_archiveii_errors.jl`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer3_structure/checks/analyze_archiveii_errors.jl)
-on the extended subset: sequences of 251–512 nt have F1 0.239 (sensitivity
-0.223, PPV 0.262); SeqFold predicts 13481 pairs vs 15657 reference pairs, with
-~65–90% missed pairs across leaf/single/multi-child stem classes. The dominant
-gap is under-pairing of long RNAs rather than a specific multibranch-junction
-count deficit.
+on the extended subset:
+
+| Metric | Value |
+|---|---:|
+| Long sequences (251–512 nt): F1 | 0.239 |
+| Long sequences: sensitivity | 0.223 |
+| Long sequences: PPV | 0.262 |
+| Predicted pairs (extended) | 13481 |
+| Reference pairs (extended) | 15657 |
+| Missed pairs, leaf/single/multi-child stems | ~65–90% |
+
+The dominant gap is under-pairing of long RNAs rather than a specific
+multibranch-junction count deficit.
