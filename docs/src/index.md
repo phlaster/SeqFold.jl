@@ -1,14 +1,16 @@
-# Home
+# SeqFold.jl
 
-[`SeqFold.jl`](https://github.com/phlaster/SeqFold.jl) is a high-performance,
-dependency-free Julia library for nucleic acid secondary-structure prediction
-and melting-temperature calculation. It implements Zuker-style dynamic
-programming with nearest-neighbour parameters for DNA (SantaLucia, 2004) and
-RNA (NNDB Turner, 2004), with explicit control over buffer conditions for $T_m$
-calculations.
+SeqFold.jl is a dependency-free Julia package for nucleic-acid secondary-structure
+prediction and DNA melting-temperature calculation, based on Zuker-style dynamic
+programming with nearest-neighbour thermodynamics (Turner 2004 for RNA,
+SantaLucia & Hicks 2004 for DNA).
 
-> **For PCR primer construction and degenerate IUPAC bases see
-> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl.**
+```julia
+using SeqFold
+
+tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
+# 80.4
+```
 
 ## Documentation guide
 
@@ -21,10 +23,12 @@ calculations.
   gold data, Layer 1 constants and methodology.
 - [Comparison with `seqfold`](comparison.md) — accuracy/runtime comparison,
   microbenchmark chart and relation to the original library.
-- [For Python users](juliacall.md) — calling SeqFold.jl from Python scripts.
+- [Calling from other languages](juliacall.md) — Python (juliacall) and R
+  (JuliaCall).
 - [Citations and references](citations.md) — underlying literature.
 
-## Package overview
+For PCR primer construction and degenerate IUPAC bases see
+[DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.
 
 ```@docs
 SeqFold

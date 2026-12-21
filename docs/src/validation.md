@@ -1,17 +1,64 @@
 # Validation and gold baseline
 
 SeqFold.jl is validated against an independent gold base built from published
-primary sources, rather than against the outputs of `seqfold.py` or Biopython.
-The repository source of truth for these metrics is
-[`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md)
-and the dataset/extraction notes are in
-[`test/gold/README.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/README.md);
-this page brings the validation method and current baseline into the
-documentation. Layer-specific validation details are split between this page
-(constants and methodology), [Melting Temperature](tm.md) (Layer 2) and
-[Sequence Folding](fold.md) (Layer 3).
+primary sources — not against the outputs of `seqfold.py` or Biopython. The
+repository source of truth is
+[`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md);
+dataset and extraction notes are in
+[`test/gold/README.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/README.md).
+This page summarises the method and the current baseline. Layer 2 details are on
+[Melting Temperature](tm.md) and Layer 3 details on [Sequence Folding](fold.md).
 
-## How to reproduce
+## How to read these numbers
+
+- Layer 1 constants and the Layer 2 salt-correction checks are strict literature
+  checks: any failure is a correctness regression.
+- Absolute $T_m$ and ArchiveII structure metrics are statistical baselines, not
+  quality targets. Thresholds are regression floors derived from published
+  accuracy or stored below the baseline.
+- Source constants and algorithms are not changed to raise benchmark metrics
+  without new literature evidence and an explicit model decision.
+
+## Layer 1 — thermodynamic constants
+
+| Check | Source | Entries | Result | Max deviation |
+|---|---|---:|---|---|
+| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12413 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
+| DNA Tables 1–4 + suppl. Table S1 | SantaLucia & Hicks (2004) | 271 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
+| DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
+
+Tolerances: ΔG°37 ≤ 0.08 kcal/mol, ΔH° ≤ 0.11 kcal/mol (table rounding;
+ΔS stored to 0.1 e.u.). DNA Tables 1–4 + S1 breakdown: NN/initiation 13
+(max |ΔG°37| 0.0147), internal mismatches 48 (0.0629), dangling ends 32
+(0.0610), loops 47 (0.0154), tri/tetra loops 131 (0.0139).
+
+!!! note "Known gaps"
+    - `DNA_TRI_TETRA_LOOPS` is verified against supplemental Table S1 (131
+      entries). `DNA_MULTIBRANCH_S2` is extracted for reference, but the current
+      DNA multibranch model uses a linear fit rather than a Table S2 lookup.
+    - `GG/CG` terminal mismatch: the patent prints inconsistent ΔH/ΔS/ΔG°37
+      (−0.7/−19.2/−0.96); SeqFold currently carries (−0.7, −19.2), yielding
+      +5.25 kcal/mol instead of −0.96. This entry is documented and skipped in
+      the gold check.
+    - DNA extrapolated loop sizes not in Table 4: 35/39 are within 0.1 kcal/mol
+      of Equation 7 (max deviation 0.234 kcal/mol, `INTERNAL:13`); these are
+      not asserted by the Layer 1 TSV.
+
+Checks and extracted tables:
+[`layer1_constants`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold/layer1_constants)
+([NNDB Turner 2004](https://rna.urmc.rochester.edu/NNDB/),
+[SantaLucia 2004](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer1_constants/checks/check_santalucia2004_dna.jl),
+[SantaLucia & Peyret 2001](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl)).
+
+## Layers 2 and 3
+
+- **Layer 2 — melting temperature.** Absolute $T_m$ and salt-correction-only
+  checks against the Owczarzy 2004 and 2008 experimental datasets, on
+  [Melting Temperature](tm.md).
+- **Layer 3 — structure.** Sensitivity / PPV / F1 on the ArchiveII benchmark at
+  three scales, on [Sequence Folding](fold.md).
+
+## Reproducing the checks
 
 `Pkg.test()` runs the routine gold checks (Layer 1 constants, Layer 2 Tm
 datasets and the 80-RNA ArchiveII gate). Heavy and extended ArchiveII checks
@@ -19,7 +66,11 @@ are standalone benchmarks.
 
 ```bash
 julia --project=. -e 'using Pkg; Pkg.test()'   # routine checks
-# standalone checks:
+```
+
+Standalone checks:
+
+```bash
 julia --project=. test/gold/layer1_constants/checks/check_nndb_turner2004.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
@@ -30,49 +81,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
-`Pkg.test()` summary at the current baseline: `Gold parameter constants 24/24`,
-`Aqua.jl 11/11`, `JET.jl 1/1`, remaining package test suites pass. The check
-scripts and extracted data live under
+Current baseline: `Gold parameter constants 24/24`, `Aqua.jl 11/11`,
+`JET.jl 1/1`, remaining package test suites pass. The check scripts and
+extracted data live under
 [`test/gold/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold).
-
-## Layer 1 — thermodynamic constants
-
-| Check | Source | Entries | Result | Max deviation |
-|---|---|---:|---|---|
-| RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12413 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
-| DNA Tables 1–4 + suppl. Table S1 | SantaLucia & Hicks (2004) | 271 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
-| DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
-
-Checks and extracted tables:
-[`layer1_constants`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold/layer1_constants)
-([NNDB Turner 2004](https://rna.urmc.rochester.edu/NNDB/),
-[SantaLucia 2004](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer1_constants/checks/check_santalucia2004_dna.jl),
-[SantLucia & Peyret 2001](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl)).
-
-DNA Table 1–4 + S1 split: NN/initiation 13 (max |ΔG°37| 0.0147),
-internal mismatches 48 (0.0629), dangling ends 32 (0.0610),
-loops 47 (0.0154), tri/tetra loops 131 (0.0139). Tolerances: ΔG°37 ≤ 0.08 kcal/mol,
-ΔH° ≤ 0.11 kcal/mol (table rounding; ΔS stored to 0.1 e.u.).
-
-Known residual gaps:
-
-- `DNA_TRI_TETRA_LOOPS` is verified against supplemental Table S1 (131 entries).
-  `DNA_MULTIBRANCH_S2` is extracted for reference, but the current DNA
-  multibranch model uses a linear fit rather than a Table S2 lookup.
-- `GG/CG` terminal mismatch: the patent prints inconsistent
-  ΔH/ΔS/ΔG°37 (−0.7/−19.2/−0.96); SeqFold currently carries (−0.7, −19.2),
-  yielding +5.25 kcal/mol instead of −0.96. This entry is documented and skipped
-  in the gold check.
-- DNA extrapolated loop sizes not in Table 4: 35/39 are within 0.1 kcal/mol of
-  Equation 7 (max deviation 0.234 kcal/mol, `INTERNAL:13`); these are not
-  asserted by the Layer 1 TSV.
-
-## Baseline interpretation
-
-- Layer 1 and the salt-correction checks in Layer 2 are strict literature
-  checks: any failure is a correctness regression.
-- Absolute $T_m$ and ArchiveII structure metrics are statistical baselines for
-  future model improvements. Thresholds are regression floors derived from
-  published accuracy or stored below the baseline, not tuned constants.
-- Source constants and algorithms are not changed to raise benchmark metrics
-  without new literature evidence and an explicit model decision.

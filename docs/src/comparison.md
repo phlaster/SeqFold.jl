@@ -3,8 +3,7 @@
 `SeqFold.jl` originated from the Python
 [`seqfold`](https://github.com/Lattice-Automation/seqfold) project, but the
 thermodynamic model, folding core and validation base are now developed
-independently. This page records the evidence behind the comparison claims in
-the README.
+independently. This page records the evidence behind the comparison claims.
 
 ## Genesis and relation to `seqfold`
 

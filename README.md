@@ -7,36 +7,14 @@
 [![codecov](https://codecov.io/gh/phlaster/SeqFold.jl/graph/badge.svg?token=TYO912E867)](https://codecov.io/gh/phlaster/SeqFold.jl)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## What is SeqFold.jl?
+SeqFold.jl is a dependency-free Julia package for nucleic-acid secondary-structure
+prediction and DNA melting-temperature calculation. It implements Zuker-style
+dynamic programming with nearest-neighbour thermodynamics — Turner 2004 for RNA
+and SantaLucia & Hicks 2004 for DNA — with explicit control over ionic
+conditions for $T_m$.
 
-`SeqFold.jl` is a high-performance, dependency-free Julia library for nucleic
-acid secondary-structure prediction and melting-temperature calculation. It
-implements Zuker-style dynamic programming with nearest-neighbour parameters
-for DNA (SantaLucia, 2004) and RNA (NNDB Turner, 2004), and exposes explicit
-control over the ionic conditions used for $T_m$ calculations.
-
-> **For PCR primer construction and degenerate IUPAC bases see
-> [DePPA.jl](https://github.com/phlaster/DePPA.jl), which builds on SeqFold.jl.**
-
-## Why Julia?
-
-Computational biology benefits from tools that are both fast and transparent:
-algorithms should stay readable in the language of the paper and still run at
-native speed. Julia sits comfortably in that middle ground, and its ecosystem
-deserves a stronger bioinformatics presence. `SeqFold.jl` aims to be part of
-that: a compact, validated library useful on its own and easy to build upon.
-
-## Highlights
-
-- Zuker-style folding for DNA and RNA, with dot-bracket output and per-element
-  free-energy decomposition.
-- DNA $T_m$ calculation with salt, Mg²⁺, dNTP and oligomer-concentration
-  control, plus standard and custom `MeltingConditions`.
-- Thermodynamic parameters checked against independent primary-source gold data
-  (NNDB Turner 2004, SantaLucia 2004), with $T_m$ validated against Owczarzy
-  2004/2008 experimental datasets.
-- Pure Julia, no external dependencies; extensible API used by downstream
-  packages such as [DePPA.jl](https://github.com/phlaster/DePPA.jl).
+> For PCR primer construction and degenerate IUPAC bases see
+> [DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.
 
 ## Installation
 
@@ -45,22 +23,44 @@ julia> ]
 pkg> add SeqFold
 ```
 
-or from a Julia script:
+Requires Julia 1.11 or later.
+
+## Quick start
 
 ```julia
-using Pkg
-Pkg.add("SeqFold")
+using SeqFold
+
+tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
+# 80.4
+
+seq = "ACACGCAGCGGGTGTGGCTGTGGTGC"
+dot_bracket(seq, fold(seq))
+# "((.((...)).))............."
+dg(seq)
+# -2.9
 ```
+
+## Features
+
+- Secondary-structure folding for DNA and RNA (`fold`, `dot_bracket`, `dg`),
+  with per-element free-energy decomposition.
+- DNA melting temperature (`tm`) with Na⁺, K⁺, Mg²⁺, Tris and dNTP control,
+  plus standard and custom `MeltingConditions`.
+- Sequence helpers: `complement`, `revcomp`, `gc_content`.
+- Thermodynamic parameters checked against an independent gold base built from
+  primary literature (NNDB Turner 2004, SantaLucia 2004, Owczarzy 2004/2008).
+- Pure Julia (standard library only); `tm`, `fold` and `dg` are callable from
+  Python and R.
 
 ## Documentation
 
-- [Home and documentation guide](https://phlaster.github.io/SeqFold.jl/stable/)
+- [Documentation home](https://phlaster.github.io/SeqFold.jl/stable/)
 - [Melting temperature calculation](https://phlaster.github.io/SeqFold.jl/stable/tm/)
 - [Sequence folding](https://phlaster.github.io/SeqFold.jl/stable/fold/)
 - [Utility functions](https://phlaster.github.io/SeqFold.jl/stable/utils/)
 - [Validation and gold baseline](https://phlaster.github.io/SeqFold.jl/stable/validation/)
 - [Comparison with `seqfold`](https://phlaster.github.io/SeqFold.jl/stable/comparison/)
-- [Usage from Python via juliacall](https://phlaster.github.io/SeqFold.jl/stable/juliacall/)
+- [Calling from Python and R](https://phlaster.github.io/SeqFold.jl/stable/juliacall/)
 - [Citations](https://phlaster.github.io/SeqFold.jl/stable/citations/)
 
 ## License

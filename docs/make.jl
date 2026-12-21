@@ -21,7 +21,7 @@ makedocs(;
         "Other Functions" => "utils.md",
         "Validation and gold baseline" => "validation.md",
         "Comparison with seqfold" => "comparison.md",
-        "For Python users" => "juliacall.md",
+        "Calling from other languages" => "juliacall.md",
         "Citations" => "citations.md"
     ],
 )
