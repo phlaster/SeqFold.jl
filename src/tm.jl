@@ -45,6 +45,13 @@ julia> tm("ACCCCC", "GGGGGG")
 The calculation uses nearest-neighbor thermodynamic parameters from related literature (follow links below to see sources),
 accounting for initialization terms, nearest-neighbor pairs, and terminal mismatches when present.
 
+Self-complementary duplexes (where `seq1 == reverse(seq2)`, i.e. the sequence is
+its own reverse complement) are detected automatically: the symmetry entropy
+correction from SantaLucia & Hicks 2004 (Table 1, `sym` term) is applied and the
+concentration term uses `seq1_conc` only, following the Biopython `Tm_NN`
+`selfcomp` convention. A single mismatch breaks the symmetry, so nearly
+self-complementary sequences are instead treated as ordinary mismatch duplexes.
+
 # See also
 [`MeltingConditions`](@ref)
 """
@@ -82,12 +89,29 @@ function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, kwargs.
         dh += pair_dh
         ds += pair_ds
     end
-    
-    return _calc_tm(dh, ds, gc, seq_len, cond)
+
+    selfcomp = _is_self_complementary(seq1, seq2)
+    if selfcomp
+        sym_h, sym_s = DNA_ENERGIES.NN["sym"]
+        dh += sym_h
+        ds += sym_s
+    end
+
+    return _calc_tm(dh, ds, gc, seq_len, cond; selfcomp=selfcomp)
 end
 
 function tm(seq::AbstractString; conditions=:pcr, kwargs...)
     tm(seq, complement(seq); conditions=conditions, kwargs...)
+end
+
+# True iff the duplex `seq1`/`seq2` is self-complementary, i.e. `seq1 == reverse(seq2)`
+# (the two strands carry the same 5'->3' sequence). Allocation-free, O(n).
+function _is_self_complementary(seq1::AbstractString, seq2::AbstractString)::Bool
+    n = length(seq1)
+    @inbounds for k in 1:n
+        seq1[k] == seq2[n + 1 - k] || return false
+    end
+    return true
 end
 
 
@@ -113,7 +137,7 @@ invalid ranges, and single-nucleotide subsequences also have `NaN` as they don't
 ```jldoctest
 julia> SeqFold.tm_cache("ATCC")
 4×4 Matrix{Float64}:
- NaN  -212.6   -95.3   -48.6
+ NaN  -214.5   -95.3   -48.6
  NaN   NaN    -161.6   -82.7
  NaN   NaN     NaN    -135.5
  NaN   NaN     NaN     NaN
@@ -122,14 +146,14 @@ julia> SeqFold.tm_cache("AAGC", "TTCG")
 4×4 Matrix{Float64}:
  NaN  -204.8   -94.6   -40.3
  NaN   NaN    -166.7   -72.9
- NaN   NaN     NaN    -116.7
+ NaN   NaN     NaN    -120.2
  NaN   NaN     NaN     NaN
 
 julia> SeqFold.tm_cache("AAGC", "TTCG"; conditions=:std)
 4×4 Matrix{Float64}:
  NaN  -213.1  -109.3   -55.6
  NaN   NaN    -177.9   -88.1
- NaN   NaN     NaN    -129.8
+ NaN   NaN     NaN    -129.9
  NaN   NaN     NaN     NaN
 ```
 
@@ -145,7 +169,19 @@ function tm_cache(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, k
     base_cond = MeltingConditions(conditions)
     cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
     seq1, seq2, n, _ = _parse_input(seq1, seq2)
-    
+
+    # selfcomp[i, j]: subsequence seq1[i:j] == reverse(seq2[i:j]); DP over length,
+    # O(n^2) time and space, matching the cache construction below.
+    selfcomp = falses(n, n)
+    @inbounds for L in 1:n
+        for i in 1:(n - L + 1)
+            j = i + L - 1
+            selfcomp[i, j] = seq1[i] == seq2[j] && seq1[j] == seq2[i] &&
+                             (L <= 2 || selfcomp[i + 1, j - 1])
+        end
+    end
+
+    sym_h, sym_s = DNA_ENERGIES.NN["sym"]
     base_dh, base_ds = DNA_ENERGIES.NN["init"]
     init_at_h, init_at_s = DNA_ENERGIES.NN["init_A/T"]
     init_gc_h, init_gc_s = DNA_ENERGIES.NN["init_G/C"]
@@ -206,8 +242,13 @@ function tm_cache(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, k
                 ds += term_pair_s[j-1] - non_term_pair_s[j-1]
             end
             
-            gc = gc_matrix[i,j]
-            cache[i, j] = _calc_tm(dh, ds, gc, L, cond)
+            if selfcomp[i, j]
+                dh += sym_h
+                ds += sym_s
+            end
+
+            gc = gc_matrix[i, j]
+            cache[i, j] = _calc_tm(dh, ds, gc, L, cond; selfcomp=selfcomp[i, j])
         end
     end
     
@@ -281,11 +322,12 @@ function gc_cache(seq::AbstractString)::Matrix{Float64}
 end
 
 function _calc_tm(
-    dh::Float64, 
-    ds::Float64, 
-    gc::Float64, 
+    dh::Float64,
+    ds::Float64,
+    gc::Float64,
     seq_len::Int,
-    cond::MeltingConditions
+    cond::MeltingConditions;
+    selfcomp::Bool=false
     )::Float64
 
     # salt correction for deltaS
@@ -339,8 +381,14 @@ function _calc_tm(
         end
     end
     
-    # tm with concentration consideration
-    k = abs((cond.seq1_conc - (cond.seq2_conc / 2.0)) * 1e-9) + 1e-15
+    # tm with concentration consideration; for self-complementary duplexes the
+    # two strands are one species, so only seq1_conc enters (Biopython
+    # `selfcomp` convention; fall back to seq2_conc if seq1_conc is zero)
+    k = if selfcomp
+        (cond.seq1_conc > 0.0 ? cond.seq1_conc : cond.seq2_conc) * 1e-9 + 1e-15
+    else
+        abs((cond.seq1_conc - (cond.seq2_conc / 2.0)) * 1e-9) + 1e-15
+    end
     R_const = 1.9872
     inv_est = (ds + R_const * log(k)) / (dh * 1000.0)
 

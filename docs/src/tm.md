@@ -46,6 +46,15 @@ julia> tm(seq, conditions=custom_conds, Tris=50) # flexible adjustments
 68.4
 ```
 
+## Self-complementary sequences
+
+When `seq1 == reverse(seq2)` (the sequence is its own reverse complement),
+`tm` detects the self-complementary duplex automatically: the symmetry entropy
+correction from SantaLucia & Hicks (2004) is applied and the concentration term
+uses `seq1_conc` only. A single mismatch breaks the symmetry, so nearly
+self-complementary sequences are treated as ordinary mismatch duplexes.
+`tm_cache` applies the same detection to every subsequence.
+
 ## Exported names
 ```@docs
 tm
