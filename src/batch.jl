@@ -278,6 +278,15 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     return out
 end
 
+function _to_seqvector(seqs)
+    out = String[]
+    for s in seqs
+        s isa AbstractString || throw(ArgumentError("batch sequences must be strings, got $(typeof(s))"))
+        push!(out, String(s))
+    end
+    return out
+end
+
 """
     tm_batch(seqs; conditions = :pcr, ntasks = 1, kwargs...) -> Vector{Float64}
     tm_batch(seq1s, seq2s; conditions = :pcr, ntasks = 1, kwargs...) -> Vector{Float64}
@@ -313,6 +322,10 @@ function dg_batch(seqs::AbstractVector{<:AbstractString};
     return batch!(out, ws, seqs; ntasks = ntasks)
 end
 
+function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, ntasks = 1)
+    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, ntasks = ntasks)
+end
+
 """
     fold_batch(seqs; temp = 37.0, molecule = :auto, ntasks = 1) -> Vector{Vector{FoldElement}}
 
@@ -324,4 +337,17 @@ function fold_batch(seqs::AbstractVector{<:AbstractString};
     ws = FoldWorkspace(; temp = temp, molecule = molecule)
     out = Vector{Vector{FoldElement}}(undef, length(seqs))
     return batch!(out, ws, seqs; ntasks = ntasks)
+end
+
+function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, ntasks = 1)
+    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, ntasks = ntasks)
+end
+
+function tm_batch(seqs; conditions = :pcr, ntasks = 1, kwargs...)
+    return tm_batch(_to_seqvector(seqs); conditions = conditions, ntasks = ntasks, kwargs...)
+end
+
+function tm_batch(seq1s, seq2s; conditions = :pcr, ntasks = 1, kwargs...)
+    return tm_batch(_to_seqvector(seq1s), _to_seqvector(seq2s);
+                    conditions = conditions, ntasks = ntasks, kwargs...)
 end

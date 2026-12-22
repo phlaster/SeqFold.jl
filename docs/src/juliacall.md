@@ -23,6 +23,12 @@ jl.dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC
 
 jl.dg("GCGCGCGCGCG", molecule="dna")  # string form: no jl.Symbol needed
 # -1.6
+
+# Batch processing: Python lists are converted automatically
+jl.tm_batch(["GGGGGG", "ACGTACGT"], conditions="pcr")
+# [12.3, 20.5]
+jl.dg_batch(["GCGCGCGCGCG"], molecule="dna")
+# [-1.6]
 ```
 
 !!! note

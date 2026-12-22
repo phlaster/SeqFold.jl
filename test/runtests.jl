@@ -822,6 +822,14 @@ end
         @test tm_batch(seqs; ntasks = :all) == [tm(s) for s in seqs]
         @test tm_batch(seqs; ntasks = "half") == [tm(s) for s in seqs]
         @test tm_batch(String[]) == Float64[]
+        @test tm_batch(("GGGGGG", "ACGTACGT")) == [tm("GGGGGG"), tm("ACGTACGT")]
+        @test tm_batch(("GGGGGG",), ("CCCCCC",)) == [tm("GGGGGG", "CCCCCC")]
+        @test_throws ArgumentError tm_batch((1, 2))
+        @test_throws ArgumentError tm_batch(("GGGGGG",), (1,))
+        @test dg_batch(("GCGCGCGCGCG",); molecule = :dna) == dg_batch(["GCGCGCGCGCG"]; molecule = :dna)
+        @test_throws ArgumentError dg_batch((1,))
+        @test fold_batch(("ACGTACGTACGT",)) == fold_batch(["ACGTACGTACGT"])
+        @test_throws ArgumentError fold_batch((1,))
 
         seq1s = ["ACGTACGT", "GGGGGG"]
         seq2s = ["TGCATGCA", "CCCCCC"]
