@@ -8,7 +8,9 @@ description: Use only when the user explicitly asks to prepare, tag or register 
 Do not tag, push release refs or open a GeneralRegistry entry without explicit
 user approval in the current session.
 
-1. Confirm the target version (semver) and branch (`master`) with the user.
+1. Confirm the target version (semver) with the user. Prepare all release
+   changes on a feature branch and merge them into `dev`; never commit release
+   changes directly on `master`.
 2. Clean working tree except intended changes. Bump `version` in `Project.toml`;
    touch `[compat]` only if a dependency or the Julia range really changed.
 3. Full test gate: `julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'`
@@ -26,8 +28,11 @@ user approval in the current session.
 7. Review the public API diff (`git diff` on `src/`, exports and `public` lines)
    and state whether DePPA.jl needs a compat update. Do not edit the DePPA
    repository from here.
-8. Commit with a release summary, push `master` (and sync `dev`). Do not tag
-   or edit the registry manually: registration and TagBot follow
+8. Commit with a release summary on the feature branch, merge into `dev`, verify
+   `git merge-base --is-ancestor master dev`, then fast-forward `master` from
+   `dev` (`git checkout master && git merge --ff-only dev`) and push both. Never
+   force-push or commit directly on `master`. Do not tag or edit the registry
+   manually: registration and TagBot follow
    `.agents/skills/release-registration/SKILL.md`. Generate the trigger
    comment and release-notes draft there, get explicit user approval before
    posting `@JuliaRegistrator register`.

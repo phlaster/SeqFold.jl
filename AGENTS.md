@@ -125,13 +125,17 @@ Status/Phase hygiene. Keep items and their statuses aligned with actual work.
 
 ## Release and branches
 
-- `master` is the release branch; work in a feature branch unless told otherwise.
+- `master` is the release branch and receives **no direct commits**. Every
+  change, including version bumps, benchmark relabels, docs and release
+  summaries, is committed on a feature branch and merged into `dev`. Only `dev`
+  updates `master`, strictly by fast-forward (`git merge --ff-only dev`).
+- `master` is always an ancestor of `dev`; `dev` must never fall behind `master`.
+  If they diverge, stop and reconcile before continuing: rebase `dev` onto
+  `master` (or another explicitly approved fix) and update `origin/dev` only with
+  `--force-with-lease` after explicit user approval.
 - **Feature work always starts on a new branch** (e.g. `feat/...` or `fix/...`)
-  and commits there. Never commit feature work directly on `master`; merge only
-  after the verification gates pass.
-- `dev` is an integration branch: feature branches may be merged into `dev`
-  first, then `dev` fast-forwards into `master` for a release. `master` remains
-  the release branch.
+  and commits there; merge only after the verification gates pass. `dev` is the
+  integration branch: feature branches merge into `dev` first.
 - Releases follow `.agents/skills/release/SKILL.md`; registration comments and
   release notes follow `.agents/skills/release-registration/SKILL.md`. Never tag,
   push release refs or open a GeneralRegistry entry without explicit user
