@@ -22,6 +22,10 @@ Interop conventions:
   `String` (also accepted).
 - `ntasks` defaults to `1`; integers up to `Threads.nthreads()` (integer-valued
   numeric values from R are accepted), or `"half"`/`"all"` (also `:half`/`:all`).
+  To use multiple Julia threads from Python, set `JULIA_NUM_THREADS=2` or
+  `PYTHON_JULIACALL_THREADS=2` **before importing `juliacall`**; from R set
+  `JULIA_NUM_THREADS=2` before `julia_setup()`. Verify with
+  `Threads.nthreads()`. The thread count is fixed when Julia starts.
 - `TmWorkspace` and `FoldWorkspace` accept keyword or positional configuration;
   `batch!` is the mutating primary entry point (`out` is written in place and
   the workspace cache is reused).
@@ -135,7 +139,22 @@ end
 ```
 
 `ntasks` can be `1` (default), an integer up to `Threads.nthreads()`, or
-`"half"`/`"all"` (string or `jl.Symbol`).
+`"half"`/`"all"` (string or `jl.Symbol`). For multi-threaded batches, launch
+Python with threads set before importing juliacall:
+
+```bash
+JULIA_NUM_THREADS=2 python script.py
+# or: PYTHON_JULIACALL_THREADS=2 python script.py
+```
+
+```python
+from juliacall import Main as jl
+jl.seval("Threads.nthreads()")          # 2
+jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all")
+# [12.3, 20.5]
+jl.dg_batch(["GCGCGCGCGCG", "ACGTACGT"], molecule="dna", ntasks=2)
+# [-1.6, 2.0]
+```
 
 ## R (JuliaCall)
 
@@ -231,6 +250,23 @@ julia_eval('begin
     length(out)
 end')
 # [1] 1
+```
+
+For multi-threaded batches from R, set `JULIA_NUM_THREADS` before `julia_setup()`
+(Julia fixes its thread count at startup):
+
+```bash
+JULIA_NUM_THREADS=2 Rscript script.R
+```
+
+```r
+library(JuliaCall)
+julia_setup()
+julia_eval("Threads.nthreads()")  # [1] 2
+julia_call("tm_batch", c("GGGGGG", "ACGTACGT"), ntasks = "all")
+# [1] 12.3 20.5
+julia_call("dg_batch", c("GCGCGCGCGCG", "ACGTACGT"), molecule = "dna", ntasks = 2)
+# [1] -1.6 2.0
 ```
 
 For R length-1 inputs, remember that R `c("SEQ")` arrives as a scalar `String`

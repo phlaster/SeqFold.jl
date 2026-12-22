@@ -58,3 +58,8 @@ The R script checks scalar `tm`/`dg` string keywords, `MeltingConditions`
 string forms, errors, batch wrappers (`tm_batch`, `dg_batch`, `fold_batch`),
 R length-1 inputs, workspace `batch!`, and `ntasks="all"`. If R is not
 available, say so explicitly — do not claim it was tested.
+
+To exercise multi-threaded batch paths, run the same smoke scripts with
+`JULIA_NUM_THREADS=2` in the environment (Python: before importing
+`juliacall`; R: before `julia_setup()`); both scripts then verify
+`Threads.nthreads() == 2` and `ntasks=2`/`"all"` results.
