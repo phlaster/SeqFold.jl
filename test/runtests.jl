@@ -105,22 +105,32 @@ end
 end
 
 @testset "types.jl" begin
-    @testset "Structure" begin
-        @test Bool(SeqFold.Structure()) == false          # default: e = -Inf
+    @testset "FoldElement" begin
+        @test Bool(SeqFold.FoldElement()) == false        # default: energy = -Inf
         @test Bool(SeqFold.STRUCT_DEFAULT) == false
-        @test Bool(SeqFold.STRUCT_NULL) == false          # e = Inf
-        @test Bool(SeqFold.Structure(0.0)) == true
-        @test Bool(SeqFold.Structure(-3.2, "HAIRPIN:CG/CG", [(2, 7)])) == true
-        # == compares energy and pairings only, not the description
-        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) == SeqFold.Structure(-3.2, "B", [(2, 7)])
-        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) != SeqFold.Structure(-3.1, "A", [(2, 7)])
-        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) != SeqFold.Structure(-3.2, "A", [(2, 8)])
-        # compact show: empty ij prints 0/0; otherwise the first pair
-        @test startswith(sprint(show, SeqFold.Structure()), "   0    0")
-        @test startswith(sprint(show, SeqFold.Structure(-1.0, "X", [(3, 9), (2, 8)])), "   3    9")
-        # with_ij keeps energy and description, replaces pairings
-        st = SeqFold.with_ij(SeqFold.Structure(-2.0, "D", [(1, 2)]), [(3, 4)])
-        @test (st.e, st.desc, st.ij) == (-2.0, "D", [(3, 4)])
+        @test Bool(SeqFold.STRUCT_NULL) == false          # energy = Inf
+        @test Bool(SeqFold.FoldElement(0.0)) == true
+        @test Bool(SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])) == true
+        # == compares energy, kind, pairings and detail
+        el = SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)], (0, 0))
+        @test el == SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
+        @test el != SeqFold.FoldElement(-3.1, SeqFold.HAIRPIN, [(2, 7)])
+        @test el != SeqFold.FoldElement(-3.2, SeqFold.STACK, [(2, 7)])
+        @test el != SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 8)])
+        @test el != SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)], (1, 0))
+        # no stored description string; show renders from kind/pairs/detail
+        @test !(:description in fieldnames(SeqFold.FoldElement))
+        @test startswith(sprint(show, SeqFold.FoldElement()), "   0    0")
+        @test startswith(sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK, [(3, 9), (2, 8)])), "   3    9")
+        @test occursin("STACK", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK, [(3, 9)])))
+        @test occursin("STACK_DE:", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK_DE, [(3, 9)], (SeqFold._pair_detail_code("ACGTACGT", 3, 4, 9, 8), 0))))
+        @test occursin("HAIRPIN:", sprint(show, SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)], (SeqFold._pair_detail_code("ACGTACGT", 2, 3, 7, 6), 0))))
+        @test occursin("BULGE:2", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.BULGE, [(3, 9)], (2, 0))))
+        @test occursin("INTERIOR_LOOP:2/3", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.INTERIOR_LOOP, [(3, 9)], (2, 3))))
+        @test occursin("BIFURCATION:2n/3h", sprint(show, SeqFold.FoldElement(5.1, SeqFold.BIFURCATION, [(1, 10), (15, 20)], (2, 3))))
+        # with_pairs keeps energy/kind/detail, replaces pairings
+        st = SeqFold.with_pairs(SeqFold.FoldElement(-2.0, SeqFold.STACK, [(1, 2)], (7, 0)), [(3, 4)])
+        @test (st.energy, st.kind, st.pairs, st.detail) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))
     end
 
     @testset "MeltingConditions constructors" begin
@@ -489,14 +499,14 @@ end
         seq = "GGGAGGTCGTTACATCTGGGTAACACCGGTACTGATCCGGTGACCTCCC"  # three branch
 
         structs = fold(seq)
-        @test any(s -> occursin("BIFURCATION", s.desc) && (8, 42) in s.ij, structs)
+        @test any(s -> s.kind === SeqFold.BIFURCATION && (8, 42) in s.pairs, structs)
 
         # Turner-2004 multibranch parameters changed MFE for the former
         # compact RNA case; this sequence folds as a multibranch RNA.
         seq = "GGGGGCAUAGCUCAGCUGGGAGAGCGCCUGCUUUGCACGCAGGAGGUCUGCGGUUCGAUCCCGCGCGCUCCCACCA"
 
         structs = fold(seq)
-        @test any(s -> occursin("BIFURCATION", s.desc) && (2, 74) in s.ij, structs)
+        @test any(s -> s.kind === SeqFold.BIFURCATION && (2, 74) in s.pairs, structs)
     end
 
     @testset "_pair" begin
@@ -570,7 +580,7 @@ end
             v_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
             w_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
             str = SeqFold._w!(seq, i, j, temp, v_cache, w_cache, SeqFold.RNA_ENERGIES)
-            @test isapprox(str.e, expected_e, atol=0.2)
+            @test isapprox(str.energy, expected_e, atol=0.2)
         end
     end
 
@@ -585,7 +595,7 @@ end
             w_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
             str = SeqFold._w!(seq, 1, n, temp, v_cache, w_cache, emap)
             structs = fold(seq)
-            @test isapprox(str.e, sum(s.e for s in structs); atol=0.2)
+            @test isapprox(str.energy, sum(s.energy for s in structs); atol=0.2)
         end
     end
 
@@ -687,12 +697,12 @@ end
         n16 = length(seq16)
         vc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
         wc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
-        vc16[2][3] = SeqFold.Structure(-1.0, "TEST")
-        wc16[2][3] = SeqFold.Structure(-1.0, "TEST")
+        vc16[2][3] = SeqFold.FoldElement(-1.0)
+        wc16[2][3] = SeqFold.FoldElement(-1.0)
         SeqFold._fill_range!(sd16, 1, 4, temp, vc16, wc16, SeqFold.RNA_ENERGIES)
         @test wc16[1][4] === SeqFold.STRUCT_NULL
-        @test vc16[2][3].e == -1.0
-        @test wc16[2][3].e == -1.0
+        @test vc16[2][3].energy == -1.0
+        @test wc16[2][3].energy == -1.0
 
         # Validation/error paths in energy functions
         @test_throws ErrorException SeqFold._hairpin("ACGUGG", 1, 6, temp, SeqFold.RNA_ENERGIES)

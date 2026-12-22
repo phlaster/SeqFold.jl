@@ -188,7 +188,7 @@ Returns:
 @inline function _min_struct(structs...)
     str = STRUCT_NULL
     for s in structs
-        if s.e < str.e
+        if s.energy < str.energy
             str = s
         end
     end

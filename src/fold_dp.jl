@@ -58,14 +58,14 @@ Args:
     i: The start index.
     j: The end index (1-based, inclusive).
     temp: The temperature in Kelvin.
-    v_cache: Free energy cache for if `i` and `j` base pair. Stores `Structure`.
-    w_cache: Free energy cache for lowest energy structure from `i` to `j`. Stores `Structure`.
+    v_cache: Free energy cache for if `i` and `j` base pair. Stores `FoldElement`.
+    w_cache: Free energy cache for lowest energy structure from `i` to `j`. Stores `FoldElement`.
     emap: Energy map for DNA/RNA (`Energies` struct).
 
 Returns:
-    Structure: The minimum free energy structure for the subsequence from `i` to `j`.
+    FoldElement: The minimum free energy structure for the subsequence from `i` to `j`.
 """
-function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
+function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::FoldElement
     cached = w_cache[i][j]
     cached !== STRUCT_DEFAULT && return cached
     if j - i < 4
@@ -76,7 +76,7 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
     return w_cache[i][j]
 end
 
-function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::FoldElement
     sd = _seqdata(seq, _thermo_context(temp, emap))
     return _w!(sd, i, j, temp, v_cache, w_cache, emap)
 end
@@ -91,21 +91,21 @@ Args:
     i: The start index.
     j: The end index (1-based, inclusive).
     temp: The temperature in Kelvin.
-    v_cache: Free energy cache for if i and j base pair. Stores `Structure`.
-    w_cache: Free energy cache for lowest energy structure from i to j. Stores `Structure`.
+    v_cache: Free energy cache for if i and j base pair. Stores `FoldElement`.
+    w_cache: Free energy cache for lowest energy structure from i to j. Stores `FoldElement`.
     emap: Energy map for DNA/RNA (`Energies` struct).
 
 Returns:
-    Structure: The minimum free energy structure possible between i and j.
+    FoldElement: The minimum free energy structure possible between i and j.
 """
-function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
+function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::FoldElement
     cached = v_cache[i][j]
     cached !== STRUCT_DEFAULT && return cached
     _fill_range!(seq, i, j, temp, v_cache, w_cache, emap)
     return v_cache[i][j]
 end
 
-function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
+function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::FoldElement
     sd = _seqdata(seq, _thermo_context(temp, emap))
     return _v!(sd, i, j, temp, v_cache, w_cache, emap)
 end
@@ -118,11 +118,11 @@ function _fill_range!(seq::SeqData, lo, hi, temp, v_cache, w_cache, emap)
         for jj in ii:hi
             vst = v_cache[ii][jj]
             if vst !== STRUCT_DEFAULT
-                v_energy[ii][jj] = vst.e
+                v_energy[ii][jj] = vst.energy
             end
             wst = w_cache[ii][jj]
             if wst !== STRUCT_DEFAULT
-                w_energy[ii][jj] = wst.e
+                w_energy[ii][jj] = wst.energy
             end
         end
     end
@@ -143,11 +143,11 @@ function _fill_range!(seq::SeqData, lo, hi, temp, v_cache, w_cache, emap)
             jj = ii + span
             if v_cache[ii][jj] === STRUCT_DEFAULT
                 vst = _v_core!(seq, ii, jj, temp, v_cache, w_cache, emap, v_energy, w_energy)
-                v_energy[ii][jj] = vst.e
+                v_energy[ii][jj] = vst.energy
             end
             if w_cache[ii][jj] === STRUCT_DEFAULT
                 wst = _w_core!(seq, ii, jj, temp, v_cache, w_cache, emap, v_energy, w_energy)
-                w_energy[ii][jj] = wst.e
+                w_energy[ii][jj] = wst.energy
             end
         end
     end
@@ -168,15 +168,15 @@ function _fill_caches!(seq::SeqData, n, temp, v_cache, w_cache, emap)
         @inbounds for i in 1:(n - span)
             j = i + span
             vst = _v_core!(seq, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)
-            v_energy[i][j] = vst.e
+            v_energy[i][j] = vst.energy
             wst = _w_core!(seq, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)
-            w_energy[i][j] = wst.e
+            w_energy[i][j] = wst.energy
         end
     end
     return nothing
 end
 
-function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::Structure
+function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::FoldElement
 
 
     w1 = w_cache[i + 1][j]
@@ -201,12 +201,12 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
         end
         left = w_cache[i][k]
         right = w_cache[k + 1][j]
-        if isempty(left.ij) || isempty(right.ij)
+        if isempty(left.pairs) || isempty(right.pairs)
             continue
         end
-        if length(left.ij) == 1 && length(right.ij) == 1
-            i1, j1 = left.ij[1]
-            i2, j2 = right.ij[1]
+        if length(left.pairs) == 1 && length(right.pairs) == 1
+            i1, j1 = left.pairs[1]
+            i2, j2 = right.pairs[1]
             ur = i2 - j1 - 1
             de = ur != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
             e_sum = de + w_energy[i1][j1] + w_energy[i2][j2]
@@ -229,16 +229,17 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
             best_w4_unpaired = unpaired
         end
     end
-    if best_w4_k != 0 && best_w4_e < best123.e
+    if best_w4_k != 0 && best_w4_e < best123.energy
         left = w_cache[i][best_w4_k]
         right = w_cache[best_w4_k + 1][j]
         _multi_branch_from!(branches_buf, left, right, seq, i, j,
                             temp, v_cache, w_cache, emap, false)
         best_w4_count = length(branches_buf)
-        w4 = Structure(
+        w4 = FoldElement(
             best_w4_e,
-            "BIFURCATION:" * string(best_w4_unpaired) * "n/" * string(best_w4_count) * "h",
+            BIFURCATION,
             branches_buf,
+            (best_w4_unpaired, best_w4_count),
         )
         # Transfer ownership of branches_buf to the structure and give the
         # workspace a fresh empty buffer for future reuse.
@@ -251,7 +252,7 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
 end
 
 
-function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::Structure
+function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_energy)::FoldElement
     s = seq.s
     code = seq.code
     bi = Int(code[i])
@@ -270,15 +271,15 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
     isolated_inner = _comp_code(Int(code[i + 1])) != Int(code[j - 1])
 
     if isolated_outer && isolated_inner
-        v_cache[i][j] = Structure(1600.0) # kcal/mol
+        v_cache[i][j] = FoldElement(1600.0) # kcal/mol
         return v_cache[i][j]
     end
 
     # --- Energy E1: Hairpin Loop ---
     e1_energy = _hairpin(s, i, j, temp, emap)
     if j - i == 4
-        pair_hairpin = _pair(s, i, i + 1, j, j - 1)
-        e1 = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
+        e1 = FoldElement(e1_energy, HAIRPIN, Tuple{Int,Int}[],
+                         (_pair_detail_code(s, i, i + 1, j, j - 1), 0))
         v_cache[i][j] = e1
         w_cache[i][j] = e1
         return v_cache[i][j]
@@ -403,12 +404,12 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
             end
             left = w_cache[i + 1][k]
             right = w_cache[k + 1][j - 1]
-            if isempty(left.ij) || isempty(right.ij)
+            if isempty(left.pairs) || isempty(right.pairs)
                 continue
             end
-            if length(left.ij) == 1 && length(right.ij) == 1
-                i1, j1 = left.ij[1]
-                i2, j2 = right.ij[1]
+            if length(left.pairs) == 1 && length(right.pairs) == 1
+                i1, j1 = left.pairs[1]
+                i2, j2 = right.pairs[1]
                 ul1 = i1 - j - 1
                 ur1 = i2 - j1 - 1
                 de1 = ur1 != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
@@ -473,10 +474,11 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
             _multi_branch_from!(branches_buf, left, right, seq, i, j,
                                 temp, v_cache, w_cache, emap, true)
             e3_count = length(branches_buf) + 1
-            e3 = Structure(
+            e3 = FoldElement(
                 best_e3_e,
-                "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(e3_count) * "h",
+                BIFURCATION,
                 branches_buf,
+                (best_e3_unpaired, e3_count),
             )
             seq.scratch.bufs[seq.scratch.depth] = Tuple{Int,Int}[]
             _release_branch_buf!(seq.scratch)
@@ -487,28 +489,30 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
 
     if best12 == 2
         if best_kind == 1
-            pair = _pair(s, i, best_i1, j, best_j1)
-            e2_test_type = "STACK:" * pair
-            if (i > 1 && j == n) || (i == 1 && j < n)
-                e2_test_type = "STACK_DE:" * pair
-            end
+            kind = (i > 1 && j == n) || (i == 1 && j < n) ? STACK_DE : STACK
+            detail = (_pair_detail_code(s, i, best_i1, j, best_j1), 0)
         elseif best_kind == 2
             loop_size_left = best_i1 - i
             loop_size_right = j - best_j1
-            e2_test_type = string("INTERIOR_LOOP:", loop_size_left, '/', loop_size_right)
             if loop_size_left == 2 && loop_size_right == 2
-                e2_test_type = string("STACK:", s[i:best_i1], '/', reverse(s[best_j1:j]))
+                kind = STACK
+                detail = _segment_detail_code(s, i, best_i1, j, best_j1)
+            else
+                kind = INTERIOR_LOOP
+                detail = (loop_size_left, loop_size_right)
             end
         elseif best_kind == 3
-            e2_test_type = string("BULGE:", best_i1 - i)
+            kind = BULGE
+            detail = (best_i1 - i, 0)
         else
-            e2_test_type = string("BULGE:", j - best_j1)
+            kind = BULGE
+            detail = (j - best_j1, 0)
         end
-        return v_cache[i][j] = Structure(best_e2_e, e2_test_type, [(best_i1, best_j1)])
+        return v_cache[i][j] = FoldElement(best_e2_e, kind, [(best_i1, best_j1)], detail)
     end
 
-    pair_hairpin = _pair(s, i, i + 1, j, j - 1)
-    return v_cache[i][j] = Structure(e1_energy, "HAIRPIN:" * pair_hairpin)
+    return v_cache[i][j] = FoldElement(e1_energy, HAIRPIN, Tuple{Int,Int}[],
+                                       (_pair_detail_code(s, i, i + 1, j, j - 1), 0))
 end
 
 """
@@ -523,23 +527,23 @@ Args:
     k: The mid-point in the search.
     j: The right ending index.
     temp: Folding temp in Kelvin.
-    v_cache: Cache of energies where V(i,j) bond. Stores `Structure`.
-    w_cache: Cache of min energy of substructures between W(i,j). Stores `Structure`.
+    v_cache: Cache of energies where V(i,j) bond. Stores `FoldElement`.
+    w_cache: Cache of min energy of substructures between W(i,j). Stores `FoldElement`.
     emap: Map to DNA/RNA energies (`Energies` struct).
     helix: Whether this multibranch is enclosed by a helix (V(i,j) forms a base pair).
 
 Returns:
-    Structure: A multi-branch structure.
+    FoldElement: A multi-branch structure.
 """
-function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
-    if !isfinite(s.e) || isempty(s.ij)
+function _add_branch!(branches, s::FoldElement, seq, temp, v_cache, w_cache, emap)
+    if !isfinite(s.energy) || isempty(s.pairs)
         return
     end
-    if length(s.ij) == 1
-        push!(branches, s.ij[1])
+    if length(s.pairs) == 1
+        push!(branches, s.pairs[1])
         return
     end
-    for (i1, j1) in s.ij
+    for (i1, j1) in s.pairs
         sub_struct = w_cache[i1][j1]
         if sub_struct === STRUCT_DEFAULT
             sub_struct = _w!(seq, i1, j1, temp, v_cache, w_cache, emap)
@@ -549,20 +553,20 @@ function _add_branch!(branches, s::Structure, seq, temp, v_cache, w_cache, emap)
     return
 end
 
-function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, right::Structure,
+function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::FoldElement, right::FoldElement,
                              seq::SeqData, i, j, temp, v_cache, w_cache, emap, helix)::Tuple{Float64,Int}
     empty!(branches)
-    if !isfinite(left.e) || !isfinite(right.e)
+    if !isfinite(left.energy) || !isfinite(right.energy)
         return (Inf, 0)
     end
 
-    if length(left.ij) == 1
-        push!(branches, left.ij[1])
+    if length(left.pairs) == 1
+        push!(branches, left.pairs[1])
     else
         _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
     end
-    if length(right.ij) == 1
-        push!(branches, right.ij[1])
+    if length(right.pairs) == 1
+        push!(branches, right.pairs[1])
     else
         _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
     end
@@ -641,7 +645,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
             if bs === STRUCT_DEFAULT
                 bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
             end
-            e_sum += bs.e
+            e_sum += bs.energy
         end
     end
     if !helix
@@ -651,7 +655,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
             if bs === STRUCT_DEFAULT
                 bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
             end
-            e_sum += bs.e
+            e_sum += bs.energy
         end
     end
 
@@ -686,16 +690,12 @@ function _multi_branch_raw!(branches::Vector{Tuple{Int,Int}}, seq::SeqData, i, k
                                v_cache, w_cache, emap, helix)
 end
 
-function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::Structure
+function _multi_branch(seq, i, k, j, temp, v_cache, w_cache, emap, helix=false)::FoldElement
     branches = Tuple{Int,Int}[]
     e, unpaired = _multi_branch_raw!(branches, seq, i, k, j, temp, v_cache, w_cache, emap, helix)
     isfinite(e) || return STRUCT_NULL
     branches_count = length(branches) + (helix ? 1 : 0)
-    return Structure(
-        e,
-        "BIFURCATION:" * string(unpaired) * "n/" * string(branches_count) * "h",
-        branches,
-    )
+    return FoldElement(e, BIFURCATION, branches, (unpaired, branches_count))
 end
 
 """
@@ -710,15 +710,15 @@ Repeat.
 Args:
     i: The leftmost index to start searching in.
     j: The rightmost index to start searching in.
-    v_cache: Cache of energies where i and j bond. Stores `Structure`.
-    w_cache: Cache of energies/sub-structures between or with i and j. Stores `Structure`.
+    v_cache: Cache of energies where i and j bond. Stores `FoldElement`.
+    w_cache: Cache of energies/sub-structures between or with i and j. Stores `FoldElement`.
 
 Returns:
-    Vector{Structure}: A list of Structs in the final secondary structure.
+    Vector{FoldElement}: A list of Structs in the final secondary structure.
 """
-function _traceback( i, j, v_cache, w_cache)::Vector{Structure}
+function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
     s_w = w_cache[i][j]
-    if !occursin("HAIRPIN", s_w.desc)
+    if s_w.kind !== HAIRPIN
         while w_cache[i + 1][j] == s_w
             i += 1
         end
@@ -727,43 +727,44 @@ function _traceback( i, j, v_cache, w_cache)::Vector{Structure}
         end
     end
 
-    structs::Vector{Structure} = Structure[]
+    structs::Vector{FoldElement} = FoldElement[]
     while true
         s_v = v_cache[i][j]
 
         # --- Handle Multibranch Structures ---
-        if length(s_w.ij) > 1
+        if length(s_w.pairs) > 1
             s_v = s_w
         end
 
-        push!(structs, with_ij(s_v, [(i, j)]))
+        push!(structs, with_pairs(s_v, [(i, j)]))
 
         # --- Case 1: Multibranch ---
-        if length(s_v.ij) > 1
+        if length(s_v.pairs) > 1
             e_sum = 0.0
             structs = _trackback_energy(structs)
-            branches = Structure[]
-            for (i1, j1) in s_v.ij
+            branches = FoldElement[]
+            for (i1, j1) in s_v.pairs
                 tb = _traceback(i1, j1, v_cache, w_cache)
-                if !isempty(tb) && !isempty(tb[1].ij)
-                    i2, j2 = tb[1].ij[1]
-                    e_sum += w_cache[i2][j2].e
+                if !isempty(tb) && !isempty(tb[1].pairs)
+                    i2, j2 = tb[1].pairs[1]
+                    e_sum += w_cache[i2][j2].energy
                     append!(branches, tb)
                 end
             end
             last_struct = last(structs)
-            corrected_energy = round(last_struct.e - e_sum, digits=1)
-            structs[end] = Structure(corrected_energy, last_struct.desc, collect(last_struct.ij))
+            corrected_energy = round(last_struct.energy - e_sum, digits=1)
+            structs[end] = FoldElement(corrected_energy, last_struct.kind,
+                                       collect(last_struct.pairs), last_struct.detail)
             return vcat(structs, branches)
         end
 
-        # --- Case 2: Single Structure (Stack, Bulge, etc.) ---
-        if length(s_v.ij) == 1
-            i, j = only(s_v.ij)
+        # --- Case 2: Single FoldElement (Stack, Bulge, etc.) ---
+        if length(s_v.pairs) == 1
+            i, j = only(s_v.pairs)
             continue
         end
 
-        # --- Case 3: Hairpin (End of Structure) ---
+        # --- Case 3: Hairpin (End of FoldElement) ---
         return _trackback_energy(structs)
     end
 end
@@ -775,16 +776,16 @@ Args:
     structs: The structures for whom energy is being calculated.
 
 Returns:
-    Vector{Structure}: Structures in the folded DNA with energy.
+    Vector{FoldElement}: Structures in the folded DNA with energy.
 """
-function _trackback_energy(structs)::Vector{Structure}
+function _trackback_energy(structs)::Vector{FoldElement}
     n = length(structs)
-    structs_e = Vector{Structure}(undef, n)
+    structs_e = Vector{FoldElement}(undef, n)
 
     @inbounds for (i, str) in enumerate(structs)
-        e_next = i == n ? 0.0 : structs[i+1].e
-        e_corrected = round(str.e - e_next, digits=1)
-        corrected_struct = Structure(e_corrected, str.desc, copy(str.ij))
+        e_next = i == n ? 0.0 : structs[i+1].energy
+        e_corrected = round(str.energy - e_next, digits=1)
+        corrected_struct = FoldElement(e_corrected, str.kind, copy(str.pairs), str.detail)
         structs_e[i] = corrected_struct
     end
 

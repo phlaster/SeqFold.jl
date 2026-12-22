@@ -1,12 +1,12 @@
 """
-    fold(seq; temp = 37.0) -> Vector{Structure}
+    fold(seq; temp = 37.0) -> Vector{FoldElement}
 
 Predict the minimum free energy secondary structure of a nucleic acid sequence using a
 dynamic programming algorithm based on the [Zuker and Stiegler (1981) approach](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC326673/pdf/nar00394-0137.pdf).
 
 Implements the core of the nucleic acid folding algorithm. It calculates the
 thermodynamically most stable secondary structure for a given single-stranded
-DNA or RNA sequence. The result is a vector of  [`SeqFold.Structure`](@ref) objects, each element representing a
+DNA or RNA sequence. The result is a vector of  [`SeqFold.FoldElement`](@ref) objects, each element representing a
 distinct secondary structure (e.g., hairpin loop, stacked pair, bulge, interior loop, multibranch loop)
 that contributes to the overall folded structure.
 
@@ -35,22 +35,22 @@ that contributes to the overall folded structure.
 # Examples
 ```jldoctest
 julia> fold("CCAACCGGTTGG")
-4-element Vector{SeqFold.Structure}:
+4-element Vector{SeqFold.FoldElement}:
     1   12   -1.8  STACK:CC/GG    
     2   11   -1.5  STACK:CA/GT    
     3   10   -1.0  STACK:AA/TT    
     4    9    3.5  HAIRPIN:AC/TG  
 
 julia> fold("CCAACCGGTTGG", temp=70)
-2-element Vector{SeqFold.Structure}:
+2-element Vector{SeqFold.FoldElement}:
     5   12   -1.6  STACK_DE:CC/GG 
     6   11    3.2  HAIRPIN:CG/GT  
 ```
 
 # See also
-[`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.Structure`](@ref)
+[`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.FoldElement`](@ref)
 """
-function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Vector{Structure}
+function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Vector{FoldElement}
     v_cache, w_cache = _cache(seq, temp; molecule=molecule)
     n = length(seq)
     return _traceback(1, n, v_cache, w_cache)
@@ -77,7 +77,7 @@ reported, rounded to two decimal places.
   for the auto-detection rule. Energy parameters are 1 M NaCl reference values
   with no salt correction. Sequences shorter than 5 nucleotides cannot form a
   hairpin and give `dg == -Inf`;
-- `structures::Vector{Structure}` – result of [`fold`](@ref) function.
+- `structures::Vector{FoldElement}` – result of [`fold`](@ref) function.
 
 # Returns
 - `ΔG::Float64` – the total free energy of the predicted structure,
@@ -107,12 +107,12 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 """
 function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Float64
     structs = fold(seq, temp=temp, molecule=molecule)
-    ΔG = sum(s.e for s in structs)
+    ΔG = sum(s.energy for s in structs)
     return round(ΔG, digits=2)
 end
 
-function dg(structures::Vector{SeqFold.Structure})::Float64
-    ΔG = sum(s.e for s in structures)
+function dg(structures::Vector{SeqFold.FoldElement})::Float64
+    ΔG = sum(s.energy for s in structures)
     return round(ΔG, digits=2)
 end
 
@@ -185,7 +185,7 @@ function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol
                 cache[i, j] = Inf
             else
                 structs = _traceback(i, j, v_cache, w_cache)
-                ΔG = sum(s.e for s in structs)
+                ΔG = sum(s.energy for s in structs)
                 cache[i, j] = ΔG
             end
         end
@@ -202,7 +202,7 @@ Generate the dot-bracket notation representation of a predicted nucleic acid sec
 
 # Arguments
 - `seq::AbstractString`: The original nucleotide sequence that was folded.
-- `structs::Vector{Structure}`: A vector of `Structure` objects describing the folded structure,
+- `structs::Vector{FoldElement}`: A vector of `FoldElement` objects describing the folded structure,
   typically obtained from the [`fold`](@ref) function.
 
 # Examples
@@ -215,7 +215,7 @@ julia> dot_bracket(s, fold(s))
 julia> seq2 = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 
 julia> structs2 = fold(seq2)
-12-element Vector{SeqFold.Structure}:
+12-element Vector{SeqFold.FoldElement}:
     3   40   -1.3  STACK:GA/CT    
     4   39   -1.4  STACK:AGG/TGC  
     6   37   -1.5  STACK:GT/CA    
@@ -240,20 +240,20 @@ julia> count(==('('), dbn)  # Count base pairs
 ```
 
 # Notes
-- The function only considers the base pairs explicitly listed in the `.ij` field of each `Structure`.
+- The function only considers the base pairs explicitly listed in the `.pairs` field of each `FoldElement`.
 - It does not validate that the input structures are consistent or represent a physically possible configuration.
 - Pseudoknots (non-nested base pairs) are not handled by this simple representation and will not be correctly shown
   if present in the input structures.
 
 # See also
-[`fold`](@ref), [`SeqFold.Structure`](@ref)
+[`fold`](@ref), [`SeqFold.FoldElement`](@ref)
 """
-function dot_bracket(seq::AbstractString, structs::Vector{Structure})
+function dot_bracket(seq::AbstractString, structs::Vector{FoldElement})
     n = length(seq)
     result = fill('.', n)
     for s in structs
-        if length(s.ij) == 1
-            i, j = only(s.ij)
+        if length(s.pairs) == 1
+            i, j = only(s.pairs)
             result[i] = '('
             result[j] = ')'
         end

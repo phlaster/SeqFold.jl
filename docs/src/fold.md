@@ -10,7 +10,7 @@ julia> seq = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 julia> # Get the list of possible secondary structures for a sequence
 
 julia> folded = fold(seq) # calculated at 37°C by default, Julia uses 1-based indexing
-12-element Vector{SeqFold.Structure}:
+12-element Vector{SeqFold.FoldElement}:
     3   40   -1.3  STACK:GA/CT    
     4   39   -1.4  STACK:AGG/TGC  
     6   37   -1.5  STACK:GT/CA    
@@ -28,7 +28,7 @@ julia> dot_bracket(seq, folded) # get the dot-bracket notation
 "..((.((((.((...((.((....)).)).)).)))).)).........."
 
 julia> folded_hot = fold(seq, temp=80)
-4-element Vector{SeqFold.Structure}:
+4-element Vector{SeqFold.FoldElement}:
     7   19   -0.4  STACK:TC/AG    
     8   18   -0.5  STACK:CA/GT    
     9   17   -0.4  STACK:AG/TC    
@@ -67,7 +67,7 @@ dg
 
 ## Public names
 ```@docs
-SeqFold.Structure
+SeqFold.FoldElement
 SeqFold.dg_cache
 ```
 ## Structural validation (ArchiveII)

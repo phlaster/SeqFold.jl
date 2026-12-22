@@ -45,58 +45,56 @@ mutable struct Energies
     end
 end
 
+@enum FoldElementKind::UInt8 begin
+    STACK
+    STACK_DE
+    HAIRPIN
+    BULGE
+    INTERIOR_LOOP
+    BIFURCATION
+    ISOLATED
+end
+
 """
-    SeqFold.Structure(e, desc, ij)
+    FoldElement(energy, kind, pairs, detail)
 
-Represents a structural element within a predicted nucleic acid secondary structure.
+Represents one structural element of a predicted nucleic acid secondary
+structure (hairpin, stack, bulge, interior loop or multibranch loop).
 
-A `Structure` object encapsulates the energetic contribution (`e`), a descriptive
-string (`desc`) detailing the type of structural element (e.g., hairpin, stack,
-bulge, multibranch), and the base-pairing information (`ij`).
-
-This type is primarily used internally by the folding algorithm (see [`fold`](@ref))
-to represent and cache the energetics of different structural motifs. It can also
-be used to inspect the detailed components of a folded structure.
+A `FoldElement` is immutable and stores no display strings: `kind`, `pairs`,
+`detail` and, for stacked/hairpin elements, a packed code of the closing bases
+are enough for `show` to render a human-readable description on demand.
 
 # Fields
 
-- `e::Float64`: The free energy contribution (in kcal/mol) of this structural element.
-  A value of `-Inf` typically signifies an uninitialized or invalid structure,
-  while `Inf` often represents a null or discarded possibility during folding.
-- `desc::String`: A human-readable description of the structural element. Common
-  descriptions include:
-  - `"HAIRPIN:<seq>"`: A hairpin loop closed by specific base pairs.
-  - `"STACK:<bp1>/<bp2>"`: A stacked base pair.
-  - `"BULGE:<size>"`: A bulge loop of a specific size.
-  - `"INTERIOR_LOOP:<size1>/<size2>"`: An interior loop with specified sizes on each side.
-  - `"BIFURCATION:<unpaired>n/<helices>h"`: A multibranch loop with a certain number of unpaired
-    nucleotides and helices.
-- `ij::Vector{Tuple{Int, Int}}`: A list of base-pair indices `(i, j)` involved in this
-  structural element. For simple elements like a single hairpin or stack, this typically
-  contains one tuple `(i, j)` indicating the 1-based indices of the paired nucleotides.
-  For complex elements like multibranch loops, it can contain multiple tuples
-  representing the various stems (helices) that constitute the junction.
-
+- `energy::Float64`: free-energy contribution (kcal/mol) of this element.
+  `-Inf` marks an uninitialized/default element; `Inf` a null candidate.
+- `kind::FoldElementKind`: compact element kind (`STACK`, `STACK_DE`,
+  `HAIRPIN`, `BULGE`, `INTERIOR_LOOP`, `BIFURCATION`, `ISOLATED`).
+- `pairs::Vector{Tuple{Int,Int}}`: base-pair indices `(i, j)` involved in this
+  element (one pair for simple motifs, several stems for a multibranch loop).
+- `detail::NTuple{2,Int}`: compact numeric details (packed closing bases for
+  stacks/hairpins, loop sizes for loops, unpaired+helices for bifurcations).
 
 # Examples
 
 ```jldoctest
-julia> s1 = SeqFold.Structure() # Default, uninitialized
+julia> s1 = SeqFold.FoldElement() # Default, uninitialized
    0    0   -Inf
 
-julia> s2 = SeqFold.Structure(-3.2, "HAIRPIN:CG/CG", [(2, 7)])
-   2    7   -3.2  HAIRPIN:CG/CG
+julia> s2 = SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
+   2    7   -3.2  HAIRPIN
 
-julia> s3 = SeqFold.Structure(5.1, "BIFURCATION:2n/3h", [(1, 10), (15, 20), (25, 30)])
+julia> s3 = SeqFold.FoldElement(5.1, SeqFold.BIFURCATION, [(1, 10), (15, 20), (25, 30)], (2, 3))
    1   10    5.1  BIFURCATION:2n/3h
 
-julia> Bool(s1) # Check if structure is valid (not -Inf)
+julia> Bool(s1) # Check if element is valid (not -Inf)
 false
 
 julia> Bool(s2)
 true
 
-julia> s2 == SeqFold.Structure(-3.2, "HAIRPIN:CG/CG", [(2, 7)]) # Structures can be compared
+julia> s2 == SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
 true
 ```
 
@@ -104,30 +102,89 @@ true
 
 [`fold`](@ref), [`dg`](@ref), [`dot_bracket`](@ref)
 """
-mutable struct Structure
-    e::Float64
-    desc::String
-    ij::Vector{Tuple{Int, Int}}
+struct FoldElement
+    energy::Float64
+    kind::FoldElementKind
+    pairs::Vector{Tuple{Int, Int}}
+    detail::NTuple{2, Int}
+end
 
-    function Structure(e::Float64=-Inf, desc::String="", ij::Vector{Tuple{Int, Int}}=Tuple{Int, Int}[])
-        return new(e, desc, ij)
+FoldElement(energy::Float64 = -Inf) = FoldElement(energy, ISOLATED, Tuple{Int, Int}[], (0, 0))
+FoldElement(energy::Float64, kind::FoldElementKind, pairs::Vector{Tuple{Int, Int}}) =
+    FoldElement(energy, kind, pairs, (0, 0))
+
+Base.:(==)(a::FoldElement, b::FoldElement) =
+    a.energy == b.energy && a.kind == b.kind && a.pairs == b.pairs && a.detail == b.detail
+Base.Bool(st::FoldElement) = !isinf(st.energy) && st.energy != -Inf
+with_pairs(st::FoldElement, pairs::Vector{Tuple{Int, Int}}) =
+    FoldElement(st.energy, st.kind, pairs, st.detail)
+
+const _PACKED_BASES = ('?', 'A', 'C', 'G', 'T', 'U')
+
+@inline function _packed_base(c::AbstractChar)::Int
+    return c == 'A' ? 1 : c == 'C' ? 2 : c == 'G' ? 3 : c == 'T' ? 4 : c == 'U' ? 5 : 0
+end
+
+@inline function _base_at(ss, k)::Int
+    n = lastindex(ss)
+    return 1 <= k <= n ? _packed_base(ss[k]) : 0
+end
+
+@inline function _pair_detail_code(s, i, i1, j, j1)::Int
+    ss = _seqstring(s)
+    return _base_at(ss, i) | (_base_at(ss, i1) << 3) |
+           (_base_at(ss, j) << 6) | (_base_at(ss, j1) << 9)
+end
+
+@inline function _segment_detail_code(s, i, i1, j, j1)::NTuple{2,Int}
+    ss = _seqstring(s)
+    len = i1 - i + 1
+    code = 0
+    @inbounds for k in 0:(len - 1)
+        code |= _base_at(ss, i + k) << (3 * k)
+        code |= _base_at(ss, j - k) << (3 * (len + k))
+    end
+    return (code, len)
+end
+
+@inline _unpacked_base(code::Int, shift::Int) = _PACKED_BASES[((code >> shift) & 0x7) + 1]
+
+function _fold_element_description(st::FoldElement)::String
+    kind = st.kind
+    if kind === STACK || kind === STACK_DE || kind === HAIRPIN
+        prefix = kind === STACK ? "STACK" : kind === STACK_DE ? "STACK_DE" : "HAIRPIN"
+        code = st.detail[1]
+        len = st.detail[2]
+        if kind === STACK && len > 0
+            left = String([_unpacked_base(code, 3 * k) for k in 0:(len - 1)])
+            right = String([_unpacked_base(code, 3 * (len + k)) for k in 0:(len - 1)])
+            return string(prefix, ':', left, '/', right)
+        end
+        code == 0 && return prefix
+        return string(prefix, ':', _unpacked_base(code, 0), _unpacked_base(code, 3),
+                      '/', _unpacked_base(code, 6), _unpacked_base(code, 9))
+    elseif kind === BULGE
+        return string("BULGE:", st.detail[1])
+    elseif kind === INTERIOR_LOOP
+        return string("INTERIOR_LOOP:", st.detail[1], '/', st.detail[2])
+    elseif kind === BIFURCATION
+        return string("BIFURCATION:", st.detail[1], 'n', '/', st.detail[2], 'h')
+    elseif kind === ISOLATED
+        return ""
+    else
+        return string(kind)
     end
 end
 
-
-Base.:(==)(a::Structure, b::Structure) = a.e == b.e && a.ij == b.ij
-Base.Bool(st::Structure) = !isinf(st.e) && st.e != -Inf
-with_ij(st::Structure, ij::Vector{Tuple{Int, Int}}) = Structure(st.e, st.desc, ij)
-
-function Base.show(io::IO, st::Structure)
-    i, j = isempty(st.ij) ? (0, 0) : first(st.ij)
-    @printf(io, "%4d %4d %6.1f  %-15s", i, j, st.e, st.desc)
+function Base.show(io::IO, st::FoldElement)
+    i, j = isempty(st.pairs) ? (0, 0) : first(st.pairs)
+    @printf(io, "%4d %4d %6.1f  %-15s", i, j, st.energy, _fold_element_description(st))
 end
 
 
-const STRUCT_DEFAULT = Structure(-Inf)
-const STRUCT_NULL = Structure(Inf)
-const Structs = Vector{Vector{Structure}}
+const STRUCT_DEFAULT = FoldElement(-Inf)
+const STRUCT_NULL = FoldElement(Inf)
+const Structs = Vector{Vector{FoldElement}}
 
 
 """

@@ -14,7 +14,7 @@ SeqFold
 export tm, MeltingConditions
 export dg, fold, dot_bracket
 
-public Structure
+public FoldElement
 public complement, revcomp, gc_content
 public tm_cache, gc_cache, dg_cache
 
