@@ -104,19 +104,23 @@ authoritative and self-contained:
 
 ## Commands
 
+Always run Julia with `--startup-file=no`, so a user `startup.jl`
+(`~/.julia/config/startup.jl`: preloaded packages, env tweaks) cannot pollute
+tests, doctests or — critically — timings.
+
 ```bash
-julia --project=. -e 'using Pkg; Pkg.instantiate()'
-julia --project=. -e 'using Pkg; Pkg.test()'                 # Aqua + JET + all tests
-julia --project=. -e 'using Pkg; Pkg.test(; coverage=true)'   # local coverage run
-julia --project=. -e 'using SeqFold; @show tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT"); @show dg("ACGTACGTAC")'
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'                 # Aqua + JET + all tests
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.test(; coverage=true)'   # local coverage run
+julia --startup-file=no --project=. -e 'using SeqFold; @show tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT"); @show dg("ACGTACGTAC")'
 ```
 
 Docs and doctests (same shape as CI):
 
 ```bash
-julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
-julia --project=docs docs/make.jl
-julia --project=docs -e 'using Documenter: DocMeta, doctest; using SeqFold; DocMeta.setdocmeta!(SeqFold, :DocTestSetup, :(using SeqFold); recursive=true); doctest(SeqFold)'
+julia --startup-file=no --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'
+julia --startup-file=no --project=docs docs/make.jl
+julia --startup-file=no --project=docs -e 'using Documenter: DocMeta, doctest; using SeqFold; DocMeta.setdocmeta!(SeqFold, :DocTestSetup, :(using SeqFold); recursive=true); doctest(SeqFold)'
 ```
 
 ## Verification before reporting
@@ -144,6 +148,19 @@ julia --project=docs -e 'using Documenter: DocMeta, doctest; using SeqFold; DocM
 - When a release changes no folding algorithms (e.g. 0.5.0 → 0.6.0), do not
   add a duplicate curve: keep the existing measurements under the latest
   version label and note the no-algorithm-change fact in the chart text.
+- Julia curves are measured with Chairmarks.jl, never with ad-hoc wall-clock
+  loops. Install Chairmarks in a scratch environment under `/tmp` (e.g.
+  `Pkg.develop` the repo or a local clone at the tagged release) — never add
+  it to `[deps]` or `[extras]`; SeqFold stays dependency-free. Protocol:
+  100 random DNA sequences per length, `MersenneTwister(12345)`, the
+  benchmarked function cycles through the sequence set (every call sees a
+  fresh input), `seconds=2.0` per benchmark, statistics from
+  `Statistics.median/mean/quantile` over the `Chairmarks.Benchmark`
+  (field-wise over `Sample.time`). Python `seqfold` curves use per-call
+  wall-clock timing after warm-up. The chart plots medians only (per-call
+  times are right-skewed); keep mean/median/p90 in the CSV. Bench and
+  render scripts live in `/tmp` and are not committed; the committed
+  artifacts are `docs/src/assets/comparison_benchmark.csv` and the PNG.
 
 ## CLI entry point
 
