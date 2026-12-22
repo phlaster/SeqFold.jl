@@ -105,12 +105,12 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 ## Per-call microbenchmark
 
 The chart below compares per-call runtime on random DNA sequences of lengths
-5, 10, 20, 40 and 80 nt, using the same sequences for all implementations.
-Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 on Julia
-1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0.
-Points show mean wall-clock time per call on a log-log scale; the underlying
-mean/median/p90 data are available in
-[`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
+5, 10, 20, 40, 80 and 160 nt, using the same sequences for all implementations.
+Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 and 0.4.0
+on Julia 1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0 on Python 3.12.
+Points show mean wall-clock time per call on a log-log scale; error bars span
+the median to the p90 of per-call times. The underlying mean/median/p90 data
+are available in [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
@@ -119,7 +119,9 @@ At 20 nt — a typical PCR primer length — SeqFold.jl is faster than both the
 and it remains faster from 10 nt upward in these measurements. At 5 nt its
 per-call overhead puts it close to `seqfold` 0.9.0 and behind `seqfold` 0.10.2.
 The advantage over `seqfold` 0.9.0 grows rapidly with sequence length;
-`seqfold` 0.10.2 remains the closest competitor.
+`seqfold` 0.10.2 remains the closest competitor. Against SeqFold.jl 0.4.0
+(light purple), the current `fold` is roughly an order of magnitude faster at
+80 nt (1.4 ms vs 16.4 ms per call), and the gap widens further at 160 nt.
 
 ## What changed compared with `seqfold.py`
 
