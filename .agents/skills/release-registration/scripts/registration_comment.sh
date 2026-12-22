@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the JuliaRegistrator trigger comment and a release-notes draft.
+# Print the JuliaRegistrator trigger comment (with Release notes) and checklist.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -7,6 +7,8 @@ cd "$ROOT"
 
 branch=""
 subdir=""
+notes_file=""
+commit="HEAD"
 no_prechecks=0
 allow_unpushed=0
 trigger_only=0
@@ -15,6 +17,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --branch) branch="${2:?--branch needs a value}"; shift 2 ;;
         --subdir) subdir="${2:?--subdir needs a value}"; shift 2 ;;
+        --notes-file) notes_file="${2:?--notes-file needs a value}"; shift 2 ;;
+        --commit) commit="${2:?--commit needs a value}"; shift 2 ;;
         --no-prechecks) no_prechecks=1; shift ;;
         --allow-unpushed) allow_unpushed=1; shift ;;
         --trigger-only) trigger_only=1; shift ;;
@@ -23,7 +27,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-version="$(grep -E '^version = "' Project.toml | head -1 | sed -E 's/^version = "([^"]+)".*/\1/')"
+version="$(git show "$commit:Project.toml" | grep -E '^version = "' | head -1 | sed -E 's/^version = "([^"]+)".*/\1/')"
 [ -n "$version" ] || { echo "cannot read version from Project.toml" >&2; exit 1; }
 
 fail=0
@@ -67,42 +71,85 @@ if [ "$trigger_only" -eq 1 ]; then
     exit 0
 fi
 
-sha="$(git rev-parse --short HEAD)"
-prev="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-
-cat <<EOF
-## Registration trigger
-
-Version: v$version
-Commit:  $sha ($(git rev-parse HEAD))
-Post this as a GitHub comment on the release commit page
-(https://github.com/$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')/commit/$(git rev-parse HEAD))
-or on any issue/PR of the repository:
-
-$trigger
-
-Optional forms:
-  @JuliaRegistrator register branch=NAME
-  @JuliaRegistrator register subdir=PATH
-EOF
-
-echo
-echo "## Release notes draft (v$version)"
-if [ -n "$prev" ]; then
-    echo "Diff since $prev: \`git log --format='- %s' $prev..HEAD\`"
-    echo
-    git log --reverse --format='- %s' "$prev..HEAD"
+# Curated notes file, or an auto-draft grouped by changed paths.
+if [ -n "$notes_file" ]; then
+    [ -f "$notes_file" ] || { echo "notes file not found: $notes_file" >&2; exit 1; }
+    notes="$(cat "$notes_file")"
 else
-    echo "- (no previous tag found; list the changes manually)"
+    prev="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+    range="$commit"
+    if [ -n "$prev" ]; then range="$prev..$commit"; fi
+    model="" docs="" ci="" maint="" other=""
+    while IFS= read -r line; do
+        [ -n "$line" ] || continue
+        sha="${line%% *}"
+        subj="${line#* }"
+        files="$(git show --name-only --format='' "$sha" 2>/dev/null || true)"
+        bullet="- $subj"
+        if printf '%s\n' "$files" | grep -qE '^(src/|test/)'; then
+            model="$model$bullet"$'\n'
+        elif printf '%s\n' "$files" | grep -qE '^(docs/|README\.md)'; then
+            docs="$docs$bullet"$'\n'
+        elif printf '%s\n' "$files" | grep -qE '^\.github/'; then
+            ci="$ci$bullet"$'\n'
+        elif printf '%s\n' "$files" | grep -qE '^(AGENTS\.md|\.agents/)'; then
+            maint="$maint$bullet"$'\n'
+        else
+            other="$other$bullet"$'\n'
+        fi
+    done < <(git log --reverse --format='%h %s' "$range")
+    notes="## Breaking changes
+
+- (to verify: list public API/behaviour changes or state \"None in the public API.\")
+"
+    [ -n "$model" ] && notes="$notes
+## Model and validation
+
+$model"
+    [ -n "$docs" ] && notes="$notes
+## Documentation
+
+$docs"
+    [ -n "$ci" ] && notes="$notes
+## CI
+
+$ci"
+    [ -n "$other" ] && notes="$notes
+## Other
+
+$other"
+    [ -n "$maint" ] && notes="$notes
+## Maintenance
+
+$maint"
+    notes="$(printf '%s' "$notes" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
+    notes="DRAFT AUTO-GROUPED — edit before posting.
+$notes"
 fi
 
-cat <<'EOF'
+sha="$(git rev-parse --short "$commit")"
+remote="$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
 
-## After registration
+cat <<EOF
+## Post on the release commit page
+https://github.com/$remote/commit/$(git rev-parse "$commit")
+(or on any issue/PR of the repository)
 
+----- BEGIN TRIGGER COMMENT -----
+$trigger
+
+Release notes:
+
+$notes
+----- END TRIGGER COMMENT -----
+
+## Preconditions checked
+Version: v$version, commit $sha, tag v$version not created locally
+
+## After registration (not part of the comment)
 1. Post the trigger comment (needs explicit user approval first).
 2. Wait for the JuliaRegistrator General-registry PR and the TagBot-created
-   vX.Y.Z tag/GitHub release (~15 minutes).
+   v$version tag/GitHub release (~15 minutes).
 3. Do not tag or edit the registry manually when the standard flow applies.
 4. Record the commit SHA, tag/release URL, registry PR link and any DePPA
    compat follow-up in the final report.
