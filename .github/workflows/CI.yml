@@ -31,6 +31,14 @@ jobs:
           - macos-latest
         arch:
           - x64
+        # macos-latest runners are Apple Silicon (arm64): build aarch64 there,
+        # x64 everywhere else.
+        include:
+          - os: macos-latest
+            arch: aarch64
+        exclude:
+          - os: macos-latest
+            arch: x64
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
