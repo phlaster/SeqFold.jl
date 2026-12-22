@@ -62,7 +62,8 @@ repository and fix this file in the same commit.
 ## Julia standards
 
 Detailed checklists live in this repository under `.agents/skills/`
-(`julia-quality`, `coverage-95`, `docs-repl`). The non-negotiables below are
+(`julia-quality`, `coverage-95`, `docs-repl`, `microbenchmark`, `interop-check`,
+`release-registration`, `merge-decision`). The non-negotiables below are
 authoritative and self-contained:
 
 - Idiomatic Julia: multiple dispatch, concrete struct fields, explicit
@@ -72,6 +73,9 @@ authoritative and self-contained:
   only with a stated, tested invariant.
 - Every exported/`public` symbol has an accurate docstring; update the relevant
   `docs/src/*.md` page when public behaviour changes.
+- Enum-like keyword choices (`molecule`, `conditions`, ...) accept both `Symbol`
+  and `AbstractString` so Python juliacall/R JuliaCall callers can pass plain
+  strings; verify with the `interop-check` skill when changing such keywords.
 - User-facing types (`Structure`, `MeltingConditions`) keep readable REPL output:
   compact `show(io, x)` plus rich `show(io, ::MIME"text/plain", x)`, respecting
   `get(io, :color, false)`; keep or extend the show tests.
@@ -158,9 +162,10 @@ julia --startup-file=no --project=docs -e 'using Documenter: DocMeta, doctest; u
   `Statistics.median/mean/quantile` over the `Chairmarks.Benchmark`
   (field-wise over `Sample.time`). Python `seqfold` curves use per-call
   wall-clock timing after warm-up. The chart plots medians only (per-call
-  times are right-skewed); keep mean/median/p90 in the CSV. Bench and
-  render scripts live in `/tmp` and are not committed; the committed
-  artifacts are `docs/src/assets/comparison_benchmark.csv` and the PNG.
+  times are right-skewed); keep mean/median/p90 in the CSV. Bench, CSV-update
+  and render scripts live under `.agents/skills/microbenchmark/scripts/`; the
+  committed artifacts are `docs/src/assets/comparison_benchmark.csv` and the
+  PNG. Follow `.agents/skills/microbenchmark/SKILL.md`.
 
 ## CLI entry point
 
@@ -179,8 +184,14 @@ change before writing code.
 - `dev` exists as an integration branch: feature branches may be merged into
   `dev` first, after which `dev` can be fast-forwarded into `master` for a
   release. `master` remains the release branch.
-- Releases follow `.agents/skills/release/SKILL.md`. Never tag, push release refs
-  or open a GeneralRegistry entry without explicit user approval.
+- Releases follow `.agents/skills/release/SKILL.md`; registration comments and
+  release notes follow `.agents/skills/release-registration/SKILL.md`. Never tag,
+  push release refs or open a GeneralRegistry entry without explicit user
+  approval.
+- **Before proposing to merge a feature branch into `dev`**: run
+  `.agents/skills/merge-decision/SKILL.md` (auto-compacted branch brief +
+  decision-arbiter verdict on completeness and merge appropriateness). The
+  verdict is advisory; if it recommends hold/revise, do not propose the merge.
 - A public API change can require a DePPA compat update. Report it; do not edit
   the DePPA repository from here.
 

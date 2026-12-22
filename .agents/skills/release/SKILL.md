@@ -15,12 +15,21 @@ user approval in the current session.
    the numerical suite must be green.
 4. Docs gate: build with `julia --project=docs docs/make.jl` and run doctests
    (see `docs-repl` skill). `checkdocs = :public` must pass.
-5. Review the public API diff (`git diff` on `src/`, exports and `public` lines)
+5. Gold gate: run the standalone checks listed in `test/gold/README.md`,
+   re-verify the ArchiveII metrics (routine 80-RNA, heavy-125, extended-234)
+   and Tm checks against `test/gold/BASELINE.md`, and report any drift before
+   quoting metrics in docs.
+6. Benchmark chart: follow `.agents/skills/microbenchmark/SKILL.md`. If the
+   release changes folding algorithms, measure and add a new curve; if not,
+   relabel the existing current curve with the release version and keep 0.4.0
+   as the baseline. Update `docs/src/comparison.md` prose numbers.
+7. Review the public API diff (`git diff` on `src/`, exports and `public` lines)
    and state whether DePPA.jl needs a compat update. Do not edit the DePPA
    repository from here.
-6. Commit, tag per repository convention, push. The TagBot workflow is
-   configured; registration goes through the JuliaRegistrators GitHub app /
-   GeneralRegistry PR — do not edit the registry or tag manually when the
-   standard flow applies.
-7. Report: version, commit and tag, test/docs/doctest evidence, and any
-   cross-package follow-up.
+8. Commit with a release summary, push `master` (and sync `dev`). Do not tag
+   or edit the registry manually: registration and TagBot follow
+   `.agents/skills/release-registration/SKILL.md`. Generate the trigger
+   comment and release-notes draft there, get explicit user approval before
+   posting `@JuliaRegistrator register`.
+9. Report: version, commit and tag/registration status, test/docs/doctest and
+   gold evidence, and any cross-package follow-up.
