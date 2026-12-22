@@ -104,6 +104,70 @@ end
     JET.test_package(SeqFold; target_modules = (SeqFold,))
 end
 
+@testset "types.jl" begin
+    @testset "Structure" begin
+        @test Bool(SeqFold.Structure()) == false          # default: e = -Inf
+        @test Bool(SeqFold.STRUCT_DEFAULT) == false
+        @test Bool(SeqFold.STRUCT_NULL) == false          # e = Inf
+        @test Bool(SeqFold.Structure(0.0)) == true
+        @test Bool(SeqFold.Structure(-3.2, "HAIRPIN:CG/CG", [(2, 7)])) == true
+        # == compares energy and pairings only, not the description
+        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) == SeqFold.Structure(-3.2, "B", [(2, 7)])
+        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) != SeqFold.Structure(-3.1, "A", [(2, 7)])
+        @test SeqFold.Structure(-3.2, "A", [(2, 7)]) != SeqFold.Structure(-3.2, "A", [(2, 8)])
+        # compact show: empty ij prints 0/0; otherwise the first pair
+        @test startswith(sprint(show, SeqFold.Structure()), "   0    0")
+        @test startswith(sprint(show, SeqFold.Structure(-1.0, "X", [(3, 9), (2, 8)])), "   3    9")
+        # with_ij keeps energy and description, replaces pairings
+        st = SeqFold.with_ij(SeqFold.Structure(-2.0, "D", [(1, 2)]), [(3, 4)])
+        @test (st.e, st.desc, st.ij) == (-2.0, "D", [(3, 4)])
+    end
+
+    @testset "MeltingConditions constructors" begin
+        # Tuple and NamedTuple forms
+        @test MeltingConditions((10, 0, 0, 0, 0, 5, 0)) == MeltingConditions(10, 0, 0, 0, 0, 5, 0)
+        @test MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0) == MeltingConditions(10, 0, 0, 0, 10, 0, 0)
+        @test MeltingConditions((; seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0)) == MeltingConditions(10, 0, 0, 0, 10, 0, 0)
+        # Integer inputs are stored as Float64
+        @test typeof(MeltingConditions(10, 0, 0, 0, 0, 5, 0).seq1_conc) == Float64
+        # Override of a preset, in place
+        mc = MeltingConditions(:std; Na=100)
+        @test (mc.seq1_conc, mc.seq2_conc, mc.Na, mc.K, mc.Tris, mc.Mg, mc.dNTPs) == (25.0, 25.0, 100.0, 0.0, 0.0, 0.0, 0.0)
+        mc = MeltingConditions(:pcr; Mg=3.0, dNTPs=0.4)
+        @test (mc.Mg, mc.dNTPs, mc.K) == (3.0, 0.4, 50.0)
+        @test_throws ArgumentError MeltingConditions(:std; bogus=1)
+        # Validation: low total concentration and no cations
+        @test_throws ArgumentError MeltingConditions(0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0)
+        @test_throws ArgumentError MeltingConditions(10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    end
+
+    @testset "MeltingConditions show" begin
+        # Compact show
+        @test sprint(show, SeqFold.PCR_CONDITIONS) == "MeltingConditions(:pcr)"
+        @test sprint(show, SeqFold.STD_CONDITIONS) == "MeltingConditions(:std)"
+        s = sprint(show, MeltingConditions(10, 0, 0, 0, 0, 5, 0))
+        @test occursin("seq1=10.0nM", s) && occursin("Mg=5.0mM", s)
+        @test occursin("Na=50.0mM", sprint(show, MeltingConditions(10, 0, 50, 0, 0, 0, 0)))
+        # No printable parameters (seq1/Mg/Na all zero) -> plain custom
+        @test sprint(show, MeltingConditions(0, 25, 0, 50, 0, 0, 0)) == "MeltingConditions(custom)"
+        # Rich show: preset headers
+        @test startswith(sprint(show, "text/plain", SeqFold.PCR_CONDITIONS), "MeltingConditions (PCR preset)")
+        @test startswith(sprint(show, "text/plain", SeqFold.STD_CONDITIONS), "MeltingConditions (standard preset)")
+        # Rich show: custom annotations for NEB/standard values
+        @test occursin("Na⁺: 50.0 mM (standard hybridization buffer)", sprint(show, "text/plain", MeltingConditions(10, 0, 50, 0, 0, 0, 0)))
+        @test occursin("K⁺: 50.0 mM (NEB Taq buffer component)", sprint(show, "text/plain", MeltingConditions(10, 0, 0, 50, 0, 0, 0)))
+        @test occursin("Tris: 2.0 mM (NEB Taq buffer component)", sprint(show, "text/plain", MeltingConditions(10, 0, 0, 0, 2, 0, 0)))
+        @test occursin("Mg²⁺: 1.8 mM (optimal for Taq DNA Polymerase per NEB guidelines)", sprint(show, "text/plain", MeltingConditions(10, 0, 0, 0, 0, 1.8, 0)))
+        @test occursin("Mg²⁺: 5.0 mM (higher than NEB's recommended 1.5-2.0 mM range)", sprint(show, "text/plain", MeltingConditions(10, 0, 0, 0, 0, 5, 0)))
+        @test occursin("dNTPs: 0.8 mM (total) (standard PCR: 0.2 mM of each dNTP)", sprint(show, "text/plain", MeltingConditions(10, 0, 0, 0, 0, 5, 0.8)))
+        # Non-annotated values print without the parenthetical
+        s = sprint(show, "text/plain", MeltingConditions(10, 0, 30, 0, 0, 0, 0))
+        @test occursin("Na⁺: 30.0 mM", s) && !occursin("standard hybridization", s)
+        s = sprint(show, "text/plain", MeltingConditions(10, 0, 0, 0, 0, 5, 0.4))
+        @test occursin("dNTPs: 0.4 mM (total)", s) && !occursin("standard PCR", s)
+    end
+end
+
 @testset "tm.jl" begin
     @testset "MeltingConditions" begin
         @testset "Throws" begin

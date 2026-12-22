@@ -233,6 +233,9 @@ end
 MeltingConditions(s::Symbol) = MeltingConditions(Val(s))
 # String form ("pcr"/"std"), so juliacall/JuliaCall callers can pass plain strings.
 MeltingConditions(s::AbstractString) = MeltingConditions(Symbol(s))
+# Preset with in-place overrides, e.g. MeltingConditions(:std; Na=100)
+MeltingConditions(s::Union{Symbol, AbstractString}; kwargs...) =
+    MeltingConditions(MeltingConditions(s); kwargs...)
 MeltingConditions(::Val{:pcr}) = PCR_CONDITIONS
 MeltingConditions(::Val{:std}) = STD_CONDITIONS
 MeltingConditions(t::Tuple{Vararg{Real,7}}) = MeltingConditions(t...)
