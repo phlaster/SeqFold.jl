@@ -176,6 +176,9 @@ change before writing code.
   docs for a feature (or a non-trivial fix), create a dedicated feature branch
   (e.g. `feat/...` or `fix/...`) and commit there. Never commit feature work
   directly on `master`; merge only after the verification gates pass.
+- `dev` exists as an integration branch: feature branches may be merged into
+  `dev` first, after which `dev` can be fast-forwarded into `master` for a
+  release. `master` remains the release branch.
 - Releases follow `.agents/skills/release/SKILL.md`. Never tag, push release refs
   or open a GeneralRegistry entry without explicit user approval.
 - A public API change can require a DePPA compat update. Report it; do not edit
