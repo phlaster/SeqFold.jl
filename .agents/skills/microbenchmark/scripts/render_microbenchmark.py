@@ -51,11 +51,17 @@ def styles_for(implementations):
     for label in julia:
         if label == current:
             color, marker = "#7B2CBF", "o"
+            suffix = f"{JULIA_RUNTIME}, batch, 1 thread" if "dev" in label else JULIA_RUNTIME
         elif _ver_key(label) == (0, 4, 0):
-            color, marker = "#C9A0E8", "^"
+            color, marker = "#D8C8EE", "^"
+            suffix = JULIA_RUNTIME
+        elif _ver_key(label) == (0, 7, 0):
+            color, marker = "#B9A4C9", "v"
+            suffix = JULIA_RUNTIME
         else:
             color, marker = "#9CA3AF", "v"
-        styles[label] = (color, marker, f"{label} ({JULIA_RUNTIME})")
+            suffix = JULIA_RUNTIME
+        styles[label] = (color, marker, f"{label} ({suffix})")
     return styles
 
 
