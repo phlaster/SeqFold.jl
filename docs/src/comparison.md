@@ -109,7 +109,8 @@ The chart below compares per-call runtime on random DNA sequences of lengths
 Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 and 0.4.0
 on Julia 1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0 on Python 3.12.
 Lines show mean wall-clock time per call on a log-log scale; shaded bands
-span the median to the p90 of per-call times. The underlying mean/median/p90 data
+span the median to the p90 of per-call times, extended to include the mean
+when it falls outside that range. The underlying mean/median/p90 data
 are available in [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
