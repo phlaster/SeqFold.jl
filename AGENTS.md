@@ -14,7 +14,7 @@
 
 ## Module roles
 
-Structure is derived from the repository, never stored here. Run the
+Repository structure is derived from the repository, never stored here. Run the
 repository-local skill `.agents/skills/julia-repo-map/scripts/repo_map.jl` for
 the live module order, public surface, tests and docstring audit. Fallback
 without Julia: `git ls-files 'src/**' 'test/**'` plus
@@ -22,7 +22,7 @@ without Julia: `git ls-files 'src/**' 'test/**'` plus
 
 Module roles (the part that names alone do not tell you):
 
-- `src/types.jl` — core types (`Energies`, `Structure`, `MeltingConditions`),
+- `src/types.jl` — core types (`Energies`, `FoldElement`, `MeltingConditions`),
   presets, and their `Base.show` methods.
 - `src/tm.jl` — melting temperature, salt correction, and `tm`/`gc_cache` caches.
 - `src/fold_context.jl` — shared `FoldThermoContext` (temperature-scaled energy
@@ -72,7 +72,7 @@ Detailed checklists and current commands live in `.agents/skills/`
 - Enum-like keyword choices (`molecule`, `conditions`, ...) accept both `Symbol`
   and `AbstractString` for Python juliacall/R JuliaCall callers; verify with the
   `interop-check` skill.
-- User-facing types (`Structure`, `MeltingConditions`) keep readable REPL output:
+- User-facing types (`FoldElement`, `MeltingConditions`) keep readable REPL output:
   compact `show(io, x)` plus rich `show(io, ::MIME"text/plain", x)`, respecting
   `get(io, :color, false)`; keep or extend the show tests.
 - Formatting: match the style of the file you edit; do not reformat untouched
