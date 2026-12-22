@@ -12,7 +12,7 @@
   third-party package to `[deps]`. Downstream integration belongs to DePPA's
   extension, not here.
 
-## Package map
+## Module roles
 
 Structure is derived from the repository, never stored here. Run the
 repository-local skill `.agents/skills/julia-repo-map/scripts/repo_map.jl` for
@@ -22,7 +22,6 @@ without Julia: `git ls-files 'src/**' 'test/**'` plus
 
 Module roles (the part that names alone do not tell you):
 
-- `src/SeqFold.jl` — entry module: exports, `public` names, `include` order.
 - `src/types.jl` — core types (`Energies`, `Structure`, `MeltingConditions`),
   presets, and their `Base.show` methods.
 - `src/tm.jl` — melting temperature, salt correction, and `tm`/`gc_cache` caches.
