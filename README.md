@@ -65,4 +65,7 @@ dg(seq)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). SeqFold.jl began as a Julia port of the
+MIT-licensed [`seqfold`](https://github.com/Lattice-Automation/seqfold)
+project (Copyright (c) 2019 Lattice Automation) and has since diverged; the
+original copyright notice is preserved.

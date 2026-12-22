@@ -1,8 +1,11 @@
 # Citations and references
 
 SeqFold.jl grew out of the algorithmic ideas of the Python
-[`seqfold`](https://github.com/Lattice-Automation/seqfold) library. Its
-thermodynamic model and validation base rely on published primary literature.
+[`seqfold`](https://github.com/Lattice-Automation/seqfold) library (MIT,
+Copyright (c) 2019 Lattice Automation): it began as a Julia port of that
+project and has since diverged. Its thermodynamic model and validation base
+rely on published primary literature; the original MIT copyright notice is
+preserved in `LICENSE`.
 The NNDB parameter database is hosted at
 [RNAstructure/NNDB](https://rna.urmc.rochester.edu/NNDB/).
 
