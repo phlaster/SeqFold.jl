@@ -172,6 +172,10 @@ change before writing code.
 ## Release and branches
 
 - `master` is the release branch; work in a feature branch unless told otherwise.
+- **Feature work always starts on a new branch**: before editing source, tests or
+  docs for a feature (or a non-trivial fix), create a dedicated feature branch
+  (e.g. `feat/...` or `fix/...`) and commit there. Never commit feature work
+  directly on `master`; merge only after the verification gates pass.
 - Releases follow `.agents/skills/release/SKILL.md`. Never tag, push release refs
   or open a GeneralRegistry entry without explicit user approval.
 - A public API change can require a DePPA compat update. Report it; do not edit
