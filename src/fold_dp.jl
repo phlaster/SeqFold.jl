@@ -14,6 +14,16 @@ Keyword Args:
 Returns:
     `(w_cache, v_cache)` tuple
 """
+function _normalize_molecule(molecule)
+    mol = molecule isa Symbol ? molecule :
+          molecule isa AbstractString ? Symbol(molecule) :
+          throw(ArgumentError("molecule must be :auto, :dna or :rna, got $molecule"))
+    if mol === :dna || mol === :rna || mol === :auto
+        return mol
+    end
+    throw(ArgumentError("molecule must be :auto, :dna or :rna, got :$mol"))
+end
+
 function _cache(seq, temp; molecule=:auto)
     if !(-50 ≤ temp ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
@@ -22,17 +32,13 @@ function _cache(seq, temp; molecule=:auto)
 
     # Accept :dna/:rna/:auto as Symbols (idiomatic Julia) or "dna"/"rna"/"auto"
     # as Strings, so juliacall/JuliaCall callers can pass plain strings.
-    mol = molecule isa Symbol ? molecule :
-          molecule isa AbstractString ? Symbol(molecule) :
-          throw(ArgumentError("molecule must be :auto, :dna or :rna, got $molecule"))
+    mol = _normalize_molecule(molecule)
     is_dna = if mol === :dna
         true
     elseif mol === :rna
         false
-    elseif mol === :auto
-        nothing  # auto-detect from the alphabet: T -> DNA, U -> RNA, A/C/G only -> RNA
     else
-        throw(ArgumentError("molecule must be :auto, :dna or :rna, got :$mol"))
+        nothing  # auto-detect from the alphabet: T -> DNA, U -> RNA, A/C/G only -> RNA
     end
     seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 

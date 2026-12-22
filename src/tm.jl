@@ -58,7 +58,10 @@ self-complementary sequences are instead treated as ordinary mismatch duplexes.
 function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, kwargs...)
     base_cond = MeltingConditions(conditions)
     cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
-    
+    return _tm_with_conditions(seq1, seq2, cond)
+end
+
+function _tm_with_conditions(seq1::AbstractString, seq2::AbstractString, cond::MeltingConditions)
     seq1, seq2, seq_len, gc_count = _parse_input(seq1, seq2)
     gc = gc_count / seq_len
 

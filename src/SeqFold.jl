@@ -13,10 +13,13 @@ SeqFold
 
 export tm, MeltingConditions
 export dg, fold, dot_bracket
+export tm_batch, dg_batch, fold_batch
 
 public FoldElement
+public batch!
 public complement, revcomp, gc_content
 public tm_cache, gc_cache, dg_cache
+public AbstractBatchWorkspace, TmWorkspace, FoldWorkspace
 
 using Printf
 
@@ -31,5 +34,6 @@ include("fold_context.jl")
 include("fold_energy.jl")
 include("fold_dp.jl")
 include("fold.jl")
+include("batch.jl")
 
 end # module

@@ -732,6 +732,109 @@ end
     end
 end
 
+@testset "batch.jl" begin
+    @testset "workspaces" begin
+        ws_tm = SeqFold.TmWorkspace(conditions = :pcr)
+        @test ws_tm isa SeqFold.AbstractBatchWorkspace
+        @test ws_tm.conditions == MeltingConditions(:pcr)
+        @test SeqFold.TmWorkspace(:std).conditions == MeltingConditions(:std)
+        @test SeqFold.TmWorkspace(; conditions = "std", Na = 100).conditions == MeltingConditions(:std; Na = 100)
+        @test_throws MethodError SeqFold.TmWorkspace(conditions = :bogus)
+        @test_throws ArgumentError SeqFold.TmWorkspace(:std; bogus = 1)
+
+        ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
+        @test ws_f isa SeqFold.AbstractBatchWorkspace
+        @test (ws_f.temp, ws_f.molecule) == (37.0, :dna)
+        @test SeqFold.FoldWorkspace(20.0, "rna").molecule === :rna
+        @test_throws ArgumentError SeqFold.FoldWorkspace(temp = 200.0)
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :protein)
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = 1)
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = "protein")
+    end
+
+    @testset "ntasks" begin
+        n = Threads.nthreads()
+        @test SeqFold._resolve_ntasks(1) == 1
+        @test SeqFold._resolve_ntasks(n) == n
+        @test SeqFold._resolve_ntasks(:half) == max(1, n ÷ 2)
+        @test SeqFold._resolve_ntasks("half") == max(1, n ÷ 2)
+        @test SeqFold._resolve_ntasks(:all) == n
+        @test SeqFold._resolve_ntasks("all") == n
+        @test_throws ArgumentError SeqFold._resolve_ntasks(0)
+        @test_throws ArgumentError SeqFold._resolve_ntasks(-1)
+        @test_throws ArgumentError SeqFold._resolve_ntasks(n + 1)
+        @test_throws ArgumentError SeqFold._resolve_ntasks(:bogus)
+        @test_throws ArgumentError SeqFold._resolve_ntasks("bogus")
+        @test_throws ArgumentError SeqFold._resolve_ntasks(1.5)
+    end
+
+    @testset "tm_batch" begin
+        seqs = ["GGGGGG", "ACGTACGT", "GCGCGCGC"]
+        @test tm_batch(seqs) == [tm(s) for s in seqs]
+        @test tm_batch(seqs; conditions = :std) == [tm(s; conditions = :std) for s in seqs]
+        @test tm_batch(seqs; conditions = "std", Na = 100) ==
+              [tm(s; conditions = "std", Na = 100) for s in seqs]
+        @test tm_batch(seqs; ntasks = :all) == [tm(s) for s in seqs]
+        @test tm_batch(seqs; ntasks = "half") == [tm(s) for s in seqs]
+        @test tm_batch(String[]) == Float64[]
+
+        seq1s = ["ACGTACGT", "GGGGGG"]
+        seq2s = ["TGCATGCA", "CCCCCC"]
+        @test tm_batch(seq1s, seq2s) == [tm(a, b) for (a, b) in zip(seq1s, seq2s)]
+        @test tm_batch(seq1s, seq2s; conditions = :std) ==
+              [tm(a, b; conditions = :std) for (a, b) in zip(seq1s, seq2s)]
+        @test tm_batch(String[], String[]) == Float64[]
+        @test_throws DimensionMismatch tm_batch(["ACGT"], ["ACGT", "ACGT"])
+        @test_throws DimensionMismatch tm_batch(["ACGT"], ["ACG"])
+        @test_throws ArgumentError tm_batch(["ACGTX"])
+
+        ws = SeqFold.TmWorkspace(conditions = :pcr)
+        out = Vector{Float64}(undef, length(seqs))
+        @test SeqFold.batch!(out, ws, seqs) === out
+        @test out == [tm(s) for s in seqs]
+        @test_throws DimensionMismatch SeqFold.batch!(zeros(2), ws, seqs)
+        sip = Vector{Float64}(undef, length(seq1s))
+        @test SeqFold.batch!(sip, ws, seq1s, seq2s) === sip
+        @test sip == [tm(a, b) for (a, b) in zip(seq1s, seq2s)]
+        @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws, seq1s, ["ACGT"])
+    end
+
+    @testset "dg_batch / fold_batch" begin
+        seqs = ["GCGCGCGCGCG", "ACGTACGT", "ACGUACGU"]
+        @test dg_batch(seqs; molecule = :auto) == [dg(s; molecule = :auto) for s in seqs]
+        @test dg_batch(seqs[1:2]; molecule = :dna) == [dg(s; molecule = :dna) for s in seqs[1:2]]
+        @test dg_batch(seqs[2:3]; molecule = "auto") == [dg(s; molecule = "auto") for s in seqs[2:3]]
+        @test dg_batch(["ACGT"]) == [dg("ACGT")]
+        @test dg_batch(String[]) == Float64[]
+        @test_throws ArgumentError dg_batch(["ACGT"]; molecule = :dna2)
+        @test_throws ArgumentError dg_batch(["ACGT"]; molecule = :rna)
+        @test_throws ArgumentError dg_batch(["ACGT"]; temp = 200.0)
+
+        folded = fold_batch(seqs; molecule = :auto)
+        @test folded == [fold(s; molecule = :auto) for s in seqs]
+        @test folded isa Vector{Vector{SeqFold.FoldElement}}
+        @test fold_batch(["ACGT"]) == [fold("ACGT")]
+        @test isempty(fold_batch(String[]))
+        @test_throws ArgumentError fold_batch(["ACGU"]; molecule = :dna)
+
+        ws_d = SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto)
+        out_d = Vector{Float64}(undef, length(seqs))
+        @test SeqFold.batch!(out_d, ws_d, seqs) === out_d
+        @test out_d == [dg(s; molecule = :auto) for s in seqs]
+        @test ws_d.ctx_dna !== nothing && ws_d.ctx_rna !== nothing
+        @test_throws DimensionMismatch SeqFold.batch!(zeros(2), ws_d, seqs)
+
+        ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
+        out_f = Vector{Vector{SeqFold.FoldElement}}(undef, length(seqs[1:2]))
+        @test SeqFold.batch!(out_f, ws_f, seqs[1:2]) === out_f
+        @test out_f == [fold(s; molecule = :dna) for s in seqs[1:2]]
+        @test ws_f.ctx_dna !== nothing && ws_f.ctx_rna === nothing
+        @test_throws DimensionMismatch SeqFold.batch!(out_f, ws_f, seqs)
+        @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws_f, seqs[1:2])
+        @test_throws ArgumentError SeqFold.batch!(zeros(1), ws_f, ["ACGU"]; ntasks = 0)
+    end
+end
+
 @testset "utils.jl" begin
     @testset "complement" begin
         @test isempty(SeqFold.complement(""))
