@@ -20,14 +20,19 @@ function _cache(seq, temp; molecule=:auto)
     end
     temp_K = temp + 273.15
 
-    is_dna = if molecule === :dna
+    # Accept :dna/:rna/:auto as Symbols (idiomatic Julia) or "dna"/"rna"/"auto"
+    # as Strings, so juliacall/JuliaCall callers can pass plain strings.
+    mol = molecule isa Symbol ? molecule :
+          molecule isa AbstractString ? Symbol(molecule) :
+          throw(ArgumentError("molecule must be :auto, :dna or :rna, got $molecule"))
+    is_dna = if mol === :dna
         true
-    elseif molecule === :rna
+    elseif mol === :rna
         false
-    elseif molecule === :auto
+    elseif mol === :auto
         nothing  # auto-detect from the alphabet: T -> DNA, U -> RNA, A/C/G only -> RNA
     else
-        throw(ArgumentError("molecule must be :auto, :dna or :rna, got :$molecule"))
+        throw(ArgumentError("molecule must be :auto, :dna or :rna, got :$mol"))
     end
     seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 

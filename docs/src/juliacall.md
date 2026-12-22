@@ -16,10 +16,13 @@ jl.seval('using Pkg; Pkg.add("SeqFold")')  # first run only
 jl.seval("using SeqFold")
 
 jl.tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
-# 80.4
+# 79.8
 
 jl.dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))
 # "((.((...)).))............."
+
+jl.dg("GCGCGCGCGCG", molecule="dna")  # string form: no jl.Symbol needed
+# -1.6
 ```
 
 !!! note
@@ -41,7 +44,7 @@ julia_install_package("SeqFold")     # first run only
 julia_eval("using SeqFold")
 
 julia_call("tm", "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
-# [1] 80.4
+# [1] 79.8
 
 julia_call("dg", "ACACGCAGCGGGTGTGGCTGTGGTGC")
 # [1] -2.9

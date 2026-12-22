@@ -355,6 +355,12 @@ end
         @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:protein)
         @test_throws ArgumentError fold("GCGCGCGCGCG"; molecule=:dna2)
         @test_throws ArgumentError SeqFold.dg_cache("GCGCGCGCGCG"; molecule=:rna2)
+        # String form, for juliacall/JuliaCall callers
+        @test dg("GCGCGCGCGCG"; molecule="dna") == -1.6
+        @test dg("GCGCGCGCGCG"; molecule="rna") == -3.0
+        @test dg("GCGCGCGCGCG"; molecule="auto") == -3.0
+        @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule="protein")
+        @test_throws TypeError dg("GCGCGCGCGCG"; molecule=1)
         # Short sequences: no hairpin possible, placeholder energy -Inf
         @test dg("ACGT") == -Inf
         @test dg("AT") == -Inf
