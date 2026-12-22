@@ -10,15 +10,26 @@ DNA or RNA sequence. The result is a vector of  [`SeqFold.Structure`](@ref) obje
 distinct secondary structure (e.g., hairpin loop, stacked pair, bulge, interior loop, multibranch loop)
 that contributes to the overall folded structure.
 
-An optimization is applied where "isolated" base pairs (those not adjacent to other base pairs)
-are penalized with a high energy cost (1600.0 kcal/mol) to speed up computation. A base pair `(i,j)`
-is considered isolated if neither the pair `(i-1, j+1)` nor the pair `(i+1, j-1)` are complementary
-according to the sequence's complementarity rules. This optimization is applied regardless of
-sequence length.
+    An optimization is applied where "isolated" base pairs (those not adjacent to other base pairs)
+    are penalized with a high energy cost (1600.0 kcal/mol) to speed up computation. A base pair `(i,j)`
+    is considered isolated if neither the pair `(i-1, j+1)` nor the pair `(i+1, j-1)` are complementary
+    according to the sequence's complementarity rules. This optimization is applied regardless of
+    sequence length.
+
+    Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004 for DNA,
+    Turner et al. 2009 for RNA); no salt correction is applied to folding energies.
+    Sequences shorter than 5 nucleotides cannot form a hairpin (two closing pairs plus a
+    minimum 3-nt loop); `fold` then returns a single placeholder structure with energy `-Inf`
+    and `dg` returns `-Inf`.
 
 # Arguments
 - `seq::AbstractString`: DNA/RNA sequence
 - `temp::Real`: The temperature (°C) at which the folding is performed (default: `37.0`).
+- `molecule::Symbol`: `:dna`, `:rna`, or `:auto` (default). With `:auto` the molecule
+  type is detected from the alphabet: a sequence containing `T` uses DNA parameters, one
+  containing `U` uses RNA parameters, and a sequence of only `A`, `C` and `G` is treated
+  as RNA. Pass `molecule=:dna` explicitly for T-less DNA sequences (e.g. GC-rich primers)
+  so that DNA parameters are used.
 
 # Examples
 ```jldoctest
@@ -38,8 +49,8 @@ julia> fold("CCAACCGGTTGG", temp=70)
 # See also
 [`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.Structure`](@ref)
 """
-function fold(seq::AbstractString; temp::Real = 37.0)::Vector{Structure}    
-    v_cache, w_cache = _cache(seq, temp)
+function fold(seq::AbstractString; temp::Real = 37.0, molecule::Symbol = :auto)::Vector{Structure}
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
     n = length(seq)
     return _traceback(1, n, v_cache, w_cache)
 end
@@ -60,6 +71,10 @@ reported, rounded to two decimal places.
 - `seq::AbstractString` – the nucleotide sequence to be folded;
 - `temp::Real` – the temperature (°C) at which to perform the folding
   (default: `37.0`);
+- `molecule::Symbol` – `:dna`, `:rna`, or `:auto` (default); see [`fold`](@ref)
+  for the auto-detection rule. Energy parameters are 1 M NaCl reference values
+  with no salt correction. Sequences shorter than 5 nucleotides cannot form a
+  hairpin and give `dg == -Inf`;
 - `structures::Vector{Structure}` – result of [`fold`](@ref) function.
 
 # Returns
@@ -80,13 +95,16 @@ julia> structures = fold(seq);
 
 julia> dg(structures)
 -3.0
+
+julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
+-1.6
 ```
 
 # See also
 [`fold`](@ref), [`SeqFold.dg_cache`](@ref)
 """
-function dg(seq::AbstractString; temp::Real = 37.0)::Float64
-    structs = fold(seq, temp=temp)
+function dg(seq::AbstractString; temp::Real = 37.0, molecule::Symbol = :auto)::Float64
+    structs = fold(seq, temp=temp, molecule=molecule)
     ΔG = sum(s.e for s in structs)
     return round(ΔG, digits=2)
 end
@@ -108,6 +126,9 @@ for various subsequences without redundant computations.
 # Arguments
 - `seq::AbstractString`: The nucleic acid sequence to analyze
 - `temp::Real`: The temperature (°C) at which to perform the energy calculation (default: `37.0`).
+- `molecule::Symbol`: `:dna`, `:rna`, or `:auto` (default); see [`fold`](@ref)
+  for the auto-detection rule. Energy parameters are 1 M NaCl reference values
+  with no salt correction.
 
 # Returns
 A `Matrix{Float64}` where element `[i, j]` contains the free energy (in kcal/mol) of the subsequence 
@@ -150,8 +171,8 @@ This approach avoids redundant calculations when multiple energy values for diff
 # See also
 [`fold`](@ref), [`SeqFold.tm_cache`](@ref), [`SeqFold.gc_cache`](@ref)
 """
-function dg_cache(seq::AbstractString; temp::Real = 37.0)::Matrix{Float64}
-    v_cache, w_cache = _cache(seq, temp)
+function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Symbol = :auto)::Matrix{Float64}
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
     n = length(seq)
     cache = fill(NaN64, n,n)
     

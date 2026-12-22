@@ -47,6 +47,17 @@ julia> dg(seq, temp=4) # this method calls the computationally intensive `fold` 
 -16.2
 ```
 
+## Molecule selection
+
+`fold`, `dg` and `dg_cache` accept `molecule=:auto` (default), `:dna` or `:rna`.
+With `:auto` the molecule is detected from the alphabet: a sequence containing `T`
+uses DNA parameters (SantaLucia & Hicks 2004), one containing `U` uses RNA
+parameters (Turner et al. 2009), and a sequence of only `A`, `C` and `G` is treated
+as RNA. Pass `molecule=:dna` explicitly for T-less DNA sequences (e.g. GC-rich
+primers), where auto-detection would silently apply RNA parameters. Energy
+parameters are 1 M NaCl reference values; no salt correction is applied to
+folding energies.
+
 ## Exported names
 ```@docs
 fold

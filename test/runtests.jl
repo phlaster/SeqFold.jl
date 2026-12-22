@@ -338,6 +338,30 @@ end
         end
     end
 
+    @testset "molecule keyword" begin
+        # :auto detection: T -> DNA, U -> RNA, A/C/G only -> RNA (historical rule)
+        @test dg("ACGTACGTACGT") == dg("ACGTACGTACGT"; molecule=:dna)
+        @test dg("ACGUACGUACGU") == dg("ACGUACGUACGU"; molecule=:rna)
+        @test dg("GCGCGCGCGCG") == dg("GCGCGCGCGCG"; molecule=:rna) == -3.0
+        # T-less DNA primers must be foldable with DNA tables explicitly
+        @test dg("GCGCGCGCGCG"; molecule=:dna) == -1.6
+        @test dg("GGGGCCCCGGGG"; molecule=:dna) == 0.9
+        @test dg("GCGCGCGCGCGCGCGC"; molecule=:dna) == -7.5
+        @test isapprox(SeqFold.dg_cache("GCGCGCGCGCG"; molecule=:dna)[1, end], -1.6; atol=1e-9)
+        @test dg("GCGCGCGCGCG"; molecule=:auto) == dg("GCGCGCGCGCG")
+        # Explicit molecule validates the alphabet strictly
+        @test_throws ArgumentError dg("ACGTACGTACGT"; molecule=:rna)
+        @test_throws ArgumentError dg("ACGUACGUACGU"; molecule=:dna)
+        @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:protein)
+        @test_throws ArgumentError fold("GCGCGCGCGCG"; molecule=:dna2)
+        @test_throws ArgumentError SeqFold.dg_cache("GCGCGCGCGCG"; molecule=:rna2)
+        # Short sequences: no hairpin possible, placeholder energy -Inf
+        @test dg("ACGT") == -Inf
+        @test dg("AT") == -Inf
+        c = SeqFold.dg_cache("ACGT")
+        @test all(isinf, [c[1, 2], c[1, 3], c[1, 4], c[2, 3], c[2, 4], c[3, 4]])
+    end
+
     @testset "fold_rna" begin
         # unafold's estimates for free energy estimates of RNA oligos
         # most tests available at https://github.com/jaswindersingh2/SPOT-RNA/blob/master/sample_inputs/batch_seq.fasta  

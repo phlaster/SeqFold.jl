@@ -14,13 +14,22 @@ Keyword Args:
 Returns:
     `(w_cache, v_cache)` tuple
 """
-function _cache(seq, temp)
+function _cache(seq, temp; molecule=:auto)
     if !(-50 ≤ temp ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
     temp_K = temp + 273.15
 
-    seq, n, _, is_dna = _parse_input(seq, is_dna=nothing)
+    is_dna = if molecule === :dna
+        true
+    elseif molecule === :rna
+        false
+    elseif molecule === :auto
+        nothing  # auto-detect from the alphabet: T -> DNA, U -> RNA, A/C/G only -> RNA
+    else
+        throw(ArgumentError("molecule must be :auto, :dna or :rna, got :$molecule"))
+    end
+    seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
 
