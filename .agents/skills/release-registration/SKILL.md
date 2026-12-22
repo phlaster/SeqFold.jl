@@ -5,12 +5,10 @@ description: Use when preparing the JuliaRegistrator trigger comment with Releas
 
 # JuliaRegistrator trigger comment (SeqFold.jl)
 
-Registration is triggered by a GitHub comment, not by editing the registry or
-pushing release refs by hand. TagBot (`TagBot.yml`) then creates the tag and
-GitHub release after registration.
-
-Never post the comment or push tags without explicit user approval in the
-current session.
+Registration is triggered by a GitHub comment that the **user posts manually**.
+The agent prepares the comment text and prints it in the chat; it never posts
+GitHub comments, tags or registry entries itself. TagBot (`TagBot.yml`) then
+creates the tag and GitHub release after the user posts the trigger comment.
 
 ## Standard trigger comment format
 
@@ -51,14 +49,13 @@ update. Section content is user-facing prose, not a commit dump.
 
 ## Preconditions
 
-- The release commit is on `master` and pushed to `origin` (`HEAD ==
-  origin/master`).
-- Working tree is clean.
-- `version` in `Project.toml` is bumped to the target semver; `[compat]` is
-  intentional.
-- `Pkg.test()`, docs/doctests and the gold checks have passed (see `release`
-  skill).
-- The tag `vX.Y.Z` does not exist yet (TagBot creates it).
+Complete the `.agents/skills/release/SKILL.md` checklist first (tests/docs/gold
+pass, version bumped, release commit merged to `dev` and ff-pushed to
+`master`). Registration-specific checks, also enforced by the script:
+
+- the release commit is on `master` and pushed (`HEAD == origin/master`);
+- the tag `vX.Y.Z` does not exist yet (TagBot creates it);
+- `version` in `Project.toml` matches the target semver.
 
 ## Generate the comment and release notes
 
@@ -82,13 +79,21 @@ Useful flags: `--trigger-only` prints just `@JuliaRegistrator register`,
 `--allow-unpushed` allows a local commit, `--branch NAME` adds `branch=NAME`,
 `--subdir PATH` adds `subdir=PATH`.
 
-## After posting
+## Output to the user (mandatory)
 
-1. Post the trigger comment (needs explicit user approval first) on the
-   release commit (GitHub commit page, "Comment on this commit"), or on an
-   issue/PR if a branch/subdir form is needed.
-2. Wait for JuliaRegistrator to open the General registry PR and for TagBot
-   to create the `vX.Y.Z` tag and GitHub release (~15 minutes).
+In your final response, **print the complete trigger comment verbatim** — from
+`@JuliaRegistrator register` through the last `Release notes:` section — in a
+markdown code block, and say where to post it (release commit page or an
+issue/PR when using a branch/subdir form). The user posts it manually; do not
+post it on their behalf.
+
+## After the user posts
+
+1. The user posts the printed trigger comment on the release commit (GitHub
+   commit page, "Comment on this commit"), or on an issue/PR if a branch/subdir
+   form is needed.
+2. Once posted, wait for JuliaRegistrator to open the General registry PR and
+   for TagBot to create the `vX.Y.Z` tag and GitHub release (~15 minutes).
 3. Do not create the tag or edit the registry manually when the standard
    flow applies; only fall back to manual tagging if the user explicitly asks.
 4. Report: commit SHA, version, tag/release URL, registry PR link, and any

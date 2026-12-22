@@ -31,10 +31,10 @@ user approval in the current session.
 8. Commit with a release summary on the feature branch, merge into `dev`, verify
    `git merge-base --is-ancestor master dev`, then fast-forward `master` from
    `dev` (`git checkout master && git merge --ff-only dev`) and push both. Never
-   force-push or commit directly on `master`. Do not tag or edit the registry
-   manually: registration and TagBot follow
-   `.agents/skills/release-registration/SKILL.md`. Generate the trigger
-   comment and release-notes draft there, get explicit user approval before
-   posting `@JuliaRegistrator register`.
-9. Report: version, commit and tag/registration status, test/docs/doctest and
-   gold evidence, and any cross-package follow-up.
+   force-push or commit directly on `master`. Then follow
+   `.agents/skills/release-registration/SKILL.md`: generate the trigger comment
+   and **print the complete `@JuliaRegistrator register` comment (with
+   `Release notes:`) in your response for the user to post manually** on the
+   release commit page. Do not post GitHub comments or create tags yourself.
+9. Report: version, commit and tag/registration status, the printed trigger
+   comment, test/docs/doctest and gold evidence, and any cross-package follow-up.
