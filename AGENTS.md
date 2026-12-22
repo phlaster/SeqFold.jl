@@ -25,8 +25,8 @@ Module roles (the part that names alone do not tell you):
 - `src/types.jl` — core types (`Energies`, `Structure`, `MeltingConditions`),
   presets, and their `Base.show` methods.
 - `src/tm.jl` — melting temperature, salt correction, and `tm`/`gc_cache` caches.
-- `src/fold_context.jl` — folding workspace/`SeqData`, temperature-scaled energy
-  LUTs and sequence metadata.
+- `src/fold_context.jl` — shared `FoldThermoContext` (temperature-scaled energy
+  LUTs), per-sequence `FoldScratch`/`SeqData` and sequence metadata.
 - `src/fold_energy.jl` — energy functions for stacks, hairpins, bulges and
   internal loops.
 - `src/fold_dp.jl` — iterative W/V cache fill, multibranch-loop energy and

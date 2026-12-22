@@ -38,8 +38,8 @@ function _cache(seq, temp; molecule=:auto)
 
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
 
-    sd = _seqdata(seq)
-    _init_ws!(sd.ws, temp_K, emap)
+    ctx = _thermo_context(temp_K, emap)
+    sd = _seqdata(seq, ctx, FoldScratch(n))
     v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
     w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
 
@@ -77,8 +77,7 @@ function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 end
 
 function _w!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
-    sd = _seqdata(seq)
-    _init_ws!(sd.ws, temp, emap)
+    sd = _seqdata(seq, _thermo_context(temp, emap))
     return _w!(sd, i, j, temp, v_cache, w_cache, emap)
 end
 
@@ -107,8 +106,7 @@ function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::Structure
 end
 
 function _v!(seq::AbstractString, i, j, temp, v_cache, w_cache, emap)::Structure
-    sd = _seqdata(seq)
-    _init_ws!(sd.ws, temp, emap)
+    sd = _seqdata(seq, _thermo_context(temp, emap))
     return _v!(sd, i, j, temp, v_cache, w_cache, emap)
 end
 
@@ -186,14 +184,14 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
     w3 = v_cache[i][j]
 
     best123 = _min_struct(w1, w2, w3)
-    branches_buf = _acquire_branch_buf!(seq.ws)
+    branches_buf = _acquire_branch_buf!(seq.scratch)
     best_w4_e = Inf
     best_w4_k = 0
     best_w4_unpaired::Int = 0
     is_rna = emap === RNA_ENERGIES
-    mb_a = seq.ws.mb_a
-    mb_b = seq.ws.mb_b
-    mb_c = seq.ws.mb_c
+    mb_a = seq.ctx.mb_a
+    mb_b = seq.ctx.mb_b
+    mb_c = seq.ctx.mb_c
     ma, mb, mc, md = is_rna ? (0.0, 0.0, 0.0, 0.0) : emap.MULTIBRANCH
     @inbounds for k in (i + 1):(j - 2)
         le = w_energy[i][k]
@@ -244,11 +242,11 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
         )
         # Transfer ownership of branches_buf to the structure and give the
         # workspace a fresh empty buffer for future reuse.
-        seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
-        _release_branch_buf!(seq.ws)
+        seq.scratch.bufs[seq.scratch.depth] = Tuple{Int,Int}[]
+        _release_branch_buf!(seq.scratch)
         return w_cache[i][j] = w4
     end
-    _release_branch_buf!(seq.ws)
+    _release_branch_buf!(seq.scratch)
     return w_cache[i][j] = best123
 end
 
@@ -353,7 +351,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
                 pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
                 !isnan(nn_lut.dh[pair_right_idx]) && continue
                 if is_rna
-                    e2_test_energy = _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1,
+                    e2_test_energy = _internal_loop_rna_code(seq.code, seq.ctx, i, i1, j, j1,
                                                              temp, emap, i1 - i - 1, j - j1 - 1)
                 else
                     e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
@@ -388,14 +386,14 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
 
     # --- Energy E3: Multibranch Loop ---
     if !isolated_outer || i == 1 || j == n
-        branches_buf = _acquire_branch_buf!(seq.ws)
+        branches_buf = _acquire_branch_buf!(seq.scratch)
         best_e3_e = Inf
         best_e3_k = 0
         best_e3_unpaired::Int = 0
-        mb_a = seq.ws.mb_a
-        mb_b = seq.ws.mb_b
-        mb_c = seq.ws.mb_c
-        mb_strain = seq.ws.mb_strain
+        mb_a = seq.ctx.mb_a
+        mb_b = seq.ctx.mb_b
+        mb_c = seq.ctx.mb_c
+        mb_strain = seq.ctx.mb_strain
         ma, mb, mc, md = is_rna ? (0.0, 0.0, 0.0, 0.0) : emap.MULTIBRANCH
         @inbounds for k in (i + 1):(j - 2)
             le = w_energy[i + 1][k]
@@ -480,11 +478,11 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap, v_energy, w_
                 "BIFURCATION:" * string(best_e3_unpaired) * "n/" * string(e3_count) * "h",
                 branches_buf,
             )
-            seq.ws.bufs[seq.ws.depth] = Tuple{Int,Int}[]
-            _release_branch_buf!(seq.ws)
+            seq.scratch.bufs[seq.scratch.depth] = Tuple{Int,Int}[]
+            _release_branch_buf!(seq.scratch)
             return v_cache[i][j] = e3
         end
-        _release_branch_buf!(seq.ws)
+        _release_branch_buf!(seq.scratch)
     end
 
     if best12 == 2
@@ -659,9 +657,9 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::Structure, 
 
     if emap === RNA_ENERGIES
         avg_asym = min(2.0, asym_sum / branches_count)
-        e_multibranch = seq.ws.mb_a + avg_asym * seq.ws.mb_b + branches_count * seq.ws.mb_c
+        e_multibranch = seq.ctx.mb_a + avg_asym * seq.ctx.mb_b + branches_count * seq.ctx.mb_c
         if branches_count == 3 && unpaired < 2
-            e_multibranch += seq.ws.mb_strain
+            e_multibranch += seq.ctx.mb_strain
         end
     else
         a, b, c, d = emap.MULTIBRANCH

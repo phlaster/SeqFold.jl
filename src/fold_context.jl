@@ -1,14 +1,12 @@
-# Folding context: workspace, sequence metadata and energy helpers.
+# Folding context: shared thermo context, per-sequence scratch/metadata and energy helpers.
 
-mutable struct FoldWorkspace
-    depth::Int
-    bufs::Vector{Vector{Tuple{Int,Int}}}
+struct FoldThermoContext
+    temp::Float64
+    emap::Energies
     mb_a::Float64
     mb_b::Float64
     mb_c::Float64
     mb_strain::Float64
-    temp::Float64
-    emap::Energies
     nn_e::Vector{Float64}
     tmm_e::Vector{Float64}
     imm_e::Vector{Float64}
@@ -30,6 +28,13 @@ mutable struct FoldWorkspace
     mm23_uu_e::Float64
 end
 
+mutable struct FoldScratch
+    depth::Int
+    bufs::Vector{Vector{Tuple{Int,Int}}}
+end
+
+FoldScratch(n::Int) = FoldScratch(0, [Tuple{Int,Int}[] for _ in 1:(n + 4)])
+
 function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
     @inbounds for i in eachindex(dest)
         h = lut.dh[i]
@@ -38,67 +43,90 @@ function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
     return dest
 end
 
-@inline function _init_ws!(ws::FoldWorkspace, temp::Float64, emap::Energies=RNA_ENERGIES)
-    ws.mb_a = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp)
-    ws.mb_b = _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp)
-    ws.mb_c = _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
-    ws.mb_strain = _d_g(RNA_MULTIBRANCH_STRAIN[1], RNA_MULTIBRANCH_STRAIN[2], temp)
-    ws.temp = temp
-    ws.emap = emap
+function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
+    mb_a = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp)
+    mb_b = _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp)
+    mb_c = _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
+    mb_strain = _d_g(RNA_MULTIBRANCH_STRAIN[1], RNA_MULTIBRANCH_STRAIN[2], temp)
+    nn_e = fill(NaN, 625)
+    tmm_e = fill(NaN, 625)
+    imm_e = fill(NaN, 625)
+    de_e = fill(NaN, 625)
+    int_loop_e = zeros(30)
+    bulge_loop_e = zeros(30)
+    hairpin_loop_e = zeros(30)
+    asym_e = 0.0
+    closure_e = 0.0
+    mm_ag_e = 0.0
+    mm_ga_e = 0.0
+    mm_gg_e = 0.0
+    mm_uu_e = 0.0
+    mm23_ry_ag_e = 0.0
+    mm23_yr_ag_e = 0.0
+    mm23_ry_ga_e = 0.0
+    mm23_yr_ga_e = 0.0
+    mm23_gg_e = 0.0
+    mm23_uu_e = 0.0
     if emap === RNA_ENERGIES
-        _fill_energy_lut!(ws.nn_e, RNA_NN_LUT, temp)
-        _fill_energy_lut!(ws.tmm_e, RNA_TMM_LUT, temp)
-        _fill_energy_lut!(ws.imm_e, RNA_IMM_LUT, temp)
-        _fill_energy_lut!(ws.de_e, RNA_DE_LUT, temp)
-        ws.asym_e = _d_g(RNA_INTERNAL_ASYMMETRY[1], RNA_INTERNAL_ASYMMETRY[2], temp)
-        ws.closure_e = _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
-        ws.mm_ag_e = _d_g(RNA_INTERNAL_MM_AG[1], RNA_INTERNAL_MM_AG[2], temp)
-        ws.mm_ga_e = _d_g(RNA_INTERNAL_MM_GA[1], RNA_INTERNAL_MM_GA[2], temp)
-        ws.mm_gg_e = _d_g(RNA_INTERNAL_MM_GG[1], RNA_INTERNAL_MM_GG[2], temp)
-        ws.mm_uu_e = _d_g(RNA_INTERNAL_MM_UU[1], RNA_INTERNAL_MM_UU[2], temp)
-        ws.mm23_ry_ag_e = _d_g(RNA_INTERNAL_MM_2X3_RY_AG[1], RNA_INTERNAL_MM_2X3_RY_AG[2], temp)
-        ws.mm23_yr_ag_e = _d_g(RNA_INTERNAL_MM_2X3_YR_AG[1], RNA_INTERNAL_MM_2X3_YR_AG[2], temp)
-        ws.mm23_ry_ga_e = _d_g(RNA_INTERNAL_MM_2X3_RY_GA[1], RNA_INTERNAL_MM_2X3_RY_GA[2], temp)
-        ws.mm23_yr_ga_e = _d_g(RNA_INTERNAL_MM_2X3_YR_GA[1], RNA_INTERNAL_MM_2X3_YR_GA[2], temp)
-        ws.mm23_gg_e = _d_g(RNA_INTERNAL_MM_2X3_GG[1], RNA_INTERNAL_MM_2X3_GG[2], temp)
-        ws.mm23_uu_e = _d_g(RNA_INTERNAL_MM_2X3_UU[1], RNA_INTERNAL_MM_2X3_UU[2], temp)
+        _fill_energy_lut!(nn_e, RNA_NN_LUT, temp)
+        _fill_energy_lut!(tmm_e, RNA_TMM_LUT, temp)
+        _fill_energy_lut!(imm_e, RNA_IMM_LUT, temp)
+        _fill_energy_lut!(de_e, RNA_DE_LUT, temp)
+        asym_e = _d_g(RNA_INTERNAL_ASYMMETRY[1], RNA_INTERNAL_ASYMMETRY[2], temp)
+        closure_e = _d_g(RNA_INTERNAL_AU_GU_CLOSURE[1], RNA_INTERNAL_AU_GU_CLOSURE[2], temp)
+        mm_ag_e = _d_g(RNA_INTERNAL_MM_AG[1], RNA_INTERNAL_MM_AG[2], temp)
+        mm_ga_e = _d_g(RNA_INTERNAL_MM_GA[1], RNA_INTERNAL_MM_GA[2], temp)
+        mm_gg_e = _d_g(RNA_INTERNAL_MM_GG[1], RNA_INTERNAL_MM_GG[2], temp)
+        mm_uu_e = _d_g(RNA_INTERNAL_MM_UU[1], RNA_INTERNAL_MM_UU[2], temp)
+        mm23_ry_ag_e = _d_g(RNA_INTERNAL_MM_2X3_RY_AG[1], RNA_INTERNAL_MM_2X3_RY_AG[2], temp)
+        mm23_yr_ag_e = _d_g(RNA_INTERNAL_MM_2X3_YR_AG[1], RNA_INTERNAL_MM_2X3_YR_AG[2], temp)
+        mm23_ry_ga_e = _d_g(RNA_INTERNAL_MM_2X3_RY_GA[1], RNA_INTERNAL_MM_2X3_RY_GA[2], temp)
+        mm23_yr_ga_e = _d_g(RNA_INTERNAL_MM_2X3_YR_GA[1], RNA_INTERNAL_MM_2X3_YR_GA[2], temp)
+        mm23_gg_e = _d_g(RNA_INTERNAL_MM_2X3_GG[1], RNA_INTERNAL_MM_2X3_GG[2], temp)
+        mm23_uu_e = _d_g(RNA_INTERNAL_MM_2X3_UU[1], RNA_INTERNAL_MM_2X3_UU[2], temp)
     elseif emap === DNA_ENERGIES
-        _fill_energy_lut!(ws.nn_e, DNA_NN_LUT, temp)
-        _fill_energy_lut!(ws.tmm_e, DNA_TMM_LUT, temp)
-        _fill_energy_lut!(ws.imm_e, DNA_IMM_LUT, temp)
-        _fill_energy_lut!(ws.de_e, DNA_DE_LUT, temp)
+        _fill_energy_lut!(nn_e, DNA_NN_LUT, temp)
+        _fill_energy_lut!(tmm_e, DNA_TMM_LUT, temp)
+        _fill_energy_lut!(imm_e, DNA_IMM_LUT, temp)
+        _fill_energy_lut!(de_e, DNA_DE_LUT, temp)
     end
-    for k in 1:30
+    @inbounds for k in 1:30
         d_h, d_s = emap.INTERNAL_LOOPS[k]
-        ws.int_loop_e[k] = _d_g(d_h, d_s, temp)
+        int_loop_e[k] = _d_g(d_h, d_s, temp)
         d_h, d_s = emap.BULGE_LOOPS[k]
-        ws.bulge_loop_e[k] = _d_g(d_h, d_s, temp)
+        bulge_loop_e[k] = _d_g(d_h, d_s, temp)
         d_h, d_s = emap.HAIRPIN_LOOPS[k]
-        ws.hairpin_loop_e[k] = _d_g(d_h, d_s, temp)
+        hairpin_loop_e[k] = _d_g(d_h, d_s, temp)
     end
-    return ws
+    return FoldThermoContext(temp, emap, mb_a, mb_b, mb_c, mb_strain,
+                             nn_e, tmm_e, imm_e, de_e,
+                             int_loop_e, bulge_loop_e, hairpin_loop_e,
+                             asym_e, closure_e, mm_ag_e, mm_ga_e, mm_gg_e, mm_uu_e,
+                             mm23_ry_ag_e, mm23_yr_ag_e, mm23_ry_ga_e,
+                             mm23_yr_ga_e, mm23_gg_e, mm23_uu_e)
 end
 
 struct SeqData
     s::String
     code::Vector{UInt8}
     pos::NTuple{4,Vector{Int}}
-    ws::FoldWorkspace
+    ctx::FoldThermoContext
+    scratch::FoldScratch
 end
 
-@inline function _acquire_branch_buf!(ws::FoldWorkspace)
-    d = ws.depth + 1
-    ws.depth = d
-    if d > length(ws.bufs)
-        push!(ws.bufs, Tuple{Int,Int}[])
+@inline function _acquire_branch_buf!(scratch::FoldScratch)
+    d = scratch.depth + 1
+    scratch.depth = d
+    if d > length(scratch.bufs)
+        push!(scratch.bufs, Tuple{Int,Int}[])
     end
-    buf = ws.bufs[d]
+    buf = scratch.bufs[d]
     empty!(buf)
     return buf
 end
 
-@inline function _release_branch_buf!(ws::FoldWorkspace)
-    ws.depth -= 1
+@inline function _release_branch_buf!(scratch::FoldScratch)
+    scratch.depth -= 1
     return nothing
 end
 
@@ -107,7 +135,7 @@ Base.getindex(sd::SeqData, i::Int) = sd.s[i]
 _seqstring(seq::SeqData) = seq.s
 _seqstring(seq::AbstractString) = String(seq)
 
-function _seqdata(seq::AbstractString)
+function _seqdata(seq::AbstractString, ctx::FoldThermoContext, scratch::FoldScratch)
     st = String(seq)
     code = Vector{UInt8}(undef, length(st))
     pos = (Int[], Int[], Int[], Int[])
@@ -116,11 +144,15 @@ function _seqdata(seq::AbstractString)
         code[i] = b
         push!(pos[b], i)
     end
-    ws = FoldWorkspace(0, [Tuple{Int,Int}[] for _ in 1:(length(st) + 4)], 0.0, 0.0, 0.0, 0.0,
-                       310.15, RNA_ENERGIES, fill(NaN, 625), fill(NaN, 625), fill(NaN, 625), fill(NaN, 625),
-                       zeros(30), zeros(30), zeros(30), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
-                       0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
-    return SeqData(st, code, pos, ws)
+    return SeqData(st, code, pos, ctx, scratch)
+end
+
+function _seqdata(seq::AbstractString, ctx::FoldThermoContext)
+    return _seqdata(seq, ctx, FoldScratch(length(seq)))
+end
+
+function _seqdata(seq::AbstractString)
+    return _seqdata(seq, _thermo_context(310.15, RNA_ENERGIES))
 end
 
 @inline function _comp_code(b::Integer)::UInt8

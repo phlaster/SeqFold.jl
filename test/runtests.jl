@@ -609,20 +609,16 @@ end
             tmmkey = first(k for k in keys(emap.TERMINAL_MM) if length(k) == 5 && !haskey(emap.NN, k))
 
             seq = _keyseq(16, nnkey, (3, 4, 14, 13))
-            sd = SeqFold._seqdata(seq)
-            SeqFold._init_ws!(sd.ws, temp, emap)
-            fresh = SeqFold._seqdata(seq)
-            SeqFold._init_ws!(fresh.ws, temp + 0.5, emap)
+            sd = SeqFold._seqdata(seq, SeqFold._thermo_context(temp, emap))
+            fresh = SeqFold._seqdata(seq, SeqFold._thermo_context(temp + 0.5, emap))
             @test SeqFold._stack(sd, 3, 4, 14, 13, temp + 0.5, emap) ==
                   SeqFold._stack(fresh, 3, 4, 14, 13, temp + 0.5, emap)
             @test SeqFold._stack_internal4(sd, 3, 4, 14, 13, temp + 0.5, emap) ==
                   SeqFold._stack_internal4(fresh, 3, 4, 14, 13, temp + 0.5, emap)
 
             seqimm = _keyseq(16, immkey, (3, 4, 14, 13))
-            sdimm = SeqFold._seqdata(seqimm)
-            SeqFold._init_ws!(sdimm.ws, temp, emap)
-            freshimm = SeqFold._seqdata(seqimm)
-            SeqFold._init_ws!(freshimm.ws, temp + 0.5, emap)
+            sdimm = SeqFold._seqdata(seqimm, SeqFold._thermo_context(temp, emap))
+            freshimm = SeqFold._seqdata(seqimm, SeqFold._thermo_context(temp + 0.5, emap))
             @test SeqFold._stack(sdimm, 3, 4, 14, 13, temp + 0.5, emap) ==
                   SeqFold._stack(freshimm, 3, 4, 14, 13, temp + 0.5, emap)
             @test SeqFold._stack_internal4(sdimm, 3, 4, 14, 13, temp + 0.5, emap) ==
@@ -635,41 +631,45 @@ end
                 (8, (1, 2, 6, 5), (1, 2, 6, 5)),
             ]
                 skey = _keyseq(n, tmmkey, pos)
-                sd = SeqFold._seqdata(skey)
-                SeqFold._init_ws!(sd.ws, temp, emap)
-                fr = SeqFold._seqdata(skey)
-                SeqFold._init_ws!(fr.ws, temp + 0.5, emap)
+                sd = SeqFold._seqdata(skey, SeqFold._thermo_context(temp, emap))
+                fr = SeqFold._seqdata(skey, SeqFold._thermo_context(temp + 0.5, emap))
                 @test SeqFold._stack(sd, call..., temp + 0.5, emap) ==
                       SeqFold._stack(fr, call..., temp + 0.5, emap)
                 # also cover the canonical NN path at the same boundary
                 snn = _keyseq(n, nnkey, pos)
-                sdnn = SeqFold._seqdata(snn)
-                SeqFold._init_ws!(sdnn.ws, temp, emap)
-                frnn = SeqFold._seqdata(snn)
-                SeqFold._init_ws!(frnn.ws, temp + 0.5, emap)
+                sdnn = SeqFold._seqdata(snn, SeqFold._thermo_context(temp, emap))
+                frnn = SeqFold._seqdata(snn, SeqFold._thermo_context(temp + 0.5, emap))
                 @test SeqFold._stack(sdnn, call..., temp + 0.5, emap) ==
                       SeqFold._stack(frnn, call..., temp + 0.5, emap)
             end
 
             dekey = first(k for k in keys(emap.DE) if startswith(k, "."))
             sded = _mkseq(8, [(2, dekey[2]), (5, dekey[5]), (6, dekey[4])])
-            sdde = SeqFold._seqdata(sded)
-            SeqFold._init_ws!(sdde.ws, temp, emap)
-            frde = SeqFold._seqdata(sded)
-            SeqFold._init_ws!(frde.ws, temp + 0.5, emap)
+            sdde = SeqFold._seqdata(sded, SeqFold._thermo_context(temp, emap))
+            frde = SeqFold._seqdata(sded, SeqFold._thermo_context(temp + 0.5, emap))
             @test SeqFold._stack(sdde, -1, 2, 6, 5, temp + 0.5, emap) ==
                   SeqFold._stack(frde, -1, 2, 6, 5, temp + 0.5, emap)
         end
 
+        # Shared read-only thermo context and reusable scratch
+        ctx = SeqFold._thermo_context(temp, SeqFold.RNA_ENERGIES)
+        scratch_shared = SeqFold.FoldScratch(4)
+        sd_a = SeqFold._seqdata("ACGU", ctx, scratch_shared)
+        sd_b = SeqFold._seqdata("AGCU", ctx, scratch_shared)
+        @test sd_a.ctx === ctx === sd_b.ctx
+        @test sd_a.scratch === scratch_shared === sd_b.scratch
+        @test SeqFold._stack(sd_a, -1, 1, 4, 3, temp, SeqFold.RNA_ENERGIES) ==
+              SeqFold._stack(sd_b, -1, 1, 4, 3, temp, SeqFold.RNA_ENERGIES)
+
         # Workspace growth and large-query extrapolation fallback
         sd = SeqFold._seqdata("ACGTACGT")
-        ws = sd.ws
-        old_len = length(ws.bufs)
-        ws.depth = old_len
-        buf = SeqFold._acquire_branch_buf!(ws)
+        scratch = sd.scratch
+        old_len = length(scratch.bufs)
+        scratch.depth = old_len
+        buf = SeqFold._acquire_branch_buf!(scratch)
         @test isempty(buf)
-        @test length(ws.bufs) == old_len + 1
-        SeqFold._release_branch_buf!(ws)
+        @test length(scratch.bufs) == old_len + 1
+        SeqFold._release_branch_buf!(scratch)
         @test SeqFold._j_s(5000, 30, 0.0, temp) ≈
               2.44 * 1.9872e-3 * temp * log(5000 / 30)
         @test SeqFold._j_s(40, 20, 0.0, temp) ≈
@@ -683,8 +683,7 @@ end
         @test SeqFold._w!(short, 1, 4, temp, vc, wc, SeqFold.RNA_ENERGIES) === SeqFold.STRUCT_NULL
 
         seq16 = "GCUCAGCUGGGAGAGC"
-        sd16 = SeqFold._seqdata(seq16)
-        SeqFold._init_ws!(sd16.ws, temp, SeqFold.RNA_ENERGIES)
+        sd16 = SeqFold._seqdata(seq16, SeqFold._thermo_context(temp, SeqFold.RNA_ENERGIES))
         n16 = length(seq16)
         vc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
         wc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
@@ -700,8 +699,7 @@ end
         @test_throws ErrorException SeqFold._bulge("ACGTACGT", 1, 2, 8, 7, temp, SeqFold.RNA_ENERGIES)
         @test_throws ArgumentError SeqFold._rna_pair_idx('A', 'A')
         seqloop = "ACCCCCTCCTTCCTTGGATCAAGGGGCTCAA"
-        sdloop = SeqFold._seqdata(seqloop)
-        SeqFold._init_ws!(sdloop.ws, temp, SeqFold.RNA_ENERGIES)
+        sdloop = SeqFold._seqdata(seqloop, SeqFold._thermo_context(temp, SeqFold.RNA_ENERGIES))
         @test isapprox(
             SeqFold._internal_loop_rna(sdloop, 7, 11, 22, 18, temp, SeqFold.RNA_ENERGIES, 3, 3),
             SeqFold._internal_loop_rna(seqloop, 7, 11, 22, 18, temp, SeqFold.RNA_ENERGIES, 3, 3);

@@ -32,13 +32,13 @@ function _stack(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
     b3 = j < 1 ? 0 : Int(code[j])
     b4 = j1 < 1 ? 0 : Int(code[j1])
     idx = _bp_index(b1, b2, b3, b4)
-    ws = seq.ws
-    use_ws = (emap === ws.emap) && (temp == ws.temp)
+    ctx = seq.ctx
+    use_ctx = (emap === ctx.emap) && (temp == ctx.temp)
     is_rna = emap === RNA_ENERGIES
 
     if b1 == 0 || b2 == 0 || b3 == 0 || b4 == 0
-        if use_ws
-            e = ws.de_e[idx]
+        if use_ctx
+            e = ctx.de_e[idx]
             isnan(e) && error("missing dangling-end energy entry")
             return e
         end
@@ -48,43 +48,43 @@ function _stack(seq::SeqData, i, i1, j, j1, temp, emap)::Float64
         return _d_g(h, @inbounds(lut.ds[idx]), temp)
     end
 
-    if use_ws
+    if use_ctx
         if i > 1 && j < n
-            e = @inbounds ws.nn_e[idx]
+            e = @inbounds ctx.nn_e[idx]
             if isnan(e)
-                e = @inbounds ws.imm_e[idx]
+                e = @inbounds ctx.imm_e[idx]
                 isnan(e) && error("missing internal-mismatch energy entry")
             end
             return e
         elseif i == 1 && j == n
-            e = @inbounds ws.nn_e[idx]
+            e = @inbounds ctx.nn_e[idx]
             if isnan(e)
-                e = @inbounds ws.tmm_e[idx]
+                e = @inbounds ctx.tmm_e[idx]
                 isnan(e) && error("missing terminal-mismatch energy entry")
             end
             return e
         elseif i > 1 && j == n
-            e = @inbounds ws.nn_e[idx]
+            e = @inbounds ctx.nn_e[idx]
             if isnan(e)
-                e = @inbounds ws.tmm_e[idx]
+                e = @inbounds ctx.tmm_e[idx]
                 isnan(e) && error("missing terminal-mismatch energy entry")
             end
             d_g = e
             de_idx = _bp_index(Int(code[i - 1]), b1, 0, b3)
-            e_de = @inbounds ws.de_e[de_idx]
+            e_de = @inbounds ctx.de_e[de_idx]
             if !isnan(e_de)
                 d_g += e_de
             end
             return d_g
         elseif i == 1 && j < n
-            e = @inbounds ws.nn_e[idx]
+            e = @inbounds ctx.nn_e[idx]
             if isnan(e)
-                e = @inbounds ws.tmm_e[idx]
+                e = @inbounds ctx.tmm_e[idx]
                 isnan(e) && error("missing terminal-mismatch energy entry")
             end
             d_g = e
             de_idx = _bp_index(0, b1, Int(code[j + 1]), b3)
-            e_de = @inbounds ws.de_e[de_idx]
+            e_de = @inbounds ctx.de_e[de_idx]
             if !isnan(e_de)
                 d_g += e_de
             end
@@ -158,12 +158,12 @@ end
         b3 = Int(@inbounds code[j])
         b4 = Int(@inbounds code[j1])
         if b1 != 0 && b2 != 0 && b3 != 0 && b4 != 0
-            ws = seq.ws
-            if emap === ws.emap && temp == ws.temp
+            ctx = seq.ctx
+            if emap === ctx.emap && temp == ctx.temp
                 idx = _bp_index(b1, b2, b3, b4)
-                e = @inbounds ws.nn_e[idx]
+                e = @inbounds ctx.nn_e[idx]
                 if isnan(e)
-                    e = @inbounds ws.imm_e[idx]
+                    e = @inbounds ctx.imm_e[idx]
                     isnan(e) && error("missing internal-mismatch energy entry")
                 end
                 return e
@@ -185,8 +185,7 @@ end
 end
 
 function _stack(seq::AbstractString, i, i1, j, j1, temp, emap)::Float64
-    sd = _seqdata(seq)
-    _init_ws!(sd.ws, temp, emap)
+    sd = _seqdata(seq, _thermo_context(temp, emap))
     return _stack(sd, i, i1, j, j1, temp, emap)
 end
 
@@ -457,32 +456,32 @@ const _RNA_PAIR_IDX_CODE = (
     return v
 end
 
-@inline function _rna_mm_other_code(c1::Int, c2::Int, ws::FoldWorkspace)
+@inline function _rna_mm_other_code(c1::Int, c2::Int, ctx::FoldThermoContext)
     if c1 == 1 && c2 == 3
-        return ws.mm_ag_e
+        return ctx.mm_ag_e
     elseif c1 == 3 && c2 == 1
-        return ws.mm_ga_e
+        return ctx.mm_ga_e
     elseif c1 == 3 && c2 == 3
-        return ws.mm_gg_e
+        return ctx.mm_gg_e
     elseif c1 == 4 && c2 == 4
-        return ws.mm_uu_e
+        return ctx.mm_uu_e
     end
     return 0.0
 end
 
-@inline function _rna_mm_2x3_code(ct::Int, cb::Int, mt::Int, mb::Int, ws::FoldWorkspace)
+@inline function _rna_mm_2x3_code(ct::Int, cb::Int, mt::Int, mb::Int, ctx::FoldThermoContext)
     closing_purine = ct == 1 || ct == 3
     closing_pyrimidine = cb == 2 || cb == 4
     rY = closing_purine && closing_pyrimidine
     yR = (ct == 2 || ct == 4) && (cb == 1 || cb == 3)
     if mt == 3 && mb == 3
-        return ws.mm23_gg_e
+        return ctx.mm23_gg_e
     elseif mt == 4 && mb == 4
-        return ws.mm23_uu_e
+        return ctx.mm23_uu_e
     elseif mt == 1 && mb == 3
-        return rY ? ws.mm23_ry_ag_e : (yR ? ws.mm23_yr_ag_e : 0.0)
+        return rY ? ctx.mm23_ry_ag_e : (yR ? ctx.mm23_yr_ag_e : 0.0)
     elseif mt == 3 && mb == 1
-        return rY ? ws.mm23_ry_ga_e : (yR ? ws.mm23_yr_ga_e : 0.0)
+        return rY ? ctx.mm23_ry_ga_e : (yR ? ctx.mm23_yr_ga_e : 0.0)
     end
     return 0.0
 end
@@ -492,7 +491,7 @@ end
            (a == 3 && b == 4) || (a == 4 && b == 3)
 end
 
-function _internal_loop_rna_code(code::Vector{UInt8}, ws::FoldWorkspace, i, i1, j, j1,
+function _internal_loop_rna_code(code::Vector{UInt8}, ctx::FoldThermoContext, i, i1, j, j1,
                                  temp, emap, loop_left, loop_right)
     if loop_left == 1 && loop_right == 1
         p1 = _rna_pair_idx_code(Int(code[i]), Int(code[j]))
@@ -540,21 +539,21 @@ function _internal_loop_rna_code(code::Vector{UInt8}, ws::FoldWorkspace, i, i1, 
     loop_len = loop_left + loop_right
     d_g = 0.0
     if 1 <= loop_len <= 30
-        d_g += ws.int_loop_e[loop_len]
+        d_g += ctx.int_loop_e[loop_len]
     else
-        d_g += _j_s(loop_len, 30, ws.int_loop_e[30], temp, 1.75)
+        d_g += _j_s(loop_len, 30, ctx.int_loop_e[30], temp, 1.75)
     end
 
     asym = abs(loop_left - loop_right)
     if asym > 0
-        d_g += asym * ws.asym_e
+        d_g += asym * ctx.asym_e
     end
 
     if _is_au_gu_code(Int(code[i]), Int(code[j]))
-        d_g += ws.closure_e
+        d_g += ctx.closure_e
     end
     if _is_au_gu_code(Int(code[i1]), Int(code[j1]))
-        d_g += ws.closure_e
+        d_g += ctx.closure_e
     end
 
     if loop_left > 1 && loop_right > 1
@@ -562,25 +561,24 @@ function _internal_loop_rna_code(code::Vector{UInt8}, ws::FoldWorkspace, i, i1, 
                  (loop_left == 3 && loop_right == 2)
         if is_2x3
             d_g += _rna_mm_2x3_code(Int(code[i]), Int(code[j]),
-                                    Int(code[i + 1]), Int(code[j - 1]), ws)
+                                    Int(code[i + 1]), Int(code[j - 1]), ctx)
             d_g += _rna_mm_2x3_code(Int(code[j1]), Int(code[i1]),
-                                    Int(code[j1 + 1]), Int(code[i1 - 1]), ws)
+                                    Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
         else
-            d_g += _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), ws)
-            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), ws)
+            d_g += _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), ctx)
+            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
         end
     end
     return d_g
 end
 
 function _internal_loop_rna(seq::SeqData, i, i1, j, j1, temp, emap, loop_left, loop_right)
-    return _internal_loop_rna_code(seq.code, seq.ws, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    return _internal_loop_rna_code(seq.code, seq.ctx, i, i1, j, j1, temp, emap, loop_left, loop_right)
 end
 
 function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
-    sd = _seqdata(seq)
-    _init_ws!(sd.ws, temp, emap)
-    return _internal_loop_rna_code(sd.code, sd.ws, i, i1, j, j1, temp, emap, loop_left, loop_right)
+    sd = _seqdata(seq, _thermo_context(temp, emap))
+    return _internal_loop_rna_code(sd.code, sd.ctx, i, i1, j, j1, temp, emap, loop_left, loop_right)
 end
 
 function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
