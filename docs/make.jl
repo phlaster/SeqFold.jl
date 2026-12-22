@@ -18,6 +18,7 @@ makedocs(;
         "Home" => "index.md",
         "Melting Temperature" => "tm.md",
         "Sequence Folding" => "fold.md",
+        "Batch API" => "batch.md",
         "Other Functions" => "utils.md",
         "Validation and gold baseline" => "validation.md",
         "Comparison with seqfold" => "comparison.md",

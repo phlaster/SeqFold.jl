@@ -1,5 +1,11 @@
 # Batch API: reusable workspaces and mutating batch functions.
 
+"""
+    AbstractBatchWorkspace
+
+Abstract supertype of reusable batch workspaces ([`TmWorkspace`](@ref) and
+[`FoldWorkspace`](@ref)) accepted by [`batch!`](@ref).
+"""
 abstract type AbstractBatchWorkspace end
 
 """
@@ -42,7 +48,7 @@ mutable struct FoldWorkspace <: AbstractBatchWorkspace
     molecule::Symbol
     ctx_rna::Union{Nothing, FoldThermoContext}
     ctx_dna::Union{Nothing, FoldThermoContext}
-    scratch::FoldScratch
+    scratches::Vector{FoldScratch}
 end
 
 function FoldWorkspace(; temp::Real = 37.0, molecule = :auto)
@@ -50,10 +56,61 @@ function FoldWorkspace(; temp::Real = 37.0, molecule = :auto)
     if !(-50 ≤ t ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
-    return FoldWorkspace(t, _normalize_molecule(molecule), nothing, nothing, FoldScratch(0))
+    return FoldWorkspace(t, _normalize_molecule(molecule), nothing, nothing, [FoldScratch(0)])
 end
 
 FoldWorkspace(temp::Real, molecule = :auto) = FoldWorkspace(; temp = temp, molecule = molecule)
+
+function _print_block_indented(io::IO, x; prefix = "  ")
+    buf = IOBuffer()
+    ctx = IOContext(buf, :color => get(io, :color, false))
+    show(ctx, MIME("text/plain"), x)
+    lines = split(String(take!(buf)), '\n')
+    for (k, line) in enumerate(lines)
+        print(io, prefix, line)
+        k < length(lines) && print(io, '\n')
+    end
+    return nothing
+end
+
+function Base.show(io::IO, ws::TmWorkspace)
+    printstyled(io, "TmWorkspace"; bold = true)
+    if ws.conditions == PCR_CONDITIONS
+        print(io, "(:pcr)")
+    elseif ws.conditions == STD_CONDITIONS
+        print(io, "(:std)")
+    else
+        print(io, "(custom)")
+    end
+end
+
+function Base.show(io::IO, ::MIME"text/plain", ws::TmWorkspace)
+    printstyled(io, "TmWorkspace"; bold = true)
+    print(io, "\n  conditions:\n")
+    _print_block_indented(io, ws.conditions; prefix = "    ")
+end
+
+function _cached_contexts_label(ws::FoldWorkspace)::String
+    has_rna = ws.ctx_rna !== nothing
+    has_dna = ws.ctx_dna !== nothing
+    has_rna && has_dna && return "dna, rna"
+    has_rna && return "rna"
+    has_dna && return "dna"
+    return "none"
+end
+
+function Base.show(io::IO, ws::FoldWorkspace)
+    printstyled(io, "FoldWorkspace"; bold = true)
+    print(io, "(temp=", ws.temp, ", molecule=:", ws.molecule, ")")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
+    printstyled(io, "FoldWorkspace"; bold = true)
+    print(io, "\n  temperature: ", ws.temp, " °C")
+    print(io, "\n  molecule: :", ws.molecule)
+    print(io, "\n  cached contexts: ", _cached_contexts_label(ws))
+    print(io, "\n  scratch buffers: ", length(ws.scratches))
+end
 
 function _resolve_ntasks(ntasks)
     if ntasks isa Integer
@@ -85,16 +142,62 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
     end
 end
 
-function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace)
+function _workspace_scratch!(ws::FoldWorkspace, k::Int)
+    while length(ws.scratches) < k
+        push!(ws.scratches, FoldScratch(0))
+    end
+    return ws.scratches[k]
+end
+
+function _prepare_workspace_threads!(ws::FoldWorkspace, nworkers::Int)
+    if nworkers <= 1
+        _workspace_scratch!(ws, 1)
+        return nothing
+    end
+    ws.molecule in (:auto, :dna) && _get_context!(ws, true)
+    ws.molecule in (:auto, :rna) && _get_context!(ws, false)
+    _workspace_scratch!(ws, nworkers)
+    return nothing
+end
+
+function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace, scratch::FoldScratch)
     is_dna = ws.molecule === :dna ? true : ws.molecule === :rna ? false : nothing
     seq_norm, n, _, detected = _parse_input(seq, is_dna = is_dna)
     ctx = _get_context!(ws, detected::Bool)
-    ws.scratch.depth = 0
-    sd = _seqdata(seq_norm, ctx, ws.scratch)
+    scratch.depth = 0
+    sd = _seqdata(seq_norm, ctx, scratch)
     v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
     w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
     _fill_caches!(sd, n, ws.temp + 273.15, v_cache, w_cache, ctx.emap)
     return v_cache, w_cache, n
+end
+
+function _batch_foreach_task(f, n::Int, ntasks::Int)
+    n == 0 && return nothing
+    if ntasks <= 1
+        for i in 1:n
+            f(1, i)
+        end
+        return nothing
+    end
+    m = min(ntasks, n)
+    errors = Vector{Any}(undef, m)
+    fill!(errors, nothing)
+    @sync for t in 1:m
+        Threads.@spawn begin
+            try
+                for i in t:m:n
+                    f(t, i)
+                end
+            catch err
+                errors[t] = err
+            end
+        end
+    end
+    for err in errors
+        err === nothing || throw(err)
+    end
+    return nothing
 end
 
 function _batch_out_length(out, n)
@@ -107,7 +210,6 @@ end
     batch!(out, ws::TmWorkspace, seqs; ntasks = 1) -> out
     batch!(out, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) -> out
     batch!(out, ws::FoldWorkspace, seqs; ntasks = 1) -> out
-    batch!(out, ws::FoldWorkspace, seqs; ntasks = 1) -> out
 
 Mutating batch entry point. `out` has the same length as `seqs` (or `seq1s`);
 for `TmWorkspace` it is an `AbstractVector{<:Real}`, for `FoldWorkspace` a
@@ -118,10 +220,10 @@ and `:half`/`:all` (or strings) select available workers.
 """
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
                 seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    _resolve_ntasks(ntasks)
+    nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
     _batch_out_length(out, n)
-    @inbounds for i in 1:n
+    _batch_foreach_task(n, nworkers) do _, i
         s = seqs[i]::AbstractString
         comp = complement(s)::String
         out[i] = _tm_with_conditions(s, comp, ws.conditions)
@@ -132,12 +234,12 @@ end
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
                 seq1s::AbstractVector{<:AbstractString},
                 seq2s::AbstractVector{<:AbstractString}; ntasks = 1)
-    _resolve_ntasks(ntasks)
+    nworkers = _resolve_ntasks(ntasks)
     length(seq1s) == length(seq2s) ||
         throw(DimensionMismatch("seq1s has length $(length(seq1s)), seq2s has length $(length(seq2s))"))
     n = length(seq1s)
     _batch_out_length(out, n)
-    @inbounds for i in 1:n
+    _batch_foreach_task(n, nworkers) do _, i
         s1 = seq1s[i]::AbstractString
         s2 = seq2s[i]::AbstractString
         out[i] = _tm_with_conditions(s1, s2, ws.conditions)
@@ -147,12 +249,14 @@ end
 
 function batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace,
                 seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    _resolve_ntasks(ntasks)
+    nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
     _batch_out_length(out, n)
-    @inbounds for i in 1:n
+    _prepare_workspace_threads!(ws, nworkers)
+    _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
-        v_cache, w_cache, len = _fold_workspace_caches!(s, ws)
+        scratch = ws.scratches[t]
+        v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
         structs = _traceback(1, len, v_cache, w_cache)
         out[i] = round(sum(el -> el.energy, structs), digits = 2)
     end
@@ -161,12 +265,14 @@ end
 
 function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWorkspace,
                 seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    _resolve_ntasks(ntasks)
+    nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
     _batch_out_length(out, n)
-    @inbounds for i in 1:n
+    _prepare_workspace_threads!(ws, nworkers)
+    _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
-        v_cache, w_cache, len = _fold_workspace_caches!(s, ws)
+        scratch = ws.scratches[t]
+        v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
         out[i] = _traceback(1, len, v_cache, w_cache)
     end
     return out

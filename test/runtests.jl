@@ -750,6 +750,42 @@ end
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :protein)
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = 1)
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = "protein")
+        ws_multi = SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto)
+        SeqFold._prepare_workspace_threads!(ws_multi, 2)
+        @test length(ws_multi.scratches) == 2
+        @test ws_multi.ctx_dna !== nothing && ws_multi.ctx_rna !== nothing
+        @test SeqFold._workspace_scratch!(ws_multi, 2) === ws_multi.scratches[2]
+    end
+
+    @testset "workspace show" begin
+        ws_tm = SeqFold.TmWorkspace(conditions = :pcr)
+        @test sprint(show, ws_tm) == "TmWorkspace(:pcr)"
+        @test sprint(show, SeqFold.TmWorkspace(conditions = :std)) == "TmWorkspace(:std)"
+        @test sprint(show, SeqFold.TmWorkspace(conditions = :pcr; Mg = 3.0)) == "TmWorkspace(custom)"
+        rich_tm = sprint(show, MIME"text/plain"(), ws_tm)
+        @test occursin("TmWorkspace", rich_tm)
+        @test occursin("conditions:", rich_tm)
+        @test occursin("MeltingConditions (PCR preset)", rich_tm)
+        @test !occursin("\e[", rich_tm)
+
+        ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto)
+        @test sprint(show, ws_f) == "FoldWorkspace(temp=37.0, molecule=:auto)"
+        rich_f = sprint(show, MIME"text/plain"(), ws_f)
+        @test occursin("temperature: 37.0 °C", rich_f)
+        @test occursin("molecule: :auto", rich_f)
+        @test occursin("cached contexts: none", rich_f)
+        @test occursin("scratch buffers: 1", rich_f)
+        @test !occursin("\e[", rich_f)
+        SeqFold._prepare_workspace_threads!(ws_f, 2)
+        @test occursin("cached contexts: dna, rna", sprint(show, MIME"text/plain"(), ws_f))
+        @test occursin("scratch buffers: 2", sprint(show, MIME"text/plain"(), ws_f))
+
+        buf = IOBuffer()
+        show(IOContext(buf, :color => true), MIME"text/plain"(), ws_f)
+        @test occursin("\e[", String(take!(buf)))
+        buf2 = IOBuffer()
+        show(IOContext(buf2, :color => true), ws_tm)
+        @test occursin("\e[", String(take!(buf2)))
     end
 
     @testset "ntasks" begin
@@ -766,6 +802,12 @@ end
         @test_throws ArgumentError SeqFold._resolve_ntasks(:bogus)
         @test_throws ArgumentError SeqFold._resolve_ntasks("bogus")
         @test_throws ArgumentError SeqFold._resolve_ntasks(1.5)
+        # internal parallel helper (also covers the multi-task branch on 1-thread Julia)
+        seen = zeros(Int, 6)
+        @test SeqFold._batch_foreach_task((t, i) -> (seen[i] = i), 6, 2) === nothing
+        @test seen == collect(1:6)
+        @test SeqFold._batch_foreach_task((t, i) -> error("never"), 0, 2) === nothing
+        @test_throws ArgumentError SeqFold._batch_foreach_task((t, i) -> throw(ArgumentError("boom")), 4, 2)
     end
 
     @testset "tm_batch" begin
@@ -832,6 +874,19 @@ end
         @test_throws DimensionMismatch SeqFold.batch!(out_f, ws_f, seqs)
         @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws_f, seqs[1:2])
         @test_throws ArgumentError SeqFold.batch!(zeros(1), ws_f, ["ACGU"]; ntasks = 0)
+
+        # Run the public paths with all available workers (multi-thread branch when nthreads > 1)
+        @test tm_batch(seqs[1:2]; ntasks = Threads.nthreads()) == [tm(s) for s in seqs[1:2]]
+        @test dg_batch(seqs; molecule = :auto, ntasks = Threads.nthreads()) ==
+              [dg(s; molecule = :auto) for s in seqs]
+        @test fold_batch(seqs; molecule = :auto, ntasks = Threads.nthreads()) ==
+              [fold(s; molecule = :auto) for s in seqs]
+        if Threads.nthreads() >= 2
+            @test tm_batch(seqs[1:2]; ntasks = 2) == [tm(s) for s in seqs[1:2]]
+            @test dg_batch(seqs; molecule = :auto, ntasks = 2) == [dg(s; molecule = :auto) for s in seqs]
+            @test fold_batch(seqs; molecule = :auto, ntasks = "half") == [fold(s; molecule = :auto) for s in seqs]
+            @test_throws ArgumentError fold_batch(["ACGT", "ACGU"]; molecule = :dna, ntasks = 2)
+        end
     end
 end
 
