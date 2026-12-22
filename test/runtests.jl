@@ -794,6 +794,7 @@ end
     @testset "ntasks" begin
         n = Threads.nthreads()
         @test SeqFold._resolve_ntasks(1) == 1
+        @test SeqFold._resolve_ntasks(1.0) == 1
         @test SeqFold._resolve_ntasks(n) == n
         @test SeqFold._resolve_ntasks(:half) == max(1, n ÷ 2)
         @test SeqFold._resolve_ntasks("half") == max(1, n ÷ 2)
@@ -852,6 +853,9 @@ end
         sip = Vector{Float64}(undef, length(seq1s))
         @test SeqFold.batch!(sip, ws, seq1s, seq2s) === sip
         @test sip == [tm(a, b) for (a, b) in zip(seq1s, seq2s)]
+        @test SeqFold.batch!(zeros(2), ws, ("GGGGGG", "ACGTACGT")) == [tm("GGGGGG"), tm("ACGTACGT")]
+        @test SeqFold.batch!(zeros(1), ws, "GGGGGG") == [tm("GGGGGG")]
+        @test SeqFold.batch!(zeros(1), ws, ("GGGGGG",), ("CCCCCC",)) == [tm("GGGGGG", "CCCCCC")]
         @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws, seq1s, ["ACGT"])
     end
 
@@ -877,6 +881,8 @@ end
         out_d = Vector{Float64}(undef, length(seqs))
         @test SeqFold.batch!(out_d, ws_d, seqs) === out_d
         @test out_d == [dg(s; molecule = :auto) for s in seqs]
+        @test SeqFold.batch!(zeros(2), ws_d, (seqs[1], seqs[2])) == out_d[1:2]
+        @test SeqFold.batch!(zeros(1), ws_d, seqs[1]) == [out_d[1]]
         @test ws_d.ctx_dna !== nothing && ws_d.ctx_rna !== nothing
         @test_throws DimensionMismatch SeqFold.batch!(zeros(2), ws_d, seqs)
 

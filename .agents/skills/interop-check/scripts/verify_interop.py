@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""Verify SeqFold.jl string/symbol keyword forms from Python via juliacall.
+"""Verify SeqFold.jl public syntax from Python via juliacall.
 
+Covers scalar keyword string forms, MeltingConditions constructors, caches,
+public non-exported helpers, batch functions, workspaces, `batch!`, and ntasks.
 Run inside an environment with juliacall installed, e.g.:
   micromamba run -n sf-juliacall-verify python verify_interop.py [--repo PATH]
 """
 
 import argparse
+import importlib
 import sys
 from pathlib import Path
 
@@ -15,8 +18,6 @@ def main():
     ap.add_argument("--repo", default=None, help="path to the SeqFold.jl checkout (default: cwd)")
     args = ap.parse_args()
     repo = str(Path(args.repo or Path.cwd()).resolve())
-
-    import importlib
 
     try:
         jl = importlib.import_module("juliacall").Main
@@ -32,9 +33,11 @@ def main():
     failures = []
 
     def as_py(x):
+        if isinstance(x, (str, bytes)):
+            return x
         try:
             return [as_py(v) for v in x]
-        except TypeError:
+        except Exception:  # Julia objects may not be iterable
             return x
 
     def check(name, got, want):
@@ -42,6 +45,12 @@ def main():
         want = as_py(want)
         ok = got == want
         print(f"{'PASS' if ok else 'FAIL'}: {name}: got={got!r} want={want!r}")
+        if not ok:
+            failures.append(name)
+
+    def check_true(name, got):
+        ok = bool(got)
+        print(f"{'PASS' if ok else 'FAIL'}: {name}: got={got!r}")
         if not ok:
             failures.append(name)
 
@@ -54,53 +63,86 @@ def main():
         print(f"FAIL: {name}: no exception raised")
         failures.append(name)
 
-    # fold/dg molecule keyword: String form, Symbol back-compat, default auto
+    # Scalar tm: one/two sequences, string conditions, keyword overrides
+    check('tm("GGGGGG")', jl.tm("GGGGGG"), 12.3)
+    check('tm("GGGGGG", conditions="std")', jl.tm("GGGGGG", conditions="std"), 2.6)
+    check('tm("GGGGGG", conditions="std", Na=100)', jl.tm("GGGGGG", conditions="std", Na=100), 5.1)
+    check('tm("ACCCCC", "GGGGGG")', jl.tm("ACCCCC", "GGGGGG"), 3.0)
+    check('tm(:pcr via jl.Symbol)', jl.tm("GGGGGG", conditions=jl.Symbol("pcr")), 12.3)
+
+    # MeltingConditions constructors
+    check_true("MeltingConditions string", jl.seval('MeltingConditions("std") == MeltingConditions(:std)'))
+    check("MeltingConditions positional", jl.MeltingConditions(10, 0, 0, 0, 10, 0, 0).Tris, 10.0)
+    check(
+        "MeltingConditions keyword",
+        jl.MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0).Tris,
+        10.0,
+    )
+    check_true("MeltingConditions tuple", jl.seval('MeltingConditions((10, 0, 0, 0, 10, 0, 0)) isa MeltingConditions'))
+
+    # fold / dg / dot_bracket and string molecule forms
     check('dg(..., molecule="dna")', jl.dg("GCGCGCGCGCG", molecule="dna"), -1.6)
     check('dg(..., molecule="rna")', jl.dg("GCGCGCGCGCG", molecule="rna"), -3.0)
     check('dg(..., molecule="auto")', jl.dg("GCGCGCGCGCG", molecule="auto"), -3.0)
     check('dg(..., molecule=jl.Symbol("dna"))', jl.dg("GCGCGCGCGCG", molecule=jl.Symbol("dna")), -1.6)
+    check("dg(fold(seq))", jl.dg(jl.fold("ACGTACGTACGT", molecule="dna")), jl.dg("ACGTACGTACGT", molecule="dna"))
     check(
-        'dg("ACGTACGTACGT") default auto',
-        jl.dg("ACGTACGTACGT"),
-        jl.dg("ACGTACGTACGT", molecule="dna"),
+        'dot_bracket(seq, fold(seq))',
+        jl.dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC")),
+        jl.seval('dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'),
     )
-    check(
-        'fold(..., molecule="dna") count',
-        len(jl.fold("GCGCGCGCGCG", molecule="dna")),
-        len(jl.fold("GCGCGCGCGCG", molecule=jl.Symbol("dna"))),
-    )
+    check("fold returns FoldElements", jl.seval('fold("ACGTACGTACGT")[1] isa SeqFold.FoldElement'), True)
+
+    # Public non-exported helpers and caches (use SeqFold. prefix from Python)
+    check("SeqFold.complement", jl.SeqFold.complement("ACGT"), "TGCA")
+    check("SeqFold.revcomp", jl.SeqFold.revcomp("ACGT"), "ACGT")
+    check("SeqFold.gc_content", jl.SeqFold.gc_content("ACGT"), 0.5)
+    check_true('SeqFold.tm_cache size(4,4)', jl.seval('size(SeqFold.tm_cache("AAGC", "TTCG"; conditions="std")) == (4, 4)'))
+    check_true('SeqFold.gc_cache size(4,4)', jl.seval('size(SeqFold.gc_cache("ACGT")) == (4, 4)'))
+    check_true('SeqFold.dg_cache size(8,8)', jl.seval('size(SeqFold.dg_cache("ACGTACGT")) == (8, 8)'))
+
+    # Errors
     check_raises('dg(..., molecule="protein")', lambda: jl.dg("GCGCGCGCGCG", molecule="protein"))
     check_raises('dg("ACGTACGTACGT", molecule="rna")', lambda: jl.dg("ACGTACGTACGT", molecule="rna"))
     check_raises('dg("ACGUACGUACGU", molecule="dna")', lambda: jl.dg("ACGUACGUACGU", molecule="dna"))
+    check_raises('MeltingConditions("foo")', lambda: jl.MeltingConditions("foo"))
+    check_raises('tm_batch bad char', lambda: jl.tm_batch(["ACGTX"]))
 
-    # tm conditions keyword: String form, overrides, MeltingConditions string form
-    check('tm("GGGGGG", conditions="std")', jl.tm("GGGGGG", conditions="std"), 2.6)
-    check('tm("GGGGGG", conditions="pcr")', jl.tm("GGGGGG", conditions="pcr"), 12.3)
-    check('tm("GGGGGG", conditions="std", Na=100)', jl.tm("GGGGGG", conditions="std", Na=100), 5.1)
-    check(
-        'MeltingConditions("std") == MeltingConditions(:std)',
-        jl.seval('MeltingConditions("std") == MeltingConditions(:std)'),
-        True,
-    )
-    check(
-        'MeltingConditions("pcr") == MeltingConditions(:pcr)',
-        jl.seval('MeltingConditions("pcr") == MeltingConditions(:pcr)'),
-        True,
-    )
-    check_raises('MeltingConditions("foo")', lambda: jl.seval('MeltingConditions("foo")'))
+    # Batch wrappers: Python lists, scalar string, pair form, kwargs, ntasks
+    check("tm_batch list", jl.tm_batch(["GGGGGG", "ACGTACGT"]), [12.3, 20.5])
+    check('tm_batch conditions="std"', jl.tm_batch(["GGGGGG"], conditions="std"), [2.6])
+    check('tm_batch conditions="std", Na=100', jl.tm_batch(["GGGGGG"], conditions="std", Na=100), [5.1])
+    check("tm_batch single", jl.tm_batch("GGGGGG"), [12.3])
+    check("tm_batch pair", jl.tm_batch(["GGGGGG"], ["CCCCCC"]), [12.3])
+    check("tm_batch ntasks string", jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
+    check("tm_batch ntasks int", jl.tm_batch(["GGGGGG"], ntasks=1), [12.3])
+    check("dg_batch", jl.dg_batch(["GCGCGCGCGCG"], molecule="dna"), [-1.6])
+    check("dg_batch single", jl.dg_batch("GCGCGCGCGCG", molecule="dna"), [-1.6])
+    check("fold_batch len", len(jl.fold_batch(["ACGTACGTACGT"], molecule="dna")), 1)
+    check_raises("tm_batch dimension mismatch", lambda: jl.tm_batch(["GGGGGG"], ["CCCCCC", "AAAAAA"]))
 
-    # batch API: Python lists, scalar string, pair form, workspace, ntasks strings
-    check('tm_batch', jl.tm_batch(["GGGGGG", "ACGTACGT"]), [12.3, 20.5])
-    check('tm_batch single', jl.tm_batch("GGGGGG"), [12.3])
-    check('tm_batch pair', jl.tm_batch(["GGGGGG"], ["CCCCCC"]), [12.3])
-    check('dg_batch', jl.dg_batch(["GCGCGCGCGCG"], molecule="dna"), [-1.6])
-    check('fold_batch len', len(jl.fold_batch(["ACGTACGTACGT"], molecule="dna")), 1)
-    check('ntasks all', jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
-    check(
-        'workspace batch!',
-        jl.seval('begin ws=SeqFold.TmWorkspace(conditions=:pcr); out=Vector{Float64}(undef,2); SeqFold.batch!(out, ws, ["GGGGGG","ACGTACGT"]); out end'),
-        [12.3, 20.5],
+    # Workspace constructors and dispatch
+    check_true("TmWorkspace keyword string", jl.seval('SeqFold.TmWorkspace(conditions="std") isa SeqFold.AbstractBatchWorkspace'))
+    check_true("TmWorkspace positional string", jl.seval('SeqFold.TmWorkspace("std") isa SeqFold.TmWorkspace'))
+    check_true("TmWorkspace override", jl.seval('SeqFold.TmWorkspace(conditions="std", Na=100).conditions.Na == 100.0'))
+    check_true("FoldWorkspace keyword", jl.seval('SeqFold.FoldWorkspace(temp=37.0, molecule="dna") isa SeqFold.AbstractBatchWorkspace'))
+    check_true("FoldWorkspace positional", jl.seval('SeqFold.FoldWorkspace(37.0, "dna").molecule == :dna'))
+
+    # Primary batch! from Python (public non-exported `batch!` needs getattr)
+    out_tm = jl.Vector[jl.Float64]([0.0, 0.0])
+    ws_tm = jl.SeqFold.TmWorkspace(conditions="pcr")
+    check("batch! TmWorkspace", getattr(jl.SeqFold, "batch!")(out_tm, ws_tm, ["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
+    check("batch! TmWorkspace single", getattr(jl.SeqFold, "batch!")(jl.Vector[jl.Float64]([0.0]), ws_tm, "GGGGGG"), [12.3])
+    out_pair = jl.Vector[jl.Float64]([0.0])
+    check("batch! TmWorkspace pair", getattr(jl.SeqFold, "batch!")(out_pair, ws_tm, ["GGGGGG"], ["CCCCCC"]), [12.3])
+    out_dg = jl.Vector[jl.Float64]([0.0])
+    ws_f = jl.SeqFold.FoldWorkspace(temp=37.0, molecule="dna")
+    check("batch! FoldWorkspace dg", getattr(jl.SeqFold, "batch!")(out_dg, ws_f, ["GCGCGCGCGCG"]), [-1.6])
+    check_true(
+        "batch! FoldWorkspace fold",
+        jl.seval('begin out=Vector{Vector{SeqFold.FoldElement}}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(out[end]) == 4 end'),
     )
+    check_true("workspace show", jl.seval('occursin("TmWorkspace", sprint(show, SeqFold.TmWorkspace(conditions="pcr")))'))
 
     print("RESULT:", "ALL PASS" if not failures else f"FAILURES: {failures}")
     sys.exit(1 if failures else 0)

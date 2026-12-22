@@ -113,7 +113,7 @@ function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
 end
 
 function _resolve_ntasks(ntasks)
-    if ntasks isa Integer
+    if ntasks isa Real && isinteger(ntasks)
         n = Int(ntasks)
         n >= 1 || throw(ArgumentError("ntasks must be >= 1, got $n"))
         n <= Threads.nthreads() ||
@@ -277,6 +277,16 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     end
     return out
 end
+
+# Iterable fallbacks (e.g. Python lists through juliacall, or R/Python scalar strings)
+batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seqs; ntasks = 1) =
+    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
+batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) =
+    batch!(out, ws, _to_seqvector(seq1s), _to_seqvector(seq2s); ntasks = ntasks)
+batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace, seqs; ntasks = 1) =
+    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
+batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWorkspace, seqs; ntasks = 1) =
+    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
 
 _to_seqvector(seq::AbstractString) = String[String(seq)]
 
