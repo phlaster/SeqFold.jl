@@ -1,13 +1,25 @@
 module SeqFold
 
 """
-Nucleic acid folding and melting temperature calculation
+    SeqFold
 
-Exports: [`tm`](@ref), [`MeltingConditions`](@ref), [`fold`](@ref), [`dg`](@ref), [`dot_bracket`](@ref)
+Dependency-free nucleic-acid folding and melting-temperature calculations using
+nearest-neighbour thermodynamics (Turner 2004 for RNA, SantaLucia & Hicks 2004
+for DNA).
+
+Exported API: [`tm`](@ref), [`MeltingConditions`](@ref), [`fold`](@ref),
+[`dg`](@ref), [`dot_bracket`](@ref), [`tm_batch`](@ref),
+[`dg_batch`](@ref), [`fold_batch`](@ref).
+
+Public API: [`FoldElement`](@ref), [`batch!`](@ref),
+[`complement`](@ref), [`revcomp`](@ref), [`gc_content`](@ref),
+[`tm_cache`](@ref), [`gc_cache`](@ref), [`dg_cache`](@ref),
+[`AbstractBatchWorkspace`](@ref), [`TmWorkspace`](@ref),
+[`FoldWorkspace`](@ref).
 
 Documentation: https://phlaster.github.io/SeqFold.jl/
 
-$(isnothing(get(ENV, "CI", nothing)) ? ("\nLocal path: $(pathof(SeqFold))") : "") 
+$(isnothing(get(ENV, "CI", nothing)) ? ("\nLocal path: $(pathof(SeqFold))") : "")
 """
 SeqFold
 
