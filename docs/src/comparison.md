@@ -110,14 +110,10 @@ Measurements were taken in-process after warm-up: `SeqFold.jl` 0.6.0 and 0.4.0
 on Julia 1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0 on Python 3.12.
 The 0.6.0 curve is the current code; 0.5.0→0.6.0 changed no folding algorithms,
 so it carries the same measurements under the latest version label.
-Lines show mean wall-clock time per call on a log-log scale; shaded bands
-span the median to the p90 of per-call times, extended to include the mean
-when it falls outside that range. The mean can fall outside [median, p90]
-when per-call times are right-skewed: a few unusually slow calls (for
-example GC pauses) pull the mean up even though most calls are fast. This
-happens most visibly for SeqFold.jl 0.4.0 `fold` at 10 nt (mean 9.3 µs vs
-median 2.7 µs and p90 4.7 µs), where the band is stretched up to the mean
-marker. The underlying mean/median/p90 data
+Points show the median wall-clock time per call on a log-log scale. The
+median is used instead of the mean because per-call times are right-skewed:
+a few unusually slow calls (for example GC pauses) pull the mean up even
+though most calls are fast. The underlying mean/median/p90 data
 are available in [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
