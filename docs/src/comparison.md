@@ -106,14 +106,16 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
 The chart below compares per-call runtime on random DNA sequences of lengths
 5, 10, 20, 40, 80 and 160 nt, using the same sequences for all implementations.
-`SeqFold.jl` 0.7.0 and 0.4.0 were measured on Julia 1.13.5 with
+`SeqFold.jl` 0.8.0 and 0.4.0 were measured on Julia 1.13.5 with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl): each benchmark
-cycled through 100 random sequences, Chairmarks auto-calibrated the number of
-evaluations per sample and collected samples for 2 seconds per benchmark.
-Python `seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python 3.12 with
-per-call wall-clock timing after warm-up. The 0.7.0 curve is the current code;
-0.5.0→0.7.0 changed no folding algorithms, so it carries the same measurements
-under the latest version label.
+used 100 random sequences and collected samples for 2 seconds per benchmark.
+The 0.4.0 baseline cycles through the sequences with per-call timing; the
+current 0.8.0 curve measures a 100-sequence `tm_batch`/`fold_batch` call with
+`ntasks=1` (one thread) and reports the median per-sequence time. Python
+`seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python 3.12 with per-call
+wall-clock timing after warm-up. The 0.8.0 curve is the current code; 0.7.0 is
+omitted so the chart keeps four curves (0.4.0 baseline, 0.8.0, and two seqfold
+versions).
 Points show the median time per call on a log-log scale. The median is used
 instead of the mean because per-call times are right-skewed: a few unusually
 slow calls (for example GC pauses) pull the mean up even though most calls
@@ -122,17 +124,13 @@ are fast. The underlying mean/median/p90 data are available in
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-At 20 nt — a typical PCR primer length — SeqFold.jl is faster than both the
-`seqfold` 0.10.2 and 0.9.0 implementations for both `tm` and `fold`,
-and it remains faster from 10 nt upward in these measurements. At 5 nt its
-per-call overhead puts it close to `seqfold` 0.9.0 and behind `seqfold` 0.10.2.
-The advantage over `seqfold` 0.9.0 grows rapidly with sequence length;
-`seqfold` 0.10.2 remains the closest competitor. Against SeqFold.jl 0.4.0
-(light purple), the current `fold` is roughly an order of magnitude faster at
-80 nt (1.37 ms vs 15.60 ms per call) and about 12× faster at 160 nt
-(19.03 ms vs 232.74 ms). `tm` is unchanged between 0.4.0 and 0.7.0 (the
-optimisation was in the folding core), and the Chairmarks medians now agree
-to within a few percent at every length (e.g. 0.007334 ms vs 0.007344 ms at
+SeqFold.jl 0.8.0 is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm` at
+every measured length, and for `fold` from 5 nt upward; `seqfold` 0.10.2
+remains the closest competitor, while the advantage over `seqfold` 0.9.0 grows
+rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the current
+`fold` is about 9.8× faster at 80 nt (1.59 ms vs 15.60 ms per sequence) and
+about 10.8× faster at 160 nt (21.51 ms vs 232.74 ms). `tm` is essentially
+unchanged between 0.4.0 and 0.8.0 (for example 0.00736 ms vs 0.00734 ms at
 160 nt).
 
 ## What changed compared with `seqfold.py`
