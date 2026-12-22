@@ -13,7 +13,7 @@ Calculate melting temperature (Tm °C) for DNA duplex formation using nearest-ne
 
 # Conditions Specification
 The `conditions` parameter can be:
-- `:pcr` (default) or `:std`: Use preset conditions;
+- `:pcr` (default) or `:std`: Use preset conditions (as a `Symbol` or a `String`, `"pcr"`/`"std"`, for juliacall/JuliaCall callers);
 - `MeltingConditions` object: Custom conditions (for more info see: [`MeltingConditions`](@ref));
 - `NTuple{7, Float64}`: `(seq1_conc, seq2_conc, Na, K, Tris, Mg, dNTPs)`;
 - `NamedTuple` with condition fields.

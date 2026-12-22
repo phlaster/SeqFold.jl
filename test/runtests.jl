@@ -113,6 +113,10 @@ end
         @testset "Defaults" begin
             @test SeqFold.PCR_CONDITIONS == MeltingConditions(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8) == MeltingConditions(:pcr)
             @test SeqFold.STD_CONDITIONS == MeltingConditions(25.0, 25.0, 50.0, 0.0, 0.0, 0.0, 0.0) == MeltingConditions(:std)
+            # String form, for juliacall/JuliaCall callers
+            @test MeltingConditions("pcr") == SeqFold.PCR_CONDITIONS
+            @test MeltingConditions("std") == SeqFold.STD_CONDITIONS
+            @test_throws MethodError MeltingConditions("foo")
         end
     end
 
@@ -227,6 +231,10 @@ end
             @test tm("ATGCAG") != tm("ATGCAT")
             # Non-palindromic control is untouched by the symmetry correction
             @test tm("GGGGGG") == 12.3
+            # String form of conditions, for juliacall/JuliaCall callers
+            @test tm("GGGGGG"; conditions="std") == 2.6
+            @test tm("GGGGGG"; conditions="pcr") == 12.3
+            @test tm("GGGGGG"; conditions="std", Na=100) == 5.1
         end
     end
 
