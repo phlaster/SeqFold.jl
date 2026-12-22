@@ -127,7 +127,23 @@ julia --project=docs -e 'using Documenter: DocMeta, doctest; using SeqFold; DocM
   gets reference-value tests.
 - After `Pkg` operations, check that any `Manifest*.toml` file was not rewritten
   unintentionally.
+- Never quote locally computed coverage percentages in release notes, docs or
+  commit messages. Local `Pkg.test(coverage=true)` aggregates are unreliable:
+  stale `*.cov` files from earlier runs accumulate and get double-counted, and
+  pure-`const` files (`dna.jl`, `rna.jl`, `rna_internal_tables.jl`,
+  `SeqFold.jl`) never produce `.cov` files at all. Quote only coverage numbers
+  reported by the CI/codecov deployment itself.
 - Report exactly what was run and what remains unverified.
+
+## Benchmark charts
+
+- The runtime comparison chart tracks SeqFold.jl performance from 0.4.0 to the
+  latest release. Label the current curve with the latest released version
+  (read it from `Project.toml`), not the version at which the numbers were
+  first measured.
+- When a release changes no folding algorithms (e.g. 0.5.0 → 0.6.0), do not
+  add a duplicate curve: keep the existing measurements under the latest
+  version label and note the no-algorithm-change fact in the chart text.
 
 ## CLI entry point
 

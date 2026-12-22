@@ -106,8 +106,10 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
 The chart below compares per-call runtime on random DNA sequences of lengths
 5, 10, 20, 40, 80 and 160 nt, using the same sequences for all implementations.
-Measurements were taken in-process after warm-up: `SeqFold.jl` 0.5.0 and 0.4.0
+Measurements were taken in-process after warm-up: `SeqFold.jl` 0.6.0 and 0.4.0
 on Julia 1.13.5, Python `seqfold` 0.10.2 and `seqfold` 0.9.0 on Python 3.12.
+The 0.6.0 curve is the current code; 0.5.0→0.6.0 changed no folding algorithms,
+so it carries the same measurements under the latest version label.
 Lines show mean wall-clock time per call on a log-log scale; shaded bands
 span the median to the p90 of per-call times, extended to include the mean
 when it falls outside that range. The underlying mean/median/p90 data
