@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
 jobs:
   test:
-    name: Julia ${{ matrix.version }} - ${{ matrix.os }} - ${{ matrix.arch }}
+    name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions: # needed to allow julia-actions/cache to proactively delete old caches that it has created
@@ -29,22 +29,14 @@ jobs:
           - ubuntu-latest
           - windows-latest
           - macos-latest
-        arch:
-          - x64
-        # macos-latest runners are Apple Silicon (arm64): build aarch64 there,
-        # x64 everywhere else.
-        include:
-          - os: macos-latest
-            arch: aarch64
-        exclude:
-          - os: macos-latest
-            arch: x64
     steps:
       - uses: actions/checkout@v7
+      # macos-latest runners are Apple Silicon (arm64): use aarch64 there,
+      # x64 everywhere else.
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
-          arch: ${{ matrix.arch }}
+          arch: ${{ matrix.os == 'macos-latest' && 'aarch64' || 'x64' }}
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
