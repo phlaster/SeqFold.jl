@@ -8,7 +8,7 @@
 julia> seq = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 
 julia> tm(seq) # melting at PCR conditions, same as tm(seq, conditions=:pcr)
-80.4
+79.8
 
 julia> MeltingConditions(:pcr) # here they are as a preset inherited from seqfold library
 MeltingConditions (PCR preset)
@@ -18,10 +18,10 @@ MeltingConditions (PCR preset)
   • Mg²⁺: 1.5 mM (optimal for Taq DNA Polymerase per NEB guidelines)
   • K⁺: 50.0 mM
   • Tris: 2.0 mM
-  • dNTPs: 0.2 mM
+  • dNTPs: 0.8 mM (total)
 
 julia> tm(seq, Mg=5) # altering default conditions
-81.4
+81.3
 
 julia> MeltingConditions(:std) # second preset, inherited from seqfold library
 MeltingConditions (standard preset)

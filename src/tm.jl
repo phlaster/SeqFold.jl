@@ -21,13 +21,13 @@ The `conditions` parameter can be:
 # Examples
 ```jldoctest
 julia> tm("GGGGGG")
-15.5
+12.3
 
 julia> tm("GGGGGG", conditions=:pcr)
-15.5
+12.3
 
 julia> tm("GGGGGG", Mg=10)
-23.0
+22.9
 
 julia> tm("GGGGGG", conditions=:std)
 2.6
@@ -39,7 +39,7 @@ julia> tm("GGGGGG", conditions=MeltingConditions(150, 150, 20, 0, 0, 10, 0))
 16.8
 
 julia> tm("ACCCCC", "GGGGGG")
-6.2
+3.0
 ```
 # Implementation
 The calculation uses nearest-neighbor thermodynamic parameters from related literature (follow links below to see sources),
@@ -137,16 +137,16 @@ invalid ranges, and single-nucleotide subsequences also have `NaN` as they don't
 ```jldoctest
 julia> SeqFold.tm_cache("ATCC")
 4×4 Matrix{Float64}:
- NaN  -214.5   -95.3   -48.6
- NaN   NaN    -161.6   -82.7
- NaN   NaN     NaN    -135.5
+ NaN  -215.3   -98.8   -52.3
+ NaN   NaN    -164.3   -86.5
+ NaN   NaN     NaN    -139.4
  NaN   NaN     NaN     NaN
 
 julia> SeqFold.tm_cache("AAGC", "TTCG")
 4×4 Matrix{Float64}:
- NaN  -204.8   -94.6   -40.3
- NaN   NaN    -166.7   -72.9
- NaN   NaN     NaN    -120.2
+ NaN  -205.8   -98.1   -44.2
+ NaN   NaN    -169.2   -77.1
+ NaN   NaN     NaN    -125.0
  NaN   NaN     NaN     NaN
 
 julia> SeqFold.tm_cache("AAGC", "TTCG"; conditions=:std)

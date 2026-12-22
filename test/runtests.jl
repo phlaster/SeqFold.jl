@@ -111,7 +111,7 @@ end
             @test_throws ArgumentError MeltingConditions(0, 0, 0, 0, 0, 0, 0)
         end
         @testset "Defaults" begin
-            @test SeqFold.PCR_CONDITIONS == MeltingConditions(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.2) == MeltingConditions(:pcr)
+            @test SeqFold.PCR_CONDITIONS == MeltingConditions(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8) == MeltingConditions(:pcr)
             @test SeqFold.STD_CONDITIONS == MeltingConditions(25.0, 25.0, 50.0, 0.0, 0.0, 0.0, 0.0) == MeltingConditions(:std)
         end
     end
@@ -188,15 +188,15 @@ end
 
         @testset "Self-complementary sequences" begin
             # Reference values: Bio.SeqUtils.MeltingTemp.Tm_NN(seq, saltcorr=7,
-            # selfcomp=True), rounded to 0.1 °C. SeqFold applies the SantaLucia &
-            # Hicks 2004 `sym` entropy correction and k = seq1_conc automatically
-            # when seq1 == reverse(seq2); atol covers the SeqFold↔Biopython base
-            # offset (≤0.2 °C on non-palindromic controls).
+            # selfcomp=True, dNTPs=0.8), rounded to 0.1 °C. SeqFold applies the
+            # SantaLucia & Hicks 2004 `sym` entropy correction and k = seq1_conc
+            # automatically when seq1 == reverse(seq2); atol covers the
+            # SeqFold↔Biopython base offset (≤0.2 °C on non-palindromic controls).
             pcr_cases = Dict(
-                "ATGCAT" => -7.1,
-                "ATGCATGCATATGCATGCAT" => 60.0,
-                "GCGCGC" => 26.9,
-                "ACGTACGT" => 23.3,
+                "ATGCAT" => -10.3,
+                "ATGCATGCATATGCATGCAT" => 58.6,
+                "GCGCGC" => 23.5,
+                "ACGTACGT" => 20.6,
             )
             std_cases = Dict(
                 "ATGCAT" => -19.7,
@@ -206,27 +206,27 @@ end
             )
             for (seq, expected) in pcr_cases
                 @test isapprox(tm(seq; conditions=:pcr), expected; atol=0.5)
-                @test isapprox(tm(seq; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.2)), expected; atol=0.5)
+                @test isapprox(tm(seq; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8)), expected; atol=0.5)
                 @test tm(seq) == tm(seq, SeqFold.complement(seq))
             end
             for (seq, expected) in std_cases
                 @test isapprox(tm(seq; conditions=:std), expected; atol=0.5)
             end
             # seq2_conc does not enter the concentration term for self-complementary duplexes
-            @test tm("ATGCAT"; conditions=(250.0, 500.0, 0.0, 50.0, 2.0, 1.5, 0.2)) ==
-                  tm("ATGCAT"; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.2))
+            @test tm("ATGCAT"; conditions=(250.0, 500.0, 0.0, 50.0, 2.0, 1.5, 0.8)) ==
+                  tm("ATGCAT"; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8))
             # seq1_conc == 0 falls back to seq2_conc instead of log(0)
-            @test tm("ATGCAT"; conditions=(0.0, 250.0, 0.0, 50.0, 2.0, 1.5, 0.2)) ==
-                  tm("ATGCAT"; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.2))
+            @test tm("ATGCAT"; conditions=(0.0, 250.0, 0.0, 50.0, 2.0, 1.5, 0.8)) ==
+                  tm("ATGCAT"; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8))
             # tm_cache must agree with tm on palindromic (sub)sequences
             @test SeqFold.tm_cache("ATGCAT")[1, 6] == tm("ATGCAT")
             @test SeqFold.tm_cache("CATGCAT")[2, 7] == tm("ATGCAT")
             # Nearly self-complementary: one mismatch breaks the symmetry,
-            # so the mismatch table applies (Biopython selfcomp=False: 1.2 °C)
-            @test isapprox(tm("ATGCAG"; conditions=:pcr), 1.2; atol=0.5)
+            # so the mismatch table applies (Biopython selfcomp=False, dNTPs=0.8: -2.0 °C)
+            @test isapprox(tm("ATGCAG"; conditions=:pcr), -2.0; atol=0.5)
             @test tm("ATGCAG") != tm("ATGCAT")
             # Non-palindromic control is untouched by the symmetry correction
-            @test tm("GGGGGG") == 15.5
+            @test tm("GGGGGG") == 12.3
         end
     end
 

@@ -139,6 +139,13 @@ Represents buffer conditions for melting temperature calculation.
 - `seq1_conc`, `seq2_conc`: Sequence concentrations in **nM** (nanomolar)
 - `Na`, `K`, `Tris`, `Mg`, `dNTPs`: Buffer component concentrations in **mM** (millimolar)
 
+`dNTPs` is the **total** dNTP concentration (dATP + dTTP + dGTP + dCTP
+combined), not the concentration of each dNTP individually. Each dNTP binds
+one Mg²⁺ (1:1), so the Owczarzy et al. (2008) free-Mg²⁺ correction treats
+the four dNTPs as a single ligand pool with total concentration and one
+association constant (`ka = 3·10⁴ M⁻¹`). Standard PCR uses 0.2 mM of *each*
+dNTP, i.e. `dNTPs = 0.8` mM total — the value in the `:pcr` preset.
+
 ## Examples
 ```jldoctest
 julia> MeltingConditions(:pcr)
@@ -149,7 +156,7 @@ MeltingConditions (PCR preset)
   • Mg²⁺: 1.5 mM (optimal for Taq DNA Polymerase per NEB guidelines)
   • K⁺: 50.0 mM
   • Tris: 2.0 mM
-  • dNTPs: 0.2 mM
+  • dNTPs: 0.8 mM (total)
 
 julia> MeltingConditions(:std)
 MeltingConditions (standard preset)
@@ -255,7 +262,7 @@ const PCR_CONDITIONS = MeltingConditions(
     K = 50.0,
     Tris = 2.0,
     Mg = 1.5,
-    dNTPs = 0.2
+    dNTPs = 0.8  # total dNTP: 0.2 mM of each dATP/dTTP/dGTP/dCTP
 )
 
 const STD_CONDITIONS = MeltingConditions(
@@ -303,7 +310,7 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
         print(io, "  • Mg²⁺: 1.5 mM (optimal for Taq DNA Polymerase per NEB guidelines)\n")
         print(io, "  • K⁺: 50.0 mM\n")
         print(io, "  • Tris: 2.0 mM\n")
-        print(io, "  • dNTPs: 0.2 mM")
+        print(io, "  • dNTPs: 0.8 mM (total)")
     elseif mc == STD_CONDITIONS
         print(io, "MeltingConditions (standard preset)\n")
         print(io, "  • Standard hybridization buffer\n")
@@ -342,10 +349,10 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
                 print(io, " (higher than NEB's recommended 1.5-2.0 mM range)")
             end
         end
-        if mc.dNTPs > 0 
-            print(io, "\n  • dNTPs: ", round(mc.dNTPs, digits=1), " mM")
-            if isapprox(mc.dNTPs, 0.2, atol=0.05)
-                print(io, " (NEB Taq buffer component)")
+        if mc.dNTPs > 0
+            print(io, "\n  • dNTPs: ", round(mc.dNTPs, digits=1), " mM (total)")
+            if isapprox(mc.dNTPs, 0.8, atol=0.05)
+                print(io, " (standard PCR: 0.2 mM of each dNTP)")
             end
         end
     end
