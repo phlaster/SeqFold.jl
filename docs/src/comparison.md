@@ -126,6 +126,10 @@ The advantage over `seqfold` 0.9.0 grows rapidly with sequence length;
 `seqfold` 0.10.2 remains the closest competitor. Against SeqFold.jl 0.4.0
 (light purple), the current `fold` is roughly an order of magnitude faster at
 80 nt (1.4 ms vs 16.4 ms per call), and the gap widens further at 160 nt.
+`tm` is unchanged between 0.4.0 and 0.6.0 (the optimisation was in the
+folding core), so the small `tm` differences at short lengths are
+run-to-run noise: repeated identical runs of the same code vary by up to
+~20% at sub-microsecond times.
 
 ## What changed compared with `seqfold.py`
 
