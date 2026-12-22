@@ -31,7 +31,15 @@ def main():
 
     failures = []
 
+    def as_py(x):
+        try:
+            return [as_py(v) for v in x]
+        except TypeError:
+            return x
+
     def check(name, got, want):
+        got = as_py(got)
+        want = as_py(want)
         ok = got == want
         print(f"{'PASS' if ok else 'FAIL'}: {name}: got={got!r} want={want!r}")
         if not ok:
@@ -80,6 +88,19 @@ def main():
         True,
     )
     check_raises('MeltingConditions("foo")', lambda: jl.seval('MeltingConditions("foo")'))
+
+    # batch API: Python lists, scalar string, pair form, workspace, ntasks strings
+    check('tm_batch', jl.tm_batch(["GGGGGG", "ACGTACGT"]), [12.3, 20.5])
+    check('tm_batch single', jl.tm_batch("GGGGGG"), [12.3])
+    check('tm_batch pair', jl.tm_batch(["GGGGGG"], ["CCCCCC"]), [12.3])
+    check('dg_batch', jl.dg_batch(["GCGCGCGCGCG"], molecule="dna"), [-1.6])
+    check('fold_batch len', len(jl.fold_batch(["ACGTACGTACGT"], molecule="dna")), 1)
+    check('ntasks all', jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
+    check(
+        'workspace batch!',
+        jl.seval('begin ws=SeqFold.TmWorkspace(conditions=:pcr); out=Vector{Float64}(undef,2); SeqFold.batch!(out, ws, ["GGGGGG","ACGTACGT"]); out end'),
+        [12.3, 20.5],
+    )
 
     print("RESULT:", "ALL PASS" if not failures else f"FAILURES: {failures}")
     sys.exit(1 if failures else 0)

@@ -278,6 +278,8 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     return out
 end
 
+_to_seqvector(seq::AbstractString) = String[String(seq)]
+
 function _to_seqvector(seqs)
     out = String[]
     for s in seqs

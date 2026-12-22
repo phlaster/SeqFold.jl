@@ -26,7 +26,8 @@ micromamba run -n sf-juliacall-verify python \
 ```
 
 The script develops the current checkout into the juliacall Julia environment
-(`--repo` overrides the path) and verifies:
+(`--repo` overrides the path) and verifies scalar and batch forms (including
+Python lists):
 
 - `tm` with `conditions="pcr"` / `conditions="std"` strings, keyword overrides
   (`conditions="std", Na=100`) and `MeltingConditions("std")`;
@@ -41,7 +42,19 @@ as unverified instead of guessing.
 
 ## R JuliaCall
 
-R `JuliaCall` (`julia_call("dg", seq, molecule="dna")`) is the same
-PyCall-style conversion path; verify it in a scratch R environment when R is
-available. If R is not available, say so explicitly — do not claim it was
-tested.
+R `JuliaCall` (`julia_call("dg", seq, molecule="dna")`) uses a PyCall-style
+conversion path, but R length-1 character vectors arrive in Julia as a scalar
+`String` (the batch API accepts both a single string and a vector of strings).
+Verify it in a temporary micromamba environment when R is available:
+
+```bash
+micromamba create -y -p /tmp/sf-r-verify -c conda-forge r-base r-juliacall
+R_HOME=/tmp/sf-r-verify/lib/R PATH="/tmp/sf-r-verify/bin:$PATH" \
+    /tmp/sf-r-verify/bin/Rscript \
+    .agents/skills/interop-check/scripts/verify_interop_r.R
+```
+
+The R script checks scalar `tm`/`dg` string keywords, `MeltingConditions`
+string forms, errors, batch wrappers (`tm_batch`, `dg_batch`, `fold_batch`),
+R length-1 inputs, workspace `batch!`, and `ntasks="all"`. If R is not
+available, say so explicitly — do not claim it was tested.
