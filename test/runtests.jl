@@ -128,6 +128,9 @@ end
         @test occursin("BULGE:2", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.BULGE, [(3, 9)], (2, 0))))
         @test occursin("INTERIOR_LOOP:2/3", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.INTERIOR_LOOP, [(3, 9)], (2, 3))))
         @test occursin("BIFURCATION:2n/3h", sprint(show, SeqFold.FoldElement(5.1, SeqFold.BIFURCATION, [(1, 10), (15, 20)], (2, 3))))
+        seg = SeqFold._segment_detail_code("ACGTACGT", 1, 3, 8, 6)
+        @test seg[2] == 3
+        @test occursin("STACK:ACG/TGC", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK, [(1, 3)], seg)))
         # with_pairs keeps energy/kind/detail, replaces pairings
         st = SeqFold.with_pairs(SeqFold.FoldElement(-2.0, SeqFold.STACK, [(1, 2)], (7, 0)), [(3, 4)])
         @test (st.energy, st.kind, st.pairs, st.detail) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))

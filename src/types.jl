@@ -169,10 +169,8 @@ function _fold_element_description(st::FoldElement)::String
         return string("INTERIOR_LOOP:", st.detail[1], '/', st.detail[2])
     elseif kind === BIFURCATION
         return string("BIFURCATION:", st.detail[1], 'n', '/', st.detail[2], 'h')
-    elseif kind === ISOLATED
-        return ""
     else
-        return string(kind)
+        return kind === ISOLATED ? "" : string(kind)
     end
 end
 
