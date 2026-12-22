@@ -22,8 +22,9 @@ description: Use when changing documentation, docstrings, doctests or REPL show 
 - If the package uses `warnonly=[:missing_docs]`, reduce missing docs over time
   instead of adding to the warning pile.
 - Build locally before reporting:
-  `julia --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'`
-  then `julia --project=docs docs/make.jl`.
+  `julia --startup-file=no --project=docs -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.instantiate()'`
+  then `julia --startup-file=no --project=docs docs/make.jl`;
+  `checkdocs` must pass (treat missing docs as a real error).
 - Do not change docs deploy settings, `docs/Project.toml` or CI docs jobs without
   explicit approval.
 
@@ -32,7 +33,7 @@ description: Use when changing documentation, docstrings, doctests or REPL show 
 - Docstring examples must pass in the docs environment (setup via
   `DocMeta.setdocmeta!`). Run the same command CI uses, substituting the package
   module name consistently (example for `MyPackage`):
-  `julia --project=docs -e 'using Documenter: DocMeta, doctest; using MyPackage; DocMeta.setdocmeta!(MyPackage, :DocTestSetup, :(using MyPackage); recursive=true); doctest(MyPackage)'`.
+  `julia --startup-file=no --project=docs -e 'using Documenter: DocMeta, doctest; using MyPackage; DocMeta.setdocmeta!(MyPackage, :DocTestSetup, :(using MyPackage); recursive=true); doctest(MyPackage)'`.
 - Prefer deterministic examples: fixed inputs, no timing, no random seeds that
   differ between runs, no absolute machine paths.
 

@@ -11,9 +11,9 @@ user approval in the current session.
 1. Confirm the target version (semver) and branch (`master`) with the user.
 2. Clean working tree except intended changes. Bump `version` in `Project.toml`;
    touch `[compat]` only if a dependency or the Julia range really changed.
-3. Full test gate: `julia --project=. -e 'using Pkg; Pkg.test()'` — Aqua, JET and
-   the numerical suite must be green.
-4. Docs gate: build with `julia --project=docs docs/make.jl` and run doctests
+3. Full test gate: `julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'`
+   — Aqua, JET and the numerical suite must be green.
+4. Docs gate: build with `julia --startup-file=no --project=docs docs/make.jl` and run doctests
    (see `docs-repl` skill). `checkdocs = :public` must pass.
 5. Gold gate: run the standalone checks listed in `test/gold/README.md`,
    re-verify the ArchiveII metrics (routine 80-RNA, heavy-125, extended-234)

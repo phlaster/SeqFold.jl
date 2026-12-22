@@ -65,6 +65,21 @@ skill is the reusable engineering checklist.
   dumping huge output into the REPL.
 - Add or update `show` tests when output changes.
 
+## Project commands (SeqFold.jl)
+
+Always pass `--startup-file=no`, so a user `startup.jl` cannot pollute tests,
+interactive checks or timings:
+
+```bash
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate()'
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+julia --startup-file=no --project=. -e 'using SeqFold; @show tm("GGGGGG"); @show dg("ACGTACGTAC")'
+```
+
+Docs/doctest commands live in the `docs-repl` skill; local coverage commands
+live in `coverage-95`; heavy benchmarks are not routine checks (see
+`microbenchmark`).
+
 ## Verification gates
 
 - Full package test run is the gate — Aqua and JET where the package uses them

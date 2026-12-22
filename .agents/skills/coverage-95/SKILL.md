@@ -6,7 +6,7 @@ description: Use when raising test coverage of a Julia package toward 95%+ or in
 # Coverage workflow (Julia packages)
 
 1. Run the test suite with coverage enabled:
-   `julia --project=. -e 'using Pkg; Pkg.test(; coverage=true)'`.
+   `julia --startup-file=no --project=. -e 'using Pkg; Pkg.test(; coverage=true)'`.
    This leaves per-file coverage artifacts (`src/*.jl.*.cov`, or similarly
    named `.cov` files) in the package tree. Find them with
    `find . -name '*.jl.*.cov' -o -name '*.cov'` and remove stale ones before
@@ -35,3 +35,13 @@ description: Use when raising test coverage of a Julia package toward 95%+ or in
    user approval.
 7. Keep tests deterministic and offline: seeded RNG, no network calls, no
    unbounded subprocesses; any external tool use gets an explicit timeout.
+
+## Reporting coverage honestly
+
+- Never quote locally computed coverage percentages in release notes, docs or
+  commit messages. Local `Pkg.test(coverage=true)` aggregates are unreliable:
+  stale `*.cov` files from earlier runs accumulate and get double-counted, and
+  pure-`const` files (`dna.jl`, `rna.jl`, `rna_internal_tables.jl`,
+  `SeqFold.jl`) never produce `.cov` files at all.
+- Quote only coverage numbers reported by the CI/codecov deployment itself.
+- Remember `.cov` artifacts are local scratch output: do not commit them.

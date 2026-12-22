@@ -14,8 +14,10 @@ The numbers are the product, so treat them as a contract.
   Turner 2004 parameter tables, Mathews et al. 2004).
 - Salt correction: Owczarzy 2008.
 - `docs/src/citations.md` and the README list the authoritative references.
-- Independent gold base: `test/gold/README.md` and `test/gold/BASELINE.md`
-  (primary sources, tolerances and current baseline metrics). Prefer this over
+- Independent gold base: `test/gold/` (built from published primary sources,
+  not from `seqfold.py` or Biopython). Start with `test/gold/README.md` for
+  provenance and standalone check commands; `test/gold/BASELINE.md` records
+  current metrics, tolerances and known gaps. Prefer this over
   cross-implementation comparisons.
 - Secondary cross-check only: Python `seqfold` (the package this one
   reimplements) and Biopython `Bio.SeqUtils.MeltingTemp.Tm_NN`.
@@ -41,15 +43,22 @@ The numbers are the product, so treat them as a contract.
    call within the tolerances the tests already assert — verify both caches when
    touching either implementation.
 7. After changing constants, salt equations or folding recurrences/parameters,
-   run the gold checks in `Pkg.test()` and report the before/after metrics from
-   `test/gold/BASELINE.md`; never adjust gold expectations or regression floors
-   to hide a regression.
+   run the full `Pkg.test()` (which runs the gold checks automatically) and
+   report before/after metrics from `test/gold/BASELINE.md`; update
+   `BASELINE.md` (and extraction notes) in the same commit when coverage or
+   baseline metrics change. Never adjust gold data, expectations or regression
+   floors to hide a regression.
+8. Gold checks are layered: strict Layer-1 constant checks and salt-correction
+   checks are literature contracts, while experimental Tm and ArchiveII
+   structural metrics are statistical baselines with documented regression
+   floors. Do not change these contracts without primary-source justification.
 
 ## Verification
 
 ```bash
-julia --project=. -e 'using Pkg; Pkg.test()'
-julia --project=. test/benchmark.jl   # when hot paths changed
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+julia --startup-file=no --project=. test/gold/<layer>/checks/<check>.jl
+# heavy standalone benchmark only when hot paths changed (see microbenchmark skill)
 ```
 
 Report: which reference sets were exercised, observed vs expected values, and
