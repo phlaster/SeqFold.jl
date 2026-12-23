@@ -51,9 +51,17 @@ function parse_table2(lines)
     order = String[]
     block_top = nothing
     block_bottom = nothing
+    pending = Tuple{Int,String}[]
+    is_val_token = t -> t == "WC" || occursin(r"^[+\-−]?[\d.]+$", t)
     for line in lines[start:fin]
         s = strip(line)
         (isempty(s) || occursin("Annu. Rev.", s) || occursin("by UNIVERSITY", s)) && continue
+        # A numeric value split onto its own line by a PDF page break.
+        if block_top !== nothing && occursin(r"^[+\-−]?\d+\.\d+$", s)
+            mm = match(r"\S+", line)
+            mm !== nothing && push!(pending, (mm.offset, s))
+            continue
+        end
         m = match(r"^([ACGT])X/([ACGT])Y\s+([ACGT])\s+(.+)$", s)
         local x, tokens
         if m !== nothing
@@ -61,10 +69,20 @@ function parse_table2(lines)
             x = m.captures[3]
             tokens = split(m.captures[4])
         else
-            m2 = match(r"^([ACGT])\s+((?:(?:WC|[+\-−]?[\d.]+)\s*){4})$", s)
-            (m2 === nothing || block_top === nothing) && continue
-            x = m2.captures[1]
-            tokens = split(m2.captures[2])
+            m3 = match(r"^([ACGT])\s+(.+)$", s)
+            (m3 === nothing || block_top === nothing) && continue
+            x = m3.captures[1]
+            toks = [(mm.offset, mm.match) for mm in eachmatch(r"\S+", line)]
+            length(toks) >= 2 || continue
+            entries = toks[2:end]
+            all(e -> is_val_token(e[2]), entries) || continue
+            if length(entries) < 4 && !isempty(pending)
+                append!(entries, pending)
+                sort!(entries, by = e -> e[1])
+                empty!(pending)
+            end
+            length(entries) == 4 || continue
+            tokens = [e[2] for e in entries]
         end
         length(tokens) == 4 || continue
         for (y, cell) in zip("ACGT", tokens)
@@ -90,8 +108,8 @@ function parse_table3(lines)
         tokens = split(m.captures[2])
         length(tokens) == 8 || continue
         for (xi, x) in enumerate("ACGT")
-            dh = to_float(tokens[2xi])
-            dg = to_float(tokens[2xi + 1])
+            dh = to_float(tokens[2xi - 1])
+            dg = to_float(tokens[2xi])
             if startswith(label, "X")
                 paired = label[2]
                 bottom = label[4]
