@@ -6,7 +6,7 @@
 # Run with:
 #   julia --project=. test/gold/check_nndb_turner2004.jl
 #
-# The TSV is produced by test/gold/extract_nndb_turner2004.py from the NNDB
+# The TSV is produced by test/gold/extract_nndb_turner2004.jl from the NNDB
 # plain-text parameter files. NNDB publishes ΔG°37 and ΔH° to 0.1 kcal/mol;
 # our tables store ΔH and ΔS (also rounded to 0.1), so ΔG°37 is compared with
 # a tolerance that covers both roundings.

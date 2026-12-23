@@ -7,7 +7,7 @@
 # Run with:
 #   julia --project=. test/gold/check_owczarzy2008_tm.jl
 #
-# The TSV is produced by test/gold/extract_owczarzy2008_tm.py.
+# The TSV is produced by test/gold/extract_owczarzy2008_tm.jl.
 #
 # Two kinds of checks are reported:
 #  1. Absolute Tm prediction (sequence + buffer -> Tm) for all 754 points.

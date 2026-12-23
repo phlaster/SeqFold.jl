@@ -25,39 +25,39 @@ test/gold/
 
 ## Files
 
-- `layer1_constants/extract/extract_nndb_turner2004.py` — converts the NNDB Turner 2004 plain-text
+- `layer1_constants/extract/extract_nndb_turner2004.jl` — converts the NNDB Turner 2004 plain-text
   parameter files into `layer1_constants/data/nndb_turner2004_rna.tsv`.
 - `layer1_constants/data/nndb_turner2004_rna.tsv` — extracted RNA reference values (ΔG°37, ΔH°,
   source table file), keyed in SeqFold's lookup format.
 - `layer1_constants/checks/check_nndb_turner2004.jl` — standalone check against
   `SeqFold.RNA_ENERGIES`.
-- `layer1_constants/extract/extract_santalucia2004.py` — converts the layout text of the
+- `layer1_constants/extract/extract_santalucia2004.jl` — converts the layout text of the
   SantaLucia & Hicks (2004) paper PDF into `layer1_constants/data/santalucia2004_dna.tsv`.
 - `layer1_constants/data/santalucia2004_dna.tsv` — extracted DNA reference values (Tables 1–4,
   ΔG°37 and ΔH° where published), keyed in SeqFold's lookup format.
 - `layer1_constants/checks/check_santalucia2004_dna.jl` — standalone check against
   `SeqFold.DNA_ENERGIES` (Tables 1–4 + supplemental Table S1/DNA_TRI_TETRA).
-- `layer1_constants/extract/extract_santalucia2004_supp.py` — extracts supplemental
+- `layer1_constants/extract/extract_santalucia2004_supp.jl` — extracts supplemental
   `bb33_santalucia_supmat.pdf` Table S1 (tri/tetra loops) and Table S2 (multibranch)
   into `layer1_constants/data/santalucia2004_dna_supp.tsv`.
-- `layer1_constants/extract/extract_santalucia_peyret2001.py` — extracts terminal mismatch Tables 2–3
+- `layer1_constants/extract/extract_santalucia_peyret2001.jl` — extracts terminal mismatch Tables 2–3
   from patent WO2001094611A2 into `layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv`.
 - `layer1_constants/checks/check_santalucia_peyret2001.jl` — standalone check of
   `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
   inconsistency (`GG/CG`) separately.
-- `layer2_tm/extract/extract_owczarzy2008_tm.py` — extracts experimental DNA Tm values from
+- `layer2_tm/extract/extract_owczarzy2008_tm.jl` — extracts experimental DNA Tm values from
   Tables 1 and S1 of Owczarzy et al. (2008) into `layer2_tm/data/owczarzy2008_tm.tsv`.
 - `layer2_tm/checks/check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
   experimental Tm data.
-- `layer2_tm/extract/extract_owczarzy2004_tm.py` — extracts Table 2 of
+- `layer2_tm/extract/extract_owczarzy2004_tm.jl` — extracts Table 2 of
   Owczarzy et al. (2004) into `layer2_tm/data/owczarzy2004_tm.tsv`.
 - `layer2_tm/checks/check_owczarzy2004_tm.jl` — Layer-2 check against the
   Owczarzy 2004 Na+ dataset.
 - `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
-- `layer3_structure/extract/extract_archiveii_subset.py` — selects that subset from ArchiveII.
+- `layer3_structure/extract/extract_archiveii_subset.jl` — selects that subset from ArchiveII.
 - `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check for the routine 80-RNA subset.
 - `layer3_structure/data/archiveii_subset_heavy.csv` — 125-RNA heavy benchmark with longer-family representatives.
-- `layer3_structure/extract/extract_archiveii_heavy.py` — selects that heavy subset.
+- `layer3_structure/extract/extract_archiveii_heavy.jl` — selects that heavy subset.
 - `layer3_structure/checks/check_archiveii_heavy.jl` — standalone heavy structure benchmark (not in routine `Pkg.test()`).
 - `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
   provenance and known gaps before model/code changes.
@@ -96,7 +96,7 @@ Download the twelve `turner_2004_*.txt` files listed in `FILES` into a
 directory `RAW_DIR`, then:
 
 ```bash
-python3 test/gold/layer1_constants/extract/extract_nndb_turner2004.py RAW_DIR \
+julia --startup-file=no --project=. test/gold/layer1_constants/extract/extract_nndb_turner2004.jl RAW_DIR \
     > test/gold/layer1_constants/data/nndb_turner2004_rna.tsv
 ```
 
@@ -150,7 +150,7 @@ UC Santa Cruz course mirror:
 
 ```bash
 pdftotext -layout SantaLucia-DNA-annurev.biophys2004.pdf layout.txt
-python3 test/gold/layer1_constants/extract/extract_santalucia2004.py layout.txt \
+julia --startup-file=no --project=. test/gold/layer1_constants/extract/extract_santalucia2004.jl layout.txt \
     > test/gold/layer1_constants/data/santalucia2004_dna.tsv
 ```
 
@@ -160,7 +160,7 @@ multibranch loop increments):
 
 ```bash
 pdftotext -layout bb33_santalucia_supmat.pdf supp.txt
-python3 test/gold/layer1_constants/extract/extract_santalucia2004_supp.py supp.txt \
+julia --startup-file=no --project=. test/gold/layer1_constants/extract/extract_santalucia2004_supp.jl supp.txt \
     > test/gold/layer1_constants/data/santalucia2004_dna_supp.tsv
 ```
 
@@ -205,7 +205,7 @@ Patents: <https://patents.google.com/patent/WO2001094611A2/en>.
 
 ```bash
 curl -sL 'https://patents.google.com/patent/WO2001094611A2/en' -o patent.html
-python3 test/gold/layer1_constants/extract/extract_santalucia_peyret2001.py patent.html \
+julia --startup-file=no --project=. test/gold/layer1_constants/extract/extract_santalucia_peyret2001.jl patent.html \
     > test/gold/layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv
 ```
 
@@ -247,7 +247,7 @@ https://web.archive.org/web/20170116183945if_/http://pubs.acs.org/doi/suppl/10.1
 ```bash
 pdftotext -layout owczarzy2008.pdf owczarzy2008.txt
 pdftotext -layout owczarzy2008_si.pdf owczarzy2008_si.txt
-python3 test/gold/layer2_tm/extract/extract_owczarzy2008_tm.py \
+julia --startup-file=no --project=. test/gold/layer2_tm/extract/extract_owczarzy2008_tm.jl \
     owczarzy2008.txt owczarzy2008_si.txt \
     > test/gold/layer2_tm/data/owczarzy2008_tm.tsv
 ```
@@ -307,7 +307,7 @@ Table 2 lists UV Tm for 92 duplexes at five total Na+ concentrations
 
 ```bash
 pdftotext -layout owczarzy2004.pdf owczarzy2004.txt
-python3 test/gold/layer2_tm/extract/extract_owczarzy2004_tm.py owczarzy2004.txt \
+julia --startup-file=no --project=. test/gold/layer2_tm/extract/extract_owczarzy2004_tm.jl owczarzy2004.txt \
     > test/gold/layer2_tm/data/owczarzy2004_tm.tsv
 ```
 
@@ -327,12 +327,12 @@ Reference / provenance:
 - ArchiveII benchmark (Sloma & Mathews, 2016), 3,380 sequences (≤512 nt),
   as distributed in Q1Fold Zenodo record 10.5281/zenodo.24330964,
   `q1fold_data.zip` → `data/RNAstralign/ArchiveII_512.csv`.
-- `layer3_structure/extract/extract_archiveii_subset.py` selects a deterministic expanded 80-RNA subset
+- `layer3_structure/extract/extract_archiveii_subset.jl` selects a deterministic expanded 80-RNA subset
   (25 tRNA ≤90 nt + 25 5S rRNA ≤125 nt + 25 SRP ≤120 nt + 5 16S rRNA ≤140 nt,
   each group sorted by id and evenly strided) into `layer3_structure/data/archiveii_subset80.csv`;
   `layer3_structure/checks/check_archiveii_structure.jl` folds each sequence and compares the
   predicted dot-bracket with the accepted structure.
-- `layer3_structure/extract/extract_archiveii_extended.py` selects the 234-RNA
+- `layer3_structure/extract/extract_archiveii_extended.jl` selects the 234-RNA
   all-family length-stratified validation set
   (`layer3_structure/data/archiveii_extended.csv`), run via
   `layer3_structure/checks/check_archiveii_extended.jl`.
@@ -349,7 +349,7 @@ group I intron 0.167) while short families remain stronger (tRNA 0.538,
 5S 0.554).
 Run it manually with `julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl`.
 
-Extended standalone validation (`extract_archiveii_extended.py` selects 234
+Extended standalone validation (`extract_archiveii_extended.jl` selects 234
 RNAs covering all nine standard ArchiveII families, stratified across each
 family's available length range into `archiveii_extended.csv`; ~30 s):
 overall sensitivity **0.327**, PPV **0.388**, F1 **0.352**;

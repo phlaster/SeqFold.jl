@@ -6,7 +6,7 @@
 # Run with:
 #   julia --project=. test/gold/check_santalucia_peyret2001.jl
 #
-# The TSV is produced by test/gold/extract_santalucia_peyret2001.py.
+# The TSV is produced by test/gold/extract_santalucia_peyret2001.jl.
 #
 # Known source inconsistency: the patent row for GG/CG prints
 # ΔH = -0.7 ± 0.5, ΔS = -19.2 ± 1.3, ΔG°37 = -0.96 ± 0.06, which violates

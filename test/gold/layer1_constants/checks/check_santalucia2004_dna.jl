@@ -6,7 +6,7 @@
 # Run with:
 #   julia --project=. test/gold/check_santalucia2004_dna.jl
 #
-# The TSV is produced by test/gold/extract_santalucia2004.py from the
+# The TSV is produced by test/gold/extract_santalucia2004.jl from the
 # layout text of the paper PDF (see README.md in this directory).
 
 module GoldSantaLucia2004DNA
