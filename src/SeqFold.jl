@@ -33,7 +33,6 @@ public complement, revcomp, gc_content
 public tm_cache, gc_cache, dg_cache
 public AbstractBatchWorkspace, TmWorkspace, FoldWorkspace
 
-using Printf
 
 include("utils.jl")
 include("types.jl")

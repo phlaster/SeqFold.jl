@@ -8,7 +8,7 @@
 [![codecov](https://codecov.io/gh/phlaster/SeqFold.jl/graph/badge.svg?token=TYO912E867)](https://codecov.io/gh/phlaster/SeqFold.jl)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-SeqFold.jl is a dependency-free Julia package for nucleic-acid secondary-structure
+SeqFold.jl is a zero dependency Julia package for nucleic-acid secondary-structure
 prediction and DNA melting-temperature calculation. It implements Zuker-style
 dynamic programming with nearest-neighbour thermodynamics — Turner 2004 for RNA
 and SantaLucia & Hicks 2004 for DNA — with explicit control over ionic

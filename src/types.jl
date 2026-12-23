@@ -174,9 +174,24 @@ function _fold_element_description(st::FoldElement)::String
     end
 end
 
+function _fmt_energy(e::Float64)
+    isfinite(e) || return string(e)
+    if abs(e) < 1e15
+        tenths = round(Int64, e * 10)
+        sign = (tenths < 0 || (tenths == 0 && signbit(e))) ? "-" : ""
+        a = abs(tenths)
+        return string(sign, div(a, 10), ".", mod(a, 10))
+    end
+    return string(round(e, digits = 1))
+end
+
 function Base.show(io::IO, st::FoldElement)
     i, j = isempty(st.pairs) ? (0, 0) : first(st.pairs)
-    @printf(io, "%4d %4d %6.1f  %-15s", i, j, st.energy, _fold_element_description(st))
+    print(io,
+          lpad(i, 4), ' ',
+          lpad(j, 4), ' ',
+          lpad(_fmt_energy(st.energy), 6), "  ",
+          rpad(_fold_element_description(st), 15))
 end
 
 
