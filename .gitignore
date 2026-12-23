@@ -7,3 +7,5 @@ __pycache__/
 *.jl.*.cov
 /gh_key
 .pi/
+/docs/papers/
+
