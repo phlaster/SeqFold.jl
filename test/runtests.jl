@@ -351,6 +351,24 @@ end
             end
         end
     end
+
+    @testset "Optimized tm edge cases" begin
+        @test isfinite(tm("AC"))
+        @test isfinite(tm("AC", "TG"))
+        @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0)))
+        @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 0, 0.5, 0)))
+        @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 2, 1.5, 0.8)))
+        @test_throws ArgumentError tm("AC€")
+        @test_throws ArgumentError tm("ACGT", "AC€")
+        @test_throws ArgumentError tm("AC€", "ACGT")
+        @test SeqFold._is_self_complementary("ACGT", "TGCA")
+        @test !SeqFold._is_self_complementary("ACGT", "ACGT")
+        ws = SeqFold.TmWorkspace(conditions=MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0))
+        @test ws.cache.mode == UInt8(2)
+        conds = MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0)
+        @test tm_batch(["ACGTACGT"]; conditions=conds) == [tm("ACGTACGT"; conditions=conds)]
+        @test tm_batch(["acgtACGT"]) == [tm("acgtACGT")]
+    end
 end
 
 @testset "fold.jl" begin

@@ -1,3 +1,232 @@
+const _TM_DNA_INIT = DNA_ENERGIES.NN["init"]
+const _TM_DNA_INIT_AT = DNA_ENERGIES.NN["init_A/T"]
+const _TM_DNA_INIT_GC = DNA_ENERGIES.NN["init_G/C"]
+const _TM_DNA_SYM = DNA_ENERGIES.NN["sym"]
+
+const _TM_BASE_CODE = let lut = fill(UInt8(0), 256)
+    for (ch, code) in (('A', 1), ('C', 2), ('G', 3), ('T', 4),
+                       ('a', 1), ('c', 2), ('g', 3), ('t', 4))
+        lut[Int(UInt8(ch)) + 1] = UInt8(code)
+    end
+    lut
+end
+
+@inline _tm_code(b::UInt8)::UInt8 = @inbounds _TM_BASE_CODE[Int(b) + 1]
+@inline _tm_comp_code(b::UInt8)::UInt8 = b == 0x01 ? 0x04 : b == 0x02 ? 0x03 : b == 0x03 ? 0x02 : 0x01
+
+@inline function _tm_bad_char(b::UInt8)
+    ch = uppercase(Char(b))
+    throw(ArgumentError("Incorrect character '$ch' in DNA sequence"))
+end
+
+struct TmConditionsCache
+    mode::UInt8
+    logmon::Float64
+    logmg::Float64
+    a::Float64
+    d::Float64
+    g::Float64
+    k_self::Float64
+    k_non::Float64
+end
+
+function _prepare_tm_conditions(cond::MeltingConditions)
+    Mon = cond.Na + cond.K + cond.Tris / 2.0
+    mg = cond.Mg * 1e-3
+    mon = Mon * 1e-3
+    a, b, c, d, e, f, g = 3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31
+    if cond.dNTPs > 0.0
+        dntps = cond.dNTPs * 1e-3
+        ka = 3e4
+        mg = (-(ka * dntps - ka * mg + 1.0) + sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
+    end
+    mode = UInt8(0)
+    logmon = 0.0
+    logmg = 0.0
+    if isapprox(mg, 0.0, atol=1e-7)
+        isapprox(mon, 0.0, atol=1e-7) && error("No cations for salt correction")
+        mode = UInt8(1)
+        logmon = log(mon)
+    else
+        logmg = log(mg)
+        if isapprox(mon, 0.0, atol=1e-7)
+            mode = UInt8(2)
+        else
+            R = sqrt(mg) / mon
+            if R < 0.22
+                mode = UInt8(1)
+                logmon = log(mon)
+            else
+                if R < 6.0
+                    logmon = log(mon)
+                    a = 3.92 * (0.843 - 0.352 * sqrt(mon) * logmon)
+                    d = 1.42 * (1.279 - 4.03e-3 * logmon - 8.03e-3 * logmon ^ 2)
+                    g = 8.31 * (0.486 - 0.258 * logmon + 5.25e-3 * logmon ^ 3)
+                end
+                mode = UInt8(3)
+            end
+        end
+    end
+    k_self = (cond.seq1_conc > 0.0 ? cond.seq1_conc : cond.seq2_conc) * 1e-9 + 1e-15
+    k_non = abs((cond.seq1_conc - (cond.seq2_conc / 2.0)) * 1e-9) + 1e-15
+    return TmConditionsCache(mode, logmon, logmg, a, d, g, k_self, k_non)
+end
+
+function _calc_tm_cached(dh::Float64, ds::Float64, gc::Float64, seq_len::Int,
+                         cache::TmConditionsCache; selfcomp::Bool=false)::Float64
+    corr = if cache.mode == UInt8(1)
+        (4.29 * gc - 3.95) * 1e-5 * cache.logmon + 9.4e-6 * cache.logmon ^ 2
+    else
+        (
+            cache.a
+            + (-0.911) * cache.logmg
+            + gc * (6.26 + cache.d * cache.logmg)
+            + inv(2.0 * (seq_len - 1)) * (-48.2 + 52.5 * cache.logmg + cache.g * cache.logmg ^ 2)
+        ) * 1e-5
+    end
+    k = selfcomp ? cache.k_self : cache.k_non
+    inv_est = (ds + 1.9872 * log(k)) / (dh * 1000.0)
+    est = inv(inv_est + corr) - 273.15
+    return round(max(est, -273.2), digits=1)
+end
+
+@inline function _tm_pair_value(idx::Int, terminal::Bool)
+    if terminal
+        dh = @inbounds DNA_TMM_LUT.dh[idx]
+        isnan(dh) || return dh, @inbounds DNA_TMM_LUT.ds[idx]
+    end
+    dh = @inbounds DNA_NN_LUT.dh[idx]
+    isnan(dh) || return dh, @inbounds DNA_NN_LUT.ds[idx]
+    dh = @inbounds DNA_IMM_LUT.dh[idx]
+    isnan(dh) || return dh, @inbounds DNA_IMM_LUT.ds[idx]
+    return 0.0, 0.0
+end
+
+function _tm_add_pairs(dh::Float64, ds::Float64, seq1::String, seq2::String, n::Int)
+    cu1 = codeunits(seq1)
+    cu2 = codeunits(seq2)
+    @inbounds begin
+        if n == 2
+            b1 = Int(_tm_code(cu1[1])); b2 = Int(_tm_code(cu1[2]))
+            b3 = Int(_tm_code(cu2[1])); b4 = Int(_tm_code(cu2[2]))
+            ph, ps = _tm_pair_value(_bp_index(b1, b2, b3, b4), true)
+            dh += ph; ds += ps
+        else
+            b1 = Int(_tm_code(cu1[1])); b2 = Int(_tm_code(cu1[2]))
+            b3 = Int(_tm_code(cu2[1])); b4 = Int(_tm_code(cu2[2]))
+            ph, ps = _tm_pair_value(_bp_index(b1, b2, b3, b4), true)
+            dh += ph; ds += ps
+            for i in 2:(n - 2)
+                b1 = Int(_tm_code(cu1[i])); b2 = Int(_tm_code(cu1[i + 1]))
+                b3 = Int(_tm_code(cu2[i])); b4 = Int(_tm_code(cu2[i + 1]))
+                ph, ps = _tm_pair_value(_bp_index(b1, b2, b3, b4), false)
+                dh += ph; ds += ps
+            end
+            i = n - 1
+            b1 = Int(_tm_code(cu1[i])); b2 = Int(_tm_code(cu1[i + 1]))
+            b3 = Int(_tm_code(cu2[i])); b4 = Int(_tm_code(cu2[i + 1]))
+            ph, ps = _tm_pair_value(_bp_index(b1, b2, b3, b4), true)
+            dh += ph; ds += ps
+        end
+    end
+    return dh, ds
+end
+
+function _tm_add_pairs_single(dh::Float64, ds::Float64, seq::String, n::Int)
+    cu = codeunits(seq)
+    @inbounds begin
+        if n == 2
+            b1 = _tm_code(cu[1]); b2 = _tm_code(cu[2])
+            ph, ps = _tm_pair_value(_bp_index(Int(b1), Int(b2), Int(_tm_comp_code(b1)), Int(_tm_comp_code(b2))), true)
+            dh += ph; ds += ps
+        else
+            b1 = _tm_code(cu[1]); b2 = _tm_code(cu[2])
+            ph, ps = _tm_pair_value(_bp_index(Int(b1), Int(b2), Int(_tm_comp_code(b1)), Int(_tm_comp_code(b2))), true)
+            dh += ph; ds += ps
+            for i in 2:(n - 2)
+                b1 = _tm_code(cu[i]); b2 = _tm_code(cu[i + 1])
+                ph, ps = _tm_pair_value(_bp_index(Int(b1), Int(b2), Int(_tm_comp_code(b1)), Int(_tm_comp_code(b2))), false)
+                dh += ph; ds += ps
+            end
+            i = n - 1
+            b1 = _tm_code(cu[i]); b2 = _tm_code(cu[i + 1])
+            ph, ps = _tm_pair_value(_bp_index(Int(b1), Int(b2), Int(_tm_comp_code(b1)), Int(_tm_comp_code(b2))), true)
+            dh += ph; ds += ps
+        end
+    end
+    return dh, ds
+end
+
+function _parse_tm_seq(seq::AbstractString; count_gc::Bool=true)
+    n = length(seq)
+    n < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
+    if ncodeunits(seq) != n
+        u, n2, gc, _ = _parse_input(seq; is_dna=true)
+        return u, n2, count_gc ? gc : 0
+    end
+    st = seq isa String ? seq : String(seq)
+    cu = codeunits(st)
+    gc = 0
+    @inbounds for i in 1:n
+        b = _tm_code(cu[i])
+        b == 0 && _tm_bad_char(cu[i])
+        if count_gc && (b == UInt8(2) || b == UInt8(3))
+            gc += 1
+        end
+    end
+    return st, n, gc
+end
+
+function _parse_tm_pair(seq1::AbstractString, seq2::AbstractString)
+    s1, n1, gc = _parse_tm_seq(seq1; count_gc=true)
+    n2 = length(seq2)
+    n2 < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
+    if ncodeunits(seq2) != n2
+        s2, n2p, _, _ = _parse_input(seq2; is_dna=true)
+        n1 == n2p || throw(DimensionMismatch("Length mismatch between sequences: $n1 vs $n2p"))
+        sc = _is_self_complementary(s1, s2)
+        return s1, s2, n1, gc, sc
+    end
+    st2 = seq2 isa String ? seq2 : String(seq2)
+    cu1 = codeunits(s1)
+    cu2 = codeunits(st2)
+    sc = n1 == n2
+    @inbounds for i in 1:n2
+        b = _tm_code(cu2[i])
+        b == 0 && _tm_bad_char(cu2[i])
+        if sc && _tm_code(cu1[n1 + 1 - i]) != b
+            sc = false
+        end
+    end
+    n1 == n2 || throw(DimensionMismatch("Length mismatch between sequences: $n1 vs $n2"))
+    return s1, st2, n1, gc, sc
+end
+
+function _parse_tm_single(seq::AbstractString)
+    n = length(seq)
+    n < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
+    if ncodeunits(seq) != n
+        u, n2, gc, _ = _parse_input(seq; is_dna=true)
+        sc = _is_self_complementary(u, complement(u))
+        return u, n2, gc, sc
+    end
+    st = seq isa String ? seq : String(seq)
+    cu = codeunits(st)
+    gc = 0
+    sc = true
+    @inbounds for i in 1:n
+        b = _tm_code(cu[i])
+        b == 0 && _tm_bad_char(cu[i])
+        if b == UInt8(2) || b == UInt8(3)
+            gc += 1
+        end
+        if sc && b != _tm_comp_code(_tm_code(cu[n + 1 - i]))
+            sc = false
+        end
+    end
+    return st, n, gc, sc
+end
+
 """
     tm(seq1, seq2; conditions=:pcr, kwargs...) -> Float64
     tm(seq; conditions=:pcr, kwargs...)  -> Float64
@@ -58,53 +287,59 @@ self-complementary sequences are instead treated as ordinary mismatch duplexes.
 function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, kwargs...)
     base_cond = MeltingConditions(conditions)
     cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
-    return _tm_with_conditions(seq1, seq2, cond)
+    return _tm_with_conditions(seq1, seq2, _prepare_tm_conditions(cond))
 end
 
 function _tm_with_conditions(seq1::AbstractString, seq2::AbstractString, cond::MeltingConditions)
-    seq1, seq2, seq_len, gc_count = _parse_input(seq1, seq2)
-    gc = gc_count / seq_len
+    return _tm_with_conditions(seq1, seq2, _prepare_tm_conditions(cond))
+end
 
-    dh, ds = DNA_ENERGIES.NN["init"]
-    
-    init = string(first(seq1), last(seq1))
-    init_at = count(c -> c in "AT", init)
-    init_gc = count(c -> c in "GC", init)
-    
-    init_at_h, init_at_s = DNA_ENERGIES.NN["init_A/T"]
-    init_gc_h, init_gc_s = DNA_ENERGIES.NN["init_G/C"]
+function _tm_with_conditions(seq1::AbstractString, seq2::AbstractString, cache::TmConditionsCache)
+    s1, s2, seq_len, gc_count, selfcomp = _parse_tm_pair(seq1, seq2)
+    gc = gc_count / seq_len
+    dh, ds = _TM_DNA_INIT
+    c_first = _tm_code(codeunit(s1, 1))
+    c_last = _tm_code(codeunit(s1, seq_len))
+    init_at = Int(c_first == UInt8(1) || c_first == UInt8(4)) +
+              Int(c_last == UInt8(1) || c_last == UInt8(4))
+    init_gc = 2 - init_at
+    init_at_h, init_at_s = _TM_DNA_INIT_AT
+    init_gc_h, init_gc_s = _TM_DNA_INIT_GC
     dh += init_at * init_at_h + init_gc * init_gc_h
     ds += init_at * init_at_s + init_gc * init_gc_s
-    
-    @inbounds for i in 1:seq_len-1
-        pair = string(seq1[i], seq1[i+1], '/', seq2[i], seq2[i+1])
-
-        pair_dh, pair_ds = if (i == 1 || i == seq_len-1) && haskey(DNA_ENERGIES.TERMINAL_MM, pair)
-            DNA_ENERGIES.TERMINAL_MM[pair]
-        elseif haskey(DNA_ENERGIES.NN, pair)
-            DNA_ENERGIES.NN[pair]
-        elseif haskey(DNA_ENERGIES.INTERNAL_MM, pair)
-            DNA_ENERGIES.INTERNAL_MM[pair]
-        else
-            (0.0, 0.0)
-        end
-        
-        dh += pair_dh
-        ds += pair_ds
-    end
-
-    selfcomp = _is_self_complementary(seq1, seq2)
+    dh, ds = _tm_add_pairs(dh, ds, s1, s2, seq_len)
     if selfcomp
-        sym_h, sym_s = DNA_ENERGIES.NN["sym"]
-        dh += sym_h
-        ds += sym_s
+        sym_h, sym_s = _TM_DNA_SYM
+        dh += sym_h; ds += sym_s
     end
+    return _calc_tm_cached(dh, ds, gc, seq_len, cache; selfcomp=selfcomp)
+end
 
-    return _calc_tm(dh, ds, gc, seq_len, cond; selfcomp=selfcomp)
+function _tm_with_conditions_single(seq::AbstractString, cache::TmConditionsCache)
+    s, seq_len, gc_count, selfcomp = _parse_tm_single(seq)
+    gc = gc_count / seq_len
+    dh, ds = _TM_DNA_INIT
+    c_first = _tm_code(codeunit(s, 1))
+    c_last = _tm_code(codeunit(s, seq_len))
+    init_at = Int(c_first == UInt8(1) || c_first == UInt8(4)) +
+              Int(c_last == UInt8(1) || c_last == UInt8(4))
+    init_gc = 2 - init_at
+    init_at_h, init_at_s = _TM_DNA_INIT_AT
+    init_gc_h, init_gc_s = _TM_DNA_INIT_GC
+    dh += init_at * init_at_h + init_gc * init_gc_h
+    ds += init_at * init_at_s + init_gc * init_gc_s
+    dh, ds = _tm_add_pairs_single(dh, ds, s, seq_len)
+    if selfcomp
+        sym_h, sym_s = _TM_DNA_SYM
+        dh += sym_h; ds += sym_s
+    end
+    return _calc_tm_cached(dh, ds, gc, seq_len, cache; selfcomp=selfcomp)
 end
 
 function tm(seq::AbstractString; conditions=:pcr, kwargs...)
-    tm(seq, complement(seq); conditions=conditions, kwargs...)
+    base_cond = MeltingConditions(conditions)
+    cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
+    return _tm_with_conditions_single(seq, _prepare_tm_conditions(cond))
 end
 
 # True iff the duplex `seq1`/`seq2` is self-complementary, i.e. `seq1 == reverse(seq2)`

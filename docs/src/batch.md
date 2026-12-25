@@ -17,7 +17,9 @@ SeqFold.batch!(out_fold, ws_fold, seqs; ntasks = :all)
 
 The non-mutating wrappers allocate the result container and a configured
 workspace internally; they return plain vectors (`Vector{Float64}` or
-`Vector{Vector{FoldElement}}`).
+`Vector{Vector{FoldElement}}`). `TmWorkspace` precomputes the
+conditions-dependent salt/concentration terms and reuses them across the
+batch; `FoldWorkspace` caches `FoldThermoContext` LUTs and reusable scratch.
 
 ## Workspaces
 

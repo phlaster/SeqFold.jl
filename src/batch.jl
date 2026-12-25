@@ -13,15 +13,17 @@ abstract type AbstractBatchWorkspace end
     TmWorkspace(conditions; kwargs...)
 
 Reusable workspace for [`tm_batch`](@ref) and [`batch!`](@ref) melting-temperature
-calculations. It stores the validated [`MeltingConditions`](@ref) built once from
-`conditions` and optional override `kwargs...`; the workspace is not
-thread-safe for concurrent external calls.
+calculations. It stores the validated [`MeltingConditions`](@ref) and the
+conditions-dependent salt/concentration cache built once from `conditions` and
+optional override `kwargs...`; the workspace is not thread-safe for concurrent
+external calls.
 """
 struct TmWorkspace <: AbstractBatchWorkspace
     conditions::MeltingConditions
+    cache::TmConditionsCache
 
     function TmWorkspace(conditions::MeltingConditions)
-        return new(conditions)
+        return new(conditions, _prepare_tm_conditions(conditions))
     end
 end
 
@@ -225,8 +227,7 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
     _batch_out_length(out, n)
     _batch_foreach_task(n, nworkers) do _, i
         s = seqs[i]::AbstractString
-        comp = complement(s)::String
-        out[i] = _tm_with_conditions(s, comp, ws.conditions)
+        out[i] = _tm_with_conditions_single(s, ws.cache)
     end
     return out
 end
@@ -242,7 +243,7 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
     _batch_foreach_task(n, nworkers) do _, i
         s1 = seq1s[i]::AbstractString
         s2 = seq2s[i]::AbstractString
-        out[i] = _tm_with_conditions(s1, s2, ws.conditions)
+        out[i] = _tm_with_conditions(s1, s2, ws.cache)
     end
     return out
 end
