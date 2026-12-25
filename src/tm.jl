@@ -204,12 +204,10 @@ end
 
 function _parse_tm_single(seq::AbstractString)
     n = length(seq)
-    n < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
     if ncodeunits(seq) != n
-        u, n2, gc, _ = _parse_input(seq; is_dna=true)
-        sc = _is_self_complementary(u, complement(u))
-        return u, n2, gc, sc
+        throw(ErrorException("Some characters in $seq occupy >1 codeunits. ASCII characters only!"))
     end
+    n < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
     st = seq isa String ? seq : String(seq)
     cu = codeunits(st)
     gc = 0

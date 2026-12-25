@@ -358,15 +358,21 @@ end
         @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0)))
         @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 0, 0.5, 0)))
         @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 2, 1.5, 0.8)))
-        @test_throws ArgumentError tm("AC€")
+        @test isfinite(tm("ACGTACGT"; conditions=MeltingConditions(1000, 1000, 0, 0, 2, 1.5, 2.0)))
+        @test_throws ErrorException tm("AC€")
         @test_throws ArgumentError tm("ACGT", "AC€")
         @test_throws ArgumentError tm("AC€", "ACGT")
         @test SeqFold._is_self_complementary("ACGT", "TGCA")
         @test !SeqFold._is_self_complementary("ACGT", "ACGT")
-        ws = SeqFold.TmWorkspace(conditions=MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0))
-        @test ws.cache.mode == UInt8(2)
-        conds = MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0)
-        @test tm_batch(["ACGTACGT"]; conditions=conds) == [tm("ACGTACGT"; conditions=conds)]
+        conds_na = MeltingConditions(1000, 1000, 50, 0, 0, 0, 0)
+        conds_mg = MeltingConditions(1000, 1000, 0, 0, 0, 1.5, 0)
+        conds_mix = MeltingConditions(1000, 1000, 0, 0, 10, 0.5, 0)
+        @test SeqFold.TmWorkspace(conditions=conds_na).cache.mode == UInt8(1)
+        @test SeqFold.TmWorkspace(conditions=conds_mg).cache.mode == UInt8(2)
+        @test SeqFold.TmWorkspace(conditions=conds_mix).cache.mode == UInt8(3)
+        for conds in (conds_na, conds_mg, conds_mix, MeltingConditions(1000, 1000, 0, 0, 2, 1.5, 2.0))
+            @test tm_batch(["ACGTACGT"]; conditions=conds) == [tm("ACGTACGT"; conditions=conds)]
+        end
         @test tm_batch(["acgtACGT"]) == [tm("acgtACGT")]
     end
 end
