@@ -365,24 +365,20 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         end
     end
 
-    for i1 in (i + 2):(j - 3)
+    @inbounds for i1 in (i + 2):(j - 3)
         bi1 = Int(code[i1])
         pos = seq.pos[Int(_comp_code(bi1))]
-        kend = @inbounds kends[Int(_comp_code(bi1))]
+        kend = kends[Int(_comp_code(bi1))]
         kend == 0 && continue
-        @inbounds begin
-            pk = pos[kend]
-        end
+        pk = pos[kend]
         pk < i1 + 4 && continue
         has_end = pk == j - 1
         last = kend - (has_end ? 1 : 0)
         vbase = _rowbase(n, i1) - i1 + 1
         if !pair_left_present
             ipos = seq.inner_pos
-            @inbounds begin
-                istart = ipos[i1]
-                istop = ipos[i1 + 1] - 1
-            end
+            istart = ipos[i1]
+            istop = ipos[i1 + 1] - 1
             ilast = istart > istop ? istart - 1 : searchsortedlast(ipos, j - 2, istart, istop, Base.Order.Forward)
             if is_rna
                 ctx = seq.ctx
@@ -393,7 +389,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                 outer_closure = _is_au_gu_code(ci, cj) ? ctx.closure_e : 0.0
                 outer_mm_other = _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), ctx)
                 outer_mm23 = _rna_mm_2x3_code(ci, cj, Int(code[i + 1]), Int(code[j - 1]), ctx)
-                @inbounds for kk in istart:ilast
+                for kk in istart:ilast
                     j1 = ipos[kk]
                     v_e = get_energy(v_cells[vbase + j1])
                     (!isfinite(v_e)) && continue
@@ -410,7 +406,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                     end
                 end
             else
-                @inbounds for kk in istart:ilast
+                for kk in istart:ilast
                     j1 = ipos[kk]
                     v_e = get_energy(v_cells[vbase + j1])
                     (!isfinite(v_e)) && continue
@@ -428,9 +424,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         if has_end
             j1 = j - 1
             e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-            @inbounds begin
-                e2_test_energy += get_energy(v_cells[vbase + j1])
-            end
+            e2_test_energy += get_energy(v_cells[vbase + j1])
             if e2_test_energy < best_e2_e
                 best_e2_e = e2_test_energy
                 best_kind = 3
