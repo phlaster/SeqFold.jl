@@ -87,6 +87,50 @@ an explicitly documented extrapolation. Alternative mappings (per-helix segment
 sum, per paired base pair, or sequence-length-only global offset) were
 considered and rejected for the first implementation.
 
+## 3b. Public API contract (task 2)
+
+Decision record: `/tmp/decision_salt_api.json` (not committed); model
+`google/gemini-decision-2-20261215`.
+
+### API shape — choice A, confidence 0.469
+
+**A:** add keyword `salt` to `fold`, `dg` and `dg_cache`:
+
+```julia
+fold(seq; temp=37.0, molecule=:auto, salt=nothing)
+dg(seq; temp=37.0, molecule=:auto, salt=nothing)
+dg_cache(seq; temp=37.0, molecule=:auto, salt=nothing)
+```
+
+- `salt === nothing` (default): reference 1 M NaCl, no correction; outputs are
+  byte-identical to the current implementation.
+- `salt::Real`: total monovalent cation concentration in **mM** (not Na⁺ alone;
+  for buffers containing K⁺/Tris the caller supplies the total equivalent
+  monovalent concentration, with Tris/2 convention as in `tm`). The value is
+  converted to M for `0.368 × ln([Mon+])`.
+- Supported positive range: `50 ≤ salt ≤ 1100` mM (0.05–1.1 M).
+- Non-`Real`, non-finite, zero/negative or out-of-range values throw
+  `ArgumentError` with an explicit message.
+- Explicit `salt` for a sequence resolving to RNA (`molecule=:rna` or
+  `:auto` with U/no T) throws `ArgumentError` stating that RNA salt correction
+  is not supported; default `salt=nothing` RNA behavior is unchanged.
+- `Mg²⁺`/`dNTP` do not appear in this folding keyword and are not accepted;
+  `MeltingConditions` presets are not reused because they carry Mg/dNTP and
+  duplex concentration fields that do not apply to this first folding model.
+- `salt` is a numeric keyword; `Int`/float values from Python juliacall and R
+  JuliaCall are accepted directly. No Symbol/String alias is needed because
+  there is no enum-like choice; `molecule` keeps its existing Symbol/String
+  handling.
+- `fold_batch`/`dg_batch` keep their current reference behavior in this scope;
+  explicit salt support for batch workspaces is a separate follow-up.
+
+### Default representation — choice A, confidence 0.708
+
+**A:** default `salt=nothing` means the reference state and takes the
+uncorrected hot path; an explicit numeric `salt=1000` is accepted and yields the
+same zero correction (`ln(1)=0`). The context cache key includes the salt value
+so reference and explicit-salt contexts never mix.
+
 ## 4. Adopted specification
 
 1. **Default path is unchanged.** If no salt conditions are requested, the
