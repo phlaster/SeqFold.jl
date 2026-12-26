@@ -64,12 +64,12 @@ Args:
     i: The start index.
     j: The end index (1-based, inclusive).
     temp: The temperature in Kelvin.
-    v_cache: Free energy cache for if `i` and `j` base pair. Stores `FoldElement`.
-    w_cache: Free energy cache for lowest energy structure from `i` to `j`. Stores `FoldElement`.
+    v_cache: Free energy cache for if `i` and `j` base pair. Stores `DPState`.
+    w_cache: Free energy cache for lowest energy structure from `i` to `j`. Stores `DPState`.
     emap: Energy map for DNA/RNA (`Energies` struct).
 
 Returns:
-    FoldElement: The minimum free energy structure for the subsequence from `i` to `j`.
+    DPState: The minimum free energy compact DP state for the subsequence from `i` to `j`.
 """
 function _w!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     cached = w_cache[i][j]
@@ -97,12 +97,12 @@ Args:
     i: The start index.
     j: The end index (1-based, inclusive).
     temp: The temperature in Kelvin.
-    v_cache: Free energy cache for if i and j base pair. Stores `FoldElement`.
-    w_cache: Free energy cache for lowest energy structure from i to j. Stores `FoldElement`.
+    v_cache: Free energy cache for if i and j base pair. Stores `DPState`.
+    w_cache: Free energy cache for lowest energy structure from i to j. Stores `DPState`.
     emap: Energy map for DNA/RNA (`Energies` struct).
 
 Returns:
-    FoldElement: The minimum free energy structure possible between i and j.
+    DPState: The minimum free energy compact DP state possible between i and j.
 """
 function _v!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     cached = v_cache[i][j]
@@ -531,13 +531,13 @@ Args:
     k: The mid-point in the search.
     j: The right ending index.
     temp: Folding temp in Kelvin.
-    v_cache: Cache of energies where V(i,j) bond. Stores `FoldElement`.
-    w_cache: Cache of min energy of substructures between W(i,j). Stores `FoldElement`.
+    v_cache: Cache of energies where V(i,j) bond. Stores `DPState`.
+    w_cache: Cache of min energy of substructures between W(i,j). Stores `DPState`.
     emap: Map to DNA/RNA energies (`Energies` struct).
     helix: Whether this multibranch is enclosed by a helix (V(i,j) forms a base pair).
 
 Returns:
-    FoldElement: A multi-branch structure.
+    DPState: A multi-branch compact DP state.
 """
 function _add_branch!(branches, s::DPState, seq, temp, v_cache, w_cache, emap)
     if !isfinite(s.energy) || _dp_empty(s)
@@ -716,11 +716,11 @@ Repeat.
 Args:
     i: The leftmost index to start searching in.
     j: The rightmost index to start searching in.
-    v_cache: Cache of energies where i and j bond. Stores `FoldElement`.
-    w_cache: Cache of energies/sub-structures between or with i and j. Stores `FoldElement`.
+    v_cache: Cache of energies where i and j bond. Stores `DPState`.
+    w_cache: Cache of energies/sub-structures between or with i and j. Stores `DPState`.
 
 Returns:
-    Vector{FoldElement}: A list of Structs in the final secondary structure.
+    Vector{FoldElement}: A list of structures in the final secondary structure.
 """
 function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
     s_w = w_cache[i][j]

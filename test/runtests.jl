@@ -398,6 +398,8 @@ end
             ("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT", :dna),
             ("GCUCAGCUGGGAGAGC", :rna),
             ("AATTACGTTAC", :dna),
+            ("GGGAGGTCGTTACATCTGGGTAACACCGGTACTGATCCGGTGACCTCCC", :dna),
+            ("GGGGGCAUAGCUCAGCUGGGAGAGCGCCUGCUUUGCACGCAGGAGGUCUGCGGUUCGAUCCCGCGCGCUCCCACCA", :rna),
         ]
         for (seq, mol) in cases
             v, w = SeqFold._cache(seq, 37.0; molecule=mol)
@@ -413,10 +415,61 @@ end
                 @test esum == sum(x -> x.energy, st)
                 @test !isempty(st) && st[1].pairs[1] == (ri, rj)
             end
+            st_full = SeqFold._traceback(1, n, v, w)
+            @test st_full == fold(seq; molecule=mol)
+            if occursin("GTCGTTACATCT", seq) || occursin("CAUAGCUCAGC", seq)
+                @test any(x -> x.kind === SeqFold.BIFURCATION, st_full)
+            end
             cache = SeqFold.dg_cache(seq; molecule=mol)
             for i in 1:n, j in (i + 1):n
                 want = j - i < 4 ? Inf : sum(x -> x.energy, SeqFold._traceback(i, j, v, w))
                 @test cache[i, j] == want
+            end
+        end
+
+        # Isolated-pair sentinel state (1600.0 kcal/mol) remains compact DPState
+        # and is materialized only when traceback reaches it.
+        v_iso, w_iso = SeqFold._cache("AATTACGTTAC", 37.0; molecule=:dna)
+        @test any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED,
+                  Iterators.flatten(w_iso)) ||
+              any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED,
+                  Iterators.flatten(v_iso))
+
+        # Equal-energy ties keep the first candidate (strict `<` in _min_struct).
+        a = SeqFold.DPState(-1.0, SeqFold.STACK, (0, 0), 2, 3)
+        b = SeqFold.DPState(-1.0, SeqFold.HAIRPIN, (0, 0))
+        c = SeqFold.DPState(-2.0, SeqFold.STACK, (0, 0), 4, 5)
+        @test SeqFold._min_struct(a, b) === a
+        @test SeqFold._min_struct(b, a) === b
+        @test SeqFold._min_struct(a, c) === c
+    end
+
+    @testset "encoded hairpin/terminal-mismatch lookups" begin
+        # Every table entry must round-trip through the dense encoded LUTs.
+        for (shape, lut) in (
+            (SeqFold.DNA_ENERGIES.SPECIAL_HAIRPIN_LOOPS, SeqFold.DNA_SPECIAL_HAIRPIN_LUT),
+            (SeqFold.DNA_ENERGIES.TRI_TETRA_LOOPS, SeqFold.DNA_TRI_TETRA_LUT),
+            (SeqFold.RNA_ENERGIES.SPECIAL_HAIRPIN_LOOPS, SeqFold.RNA_SPECIAL_HAIRPIN_LUT),
+            (SeqFold.RNA_ENERGIES.TRI_TETRA_LOOPS, SeqFold.RNA_TRI_TETRA_LUT),
+        )
+            for (k, (dh, ds)) in shape
+                code = UInt8[SeqFold._base4(c) for c in k]
+                found, h, s = SeqFold._lookup_hairpin(lut, code, 1, length(k))
+                @test found && h == dh && s == ds
+            end
+        end
+        temp = 310.15
+        for (emap, lut) in (
+            (SeqFold.DNA_ENERGIES, SeqFold.DNA_TMM_LUT),
+            (SeqFold.RNA_ENERGIES, SeqFold.RNA_TMM_LUT),
+        )
+            sd = SeqFold._seqdata("ACGTACGTACGTACGT", SeqFold._thermo_context(temp + 0.5, emap))
+            for (k, (dh, ds)) in emap.TERMINAL_MM
+                length(k) == 5 && k[3] == '/' || continue
+                idx = SeqFold._bp_index(SeqFold._base4(k[1]), SeqFold._base4(k[2]),
+                                        SeqFold._base4(k[4]), SeqFold._base4(k[5]))
+                e = SeqFold._terminal_mm_energy(sd, idx, temp + 0.5, emap)
+                @test e == SeqFold._d_g(dh, ds, temp + 0.5)
             end
         end
     end

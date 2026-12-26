@@ -177,6 +177,10 @@ function _pair(s, i, i1, j, j1)::String
     return string(g(i), g(i1), '/', g(j), g(j1))
 end
 
+@noinline function _missing_terminal_mm_error(seq, i, i1, j, j1)
+    throw(KeyError(_pair(seq, i, i1, j, j1)))
+end
+
 """Return the struct with the lowest free energy that isn't -inf (undef)
 
 Args:

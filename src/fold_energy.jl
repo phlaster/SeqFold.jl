@@ -655,14 +655,14 @@ function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
     pair_left_idx = _bp_index(Int(@inbounds code[i]), Int(@inbounds code[i + 1]),
                               Int(@inbounds code[j]), Int(@inbounds code[j - 1]))
     e_left = _terminal_mm_energy(sd, pair_left_idx, temp, emap)
-    isnan(e_left) && error("missing terminal-mismatch energy entry")
+    isnan(e_left) && _missing_terminal_mm_error(sd, i, i + 1, j, j - 1)
     d_g += e_left
 
     # Right side
     pair_right_idx = _bp_index(Int(@inbounds code[i1 - 1]), Int(@inbounds code[i1]),
                                Int(@inbounds code[j1 + 1]), Int(@inbounds code[j1]))
     e_right = _terminal_mm_energy(sd, pair_right_idx, temp, emap)
-    isnan(e_right) && error("missing terminal-mismatch energy entry")
+    isnan(e_right) && _missing_terminal_mm_error(sd, i1 - 1, i1, j1 + 1, j1)
     d_g += e_right
 
     return d_g

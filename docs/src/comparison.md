@@ -127,11 +127,22 @@ are fast. The underlying mean/median/p90 data are available in
 SeqFold.jl 0.8.0 is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm` at
 every measured length, and for `fold` from 5 nt upward; `seqfold` 0.10.2
 remains the closest competitor, while the advantage over `seqfold` 0.9.0 grows
-rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the current
-`fold` is about 9.8× faster at 80 nt (1.59 ms vs 15.60 ms per sequence) and
-about 10.8× faster at 160 nt (21.51 ms vs 232.74 ms). `tm` is essentially
-unchanged between 0.4.0 and 0.8.0 (for example 0.00736 ms vs 0.00734 ms at
-160 nt).
+rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the released
+0.8.0 `fold` curve is about 9.8× faster at 80 nt (1.59 ms vs 15.60 ms per
+sequence) and about 10.8× faster at 160 nt (21.51 ms vs 232.74 ms). `tm` is
+essentially unchanged between 0.4.0 and 0.8.0 (for example 0.00736 ms vs
+0.00734 ms at 160 nt).
+
+The chart and CSV retain the released 0.8.0 measurements. The unreleased
+`feat/fold-dg-optimization` branch replaces per-cell `FoldElement` DP caches
+with compact `DPState` cells, adds an energy-only `dg_cache` fast path, and
+encodes hot-path hairpin/terminal-mismatch lookups. In the single-call
+`test/benchmarks/fold_dg_optimization.md` protocol (2 s Chairmarks, 100 random
+sequences per length), median `fold` is 0.934 ms (DNA) and 1.005 ms (RNA) at
+80 nt, and 9.46 ms (DNA) and 10.60 ms (RNA) at 160 nt — about 16.7× and 24.6×
+faster than 0.4.0 for DNA at those lengths; `dg_cache` at 160 nt improves from
+30.20 ms to 10.62 ms for DNA and from 21.03 ms to 11.76 ms for RNA. The full
+before/after CSV and protocol are committed under `test/benchmarks/`.
 
 ## What changed compared with `seqfold.py`
 
