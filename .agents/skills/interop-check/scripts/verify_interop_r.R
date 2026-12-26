@@ -97,9 +97,9 @@ check_raises("tm_batch dimension mismatch", julia_call("tm_batch", c("GGGGGG"), 
 # Workspace constructors and dispatch
 check_true("TmWorkspace keyword string", julia_eval('SeqFold.TmWorkspace(conditions="std") isa SeqFold.AbstractBatchWorkspace'))
 check_true("TmWorkspace positional string", julia_eval('SeqFold.TmWorkspace("std") isa SeqFold.TmWorkspace'))
-check_true("TmWorkspace override", julia_eval('SeqFold.TmWorkspace(conditions="std", Na=100).conditions.Na == 100.0'))
+check_true("TmWorkspace override", julia_eval('SeqFold.get_na(SeqFold.get_conditions(SeqFold.TmWorkspace(conditions="std", Na=100))) == 100.0'))
 check_true("FoldWorkspace keyword", julia_eval('SeqFold.FoldWorkspace(temp=37.0, molecule="dna") isa SeqFold.AbstractBatchWorkspace'))
-check_true("FoldWorkspace positional", julia_eval('SeqFold.FoldWorkspace(37.0, "dna").molecule == :dna'))
+check_true("FoldWorkspace positional", julia_eval('SeqFold.get_molecule(SeqFold.FoldWorkspace(37.0, "dna")) == :dna'))
 
 # Primary batch! from R
 ws_tm <- julia_eval('SeqFold.TmWorkspace(conditions="pcr")')

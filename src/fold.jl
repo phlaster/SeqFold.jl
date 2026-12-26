@@ -125,14 +125,14 @@ function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, Abst
     n = length(seq)
     if n < 5
         structs = _traceback(1, n, v_cache, w_cache)
-        return round(sum(s.energy for s in structs), digits=2)
+        return round(sum(get_energy(s) for s in structs), digits=2)
     end
     ΔG, _, _ = _traceback_energy_sum(1, n, v_cache, w_cache)
     return round(ΔG, digits=2)
 end
 
 function dg(structures::AbstractVector{<:FoldElement})::Float64
-    ΔG = sum(s.energy for s in structures)
+    ΔG = sum(get_energy(s) for s in structures)
     return round(ΔG, digits=2)
 end
 
@@ -262,7 +262,7 @@ julia> count(==('('), dbn)  # Count base pairs
 ```
 
 # Notes
-- The function only considers the base pairs explicitly listed in the `.pairs` field of each `FoldElement`.
+- The function only considers the base pairs returned by `get_pairs(st)` for each `FoldElement`.
 - It does not validate that the input structures are consistent or represent a physically possible configuration.
 - Pseudoknots (non-nested base pairs) are not handled by this simple representation and will not be correctly shown
   if present in the input structures.
@@ -274,8 +274,9 @@ function dot_bracket(seq::AbstractString, structs::Vector{FoldElement})
     n = length(seq)
     result = fill('.', n)
     for s in structs
-        if length(s.pairs) == 1
-            i, j = only(s.pairs)
+        pairs_list = get_pairs(s)
+        if length(pairs_list) == 1
+            i, j = only(pairs_list)
             result[i] = '('
             result[j] = ')'
         end

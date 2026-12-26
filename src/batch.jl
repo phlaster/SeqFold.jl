@@ -39,6 +39,12 @@ TmWorkspace(conditions; overhangs::Bool = false, kwargs...) =
 TmWorkspace(; conditions = :pcr, overhangs::Bool = false, kwargs...) =
     TmWorkspace(_tm_workspace_conditions(conditions, kwargs), overhangs)
 
+"""`get_conditions(ws::TmWorkspace) -> MeltingConditions`: workspace conditions."""
+@inline get_conditions(ws::TmWorkspace) = getfield(ws, :conditions)
+"""`get_overhangs(ws::TmWorkspace) -> Bool`: whether paired calls use overhangs."""
+@inline get_overhangs(ws::TmWorkspace) = getfield(ws, :overhangs)
+@inline _tm_conditions_cache(ws::TmWorkspace) = getfield(ws, :cache)
+
 """
     FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing)
     FoldWorkspace(temp, molecule = :auto, salt = nothing)
@@ -74,6 +80,51 @@ end
 FoldWorkspace(temp::Real, molecule = :auto, salt = nothing) =
     FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
 
+"""`get_temp(ws::FoldWorkspace) -> Float64`: folding temperature (°C)."""
+@inline get_temp(ws::FoldWorkspace) = getfield(ws, :temp)
+"""`get_molecule(ws::FoldWorkspace) -> Symbol`: `:auto`, `:dna` or `:rna`."""
+@inline get_molecule(ws::FoldWorkspace) = getfield(ws, :molecule)
+"""`get_salt(ws::FoldWorkspace) -> Union{Nothing,Float64}`: opt-in salt (mM)."""
+@inline get_salt(ws::FoldWorkspace) = getfield(ws, :salt)
+@inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws, :ctx_rna)
+@inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws, :ctx_dna)
+@inline _fold_scratches(ws::FoldWorkspace) = getfield(ws, :scratches)
+
+function _clear_fold_contexts!(ws::FoldWorkspace)
+    setfield!(ws, :ctx_rna, nothing)
+    setfield!(ws, :ctx_dna, nothing)
+    return ws
+end
+
+"""`set_temp!(ws::FoldWorkspace, temp)`: update temperature and clear cached contexts."""
+function set_temp!(ws::FoldWorkspace, temp::Real)
+    t = Float64(temp)
+    if !(-50 ≤ t ≤ 150)
+        throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
+    end
+    setfield!(ws, :temp, t)
+    _clear_fold_contexts!(ws)
+    return ws
+end
+
+"""`set_molecule!(ws::FoldWorkspace, molecule)`: update molecule selector."""
+function set_molecule!(ws::FoldWorkspace, molecule)
+    mol = _normalize_molecule(molecule)
+    if mol === :rna && get_salt(ws) !== nothing
+        throw(ArgumentError("salt correction is not supported for RNA folding"))
+    end
+    setfield!(ws, :molecule, mol)
+    return ws
+end
+
+"""`set_salt!(ws::FoldWorkspace, salt)`: update opt-in salt and clear DNA context."""
+function set_salt!(ws::FoldWorkspace, salt)
+    salt_mM = _normalize_salt(salt, get_molecule(ws) !== :rna)
+    setfield!(ws, :salt, salt_mM)
+    setfield!(ws, :ctx_dna, nothing)
+    return ws
+end
+
 function _print_block_indented(io::IO, x; prefix = "  ")
     buf = IOBuffer()
     ctx = IOContext(buf, :color => get(io, :color, false))
@@ -88,27 +139,28 @@ end
 
 function Base.show(io::IO, ws::TmWorkspace)
     printstyled(io, "TmWorkspace"; bold = true)
-    if ws.conditions == PCR_CONDITIONS
+    conds = get_conditions(ws)
+    if conds == PCR_CONDITIONS
         print(io, "(:pcr")
-    elseif ws.conditions == STD_CONDITIONS
+    elseif conds == STD_CONDITIONS
         print(io, "(:std")
     else
         print(io, "(custom")
     end
-    ws.overhangs && print(io, ", overhangs=true")
+    get_overhangs(ws) && print(io, ", overhangs=true")
     print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", ws::TmWorkspace)
     printstyled(io, "TmWorkspace"; bold = true)
     print(io, "\n  conditions:\n")
-    _print_block_indented(io, ws.conditions; prefix = "    ")
-    ws.overhangs && print(io, "\n  overhangs: true")
+    _print_block_indented(io, get_conditions(ws); prefix = "    ")
+    get_overhangs(ws) && print(io, "\n  overhangs: true")
 end
 
 function _cached_contexts_label(ws::FoldWorkspace)::String
-    has_rna = ws.ctx_rna !== nothing
-    has_dna = ws.ctx_dna !== nothing
+    has_rna = _fold_ctx_rna(ws) !== nothing
+    has_dna = _fold_ctx_dna(ws) !== nothing
     has_rna && has_dna && return "dna, rna"
     has_rna && return "rna"
     has_dna && return "dna"
@@ -117,18 +169,18 @@ end
 
 function Base.show(io::IO, ws::FoldWorkspace)
     printstyled(io, "FoldWorkspace"; bold = true)
-    print(io, "(temp=", ws.temp, ", molecule=:", ws.molecule)
-    ws.salt !== nothing && print(io, ", salt=", ws.salt)
+    print(io, "(temp=", get_temp(ws), ", molecule=:", get_molecule(ws))
+    get_salt(ws) !== nothing && print(io, ", salt=", get_salt(ws))
     print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
     printstyled(io, "FoldWorkspace"; bold = true)
-    print(io, "\n  temperature: ", ws.temp, " °C")
-    print(io, "\n  molecule: :", ws.molecule)
-    print(io, "\n  salt: ", ws.salt === nothing ? "nothing (1 M NaCl reference)" : string(ws.salt, " mM"))
+    print(io, "\n  temperature: ", get_temp(ws), " °C")
+    print(io, "\n  molecule: :", get_molecule(ws))
+    print(io, "\n  salt: ", get_salt(ws) === nothing ? "nothing (1 M NaCl reference)" : string(get_salt(ws), " mM"))
     print(io, "\n  cached contexts: ", _cached_contexts_label(ws))
-    print(io, "\n  scratch buffers: ", length(ws.scratches))
+    print(io, "\n  scratch buffers: ", length(_fold_scratches(ws)))
 end
 
 function _resolve_ntasks(ntasks)
@@ -149,25 +201,30 @@ end
 
 function _get_context!(ws::FoldWorkspace, is_dna::Bool)
     if is_dna
-        if ws.ctx_dna === nothing
-            ws.ctx_dna = _thermo_context(ws.temp + 273.15, DNA_ENERGIES; salt=ws.salt)
+        ctx = _fold_ctx_dna(ws)
+        if ctx === nothing
+            ctx = _thermo_context(get_temp(ws) + 273.15, DNA_ENERGIES; salt=get_salt(ws))
+            setfield!(ws, :ctx_dna, ctx)
         end
-        return ws.ctx_dna::FoldThermoContext
+        return ctx::FoldThermoContext
     else
-        ws.salt === nothing ||
+        get_salt(ws) === nothing ||
             throw(ArgumentError("salt correction is not supported for RNA folding"))
-        if ws.ctx_rna === nothing
-            ws.ctx_rna = _thermo_context(ws.temp + 273.15, RNA_ENERGIES)
+        ctx = _fold_ctx_rna(ws)
+        if ctx === nothing
+            ctx = _thermo_context(get_temp(ws) + 273.15, RNA_ENERGIES)
+            setfield!(ws, :ctx_rna, ctx)
         end
-        return ws.ctx_rna::FoldThermoContext
+        return ctx::FoldThermoContext
     end
 end
 
 function _workspace_scratch!(ws::FoldWorkspace, k::Int)
-    while length(ws.scratches) < k
-        push!(ws.scratches, FoldScratch(0))
+    scratches = _fold_scratches(ws)
+    while length(scratches) < k
+        push!(scratches, FoldScratch(0))
     end
-    return ws.scratches[k]
+    return scratches[k]
 end
 
 function _prepare_workspace_threads!(ws::FoldWorkspace, nworkers::Int)
@@ -175,20 +232,22 @@ function _prepare_workspace_threads!(ws::FoldWorkspace, nworkers::Int)
         _workspace_scratch!(ws, 1)
         return nothing
     end
-    ws.molecule in (:auto, :dna) && _get_context!(ws, true)
-    ws.salt === nothing && ws.molecule in (:auto, :rna) && _get_context!(ws, false)
+    mol = get_molecule(ws)
+    mol in (:auto, :dna) && _get_context!(ws, true)
+    get_salt(ws) === nothing && mol in (:auto, :rna) && _get_context!(ws, false)
     _workspace_scratch!(ws, nworkers)
     return nothing
 end
 
 function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace, scratch::FoldScratch)
-    is_dna = ws.molecule === :dna ? true : ws.molecule === :rna ? false : nothing
+    mol = get_molecule(ws)
+    is_dna = mol === :dna ? true : mol === :rna ? false : nothing
     seq_norm, n, _, detected = _parse_input(seq, is_dna = is_dna)
     ctx = _get_context!(ws, detected::Bool)
     scratch.depth = 0
     sd = _seqdata(seq_norm, ctx, scratch)
     v_cache, w_cache = _scratch_caches!(scratch, n)
-    _fill_caches!(sd, n, ws.temp + 273.15, v_cache, w_cache, ctx.emap)
+    _fill_caches!(sd, n, get_temp(ws) + 273.15, v_cache, w_cache, ctx.emap)
     return v_cache, w_cache, n
 end
 
@@ -243,11 +302,12 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
     nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
     _batch_out_length(out, n)
-    ws.overhangs &&
+    get_overhangs(ws) &&
         throw(ArgumentError("overhangs=true requires paired sequences (tm_batch(seq1s, seq2s))"))
+    cache = _tm_conditions_cache(ws)
     _batch_foreach_task(n, nworkers) do _, i
         s = seqs[i]::AbstractString
-        out[i] = _tm_with_conditions_single(s, ws.cache)
+        out[i] = _tm_with_conditions_single(s, cache)
     end
     return out
 end
@@ -260,11 +320,13 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
         throw(DimensionMismatch("seq1s has length $(length(seq1s)), seq2s has length $(length(seq2s))"))
     n = length(seq1s)
     _batch_out_length(out, n)
+    cache = _tm_conditions_cache(ws)
+    use_overhangs = get_overhangs(ws)
     _batch_foreach_task(n, nworkers) do _, i
         s1 = seq1s[i]::AbstractString
         s2 = seq2s[i]::AbstractString
-        out[i] = ws.overhangs ? _tm_overhang_with_conditions(s1, s2, ws.cache) :
-                                _tm_with_conditions(s1, s2, ws.cache)
+        out[i] = use_overhangs ? _tm_overhang_with_conditions(s1, s2, cache) :
+                                 _tm_with_conditions(s1, s2, cache)
     end
     return out
 end
@@ -277,10 +339,10 @@ function batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace,
     _prepare_workspace_threads!(ws, nworkers)
     _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
-        scratch = ws.scratches[t]
+        scratch = _fold_scratches(ws)[t]
         v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
         structs = _traceback(1, len, v_cache, w_cache)
-        out[i] = round(sum(el -> el.energy, structs), digits = 2)
+        out[i] = round(sum(el -> get_energy(el), structs), digits = 2)
     end
     return out
 end
@@ -293,7 +355,7 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     _prepare_workspace_threads!(ws, nworkers)
     _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
-        scratch = ws.scratches[t]
+        scratch = _fold_scratches(ws)[t]
         v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
         out[i] = _traceback(1, len, v_cache, w_cache)
     end

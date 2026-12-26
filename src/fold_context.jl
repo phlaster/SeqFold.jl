@@ -242,7 +242,7 @@ Returns:
 @inline function _min_struct(structs...)
     str = STRUCT_NULL
     for s in structs
-        if s.energy < str.energy
+        if get_energy(s) < get_energy(str)
             str = s
         end
     end

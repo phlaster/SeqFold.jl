@@ -45,6 +45,12 @@ mutable struct Energies
     end
 end
 
+"""
+    FoldElementKind
+
+Compact kind tag for a [`FoldElement`](@ref): `STACK`, `STACK_DE`, `HAIRPIN`,
+`BULGE`, `INTERIOR_LOOP`, `BIFURCATION` or `ISOLATED`.
+"""
 @enum FoldElementKind::UInt8 begin
     STACK
     STACK_DE
@@ -88,10 +94,10 @@ julia> s2 = SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
 julia> s3 = SeqFold.FoldElement(5.1, SeqFold.BIFURCATION, [(1, 10), (15, 20), (25, 30)], (2, 3))
    1   10    5.1  BIFURCATION:2n/3h
 
-julia> Bool(s1) # Check if element is valid (not -Inf)
+julia> isvalid(s1) # Check if element is valid (finite energy)
 false
 
-julia> Bool(s2)
+julia> isvalid(s2)
 true
 
 julia> s2 == SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
@@ -113,11 +119,29 @@ FoldElement(energy::Float64 = -Inf) = FoldElement(energy, ISOLATED, Tuple{Int, I
 FoldElement(energy::Float64, kind::FoldElementKind, pairs::Vector{Tuple{Int, Int}}) =
     FoldElement(energy, kind, pairs, (0, 0))
 
+"""`get_energy(st::FoldElement) -> Float64`: free-energy contribution (kcal/mol)."""
+@inline get_energy(st::FoldElement) = getfield(st, :energy)
+"""`get_kind(st::FoldElement) -> FoldElementKind`: structural motif kind."""
+@inline get_kind(st::FoldElement) = getfield(st, :kind)
+"""`get_pairs(st::FoldElement) -> Vector{Tuple{Int,Int}}`: paired indices."""
+@inline get_pairs(st::FoldElement) = getfield(st, :pairs)
+"""`get_detail(st::FoldElement) -> NTuple{2,Int}`: implementation metadata."""
+@inline get_detail(st::FoldElement) = getfield(st, :detail)
+
 Base.:(==)(a::FoldElement, b::FoldElement) =
-    a.energy == b.energy && a.kind == b.kind && a.pairs == b.pairs && a.detail == b.detail
-Base.Bool(st::FoldElement) = !isinf(st.energy) && st.energy != -Inf
-with_pairs(st::FoldElement, pairs::Vector{Tuple{Int, Int}}) =
-    FoldElement(st.energy, st.kind, pairs, st.detail)
+    get_energy(a) == get_energy(b) && get_kind(a) == get_kind(b) &&
+    get_pairs(a) == get_pairs(b) && get_detail(a) == get_detail(b)
+
+"""
+    isvalid(st::FoldElement) -> Bool
+
+Return `true` when `st` has a finite energy. Default `-Inf` elements, null
+`Inf` elements and `NaN` placeholders are invalid.
+"""
+Base.isvalid(st::FoldElement) = isfinite(get_energy(st))
+
+@inline with_pairs(st::FoldElement, pairs::Vector{Tuple{Int, Int}}) =
+    FoldElement(get_energy(st), get_kind(st), pairs, get_detail(st))
 
 const _PACKED_BASES = ('?', 'A', 'C', 'G', 'T', 'U')
 
@@ -150,11 +174,11 @@ end
 @inline _unpacked_base(code::Int, shift::Int) = _PACKED_BASES[((code >> shift) & 0x7) + 1]
 
 function _fold_element_description(st::FoldElement)::String
-    kind = st.kind
+    kind = get_kind(st)
     if kind === STACK || kind === STACK_DE || kind === HAIRPIN
         prefix = kind === STACK ? "STACK" : kind === STACK_DE ? "STACK_DE" : "HAIRPIN"
-        code = st.detail[1]
-        len = st.detail[2]
+        code = get_detail(st)[1]
+        len = get_detail(st)[2]
         if kind === STACK && len > 0
             left = String([_unpacked_base(code, 3 * k) for k in 0:(len - 1)])
             right = String([_unpacked_base(code, 3 * (len + k)) for k in 0:(len - 1)])
@@ -164,11 +188,11 @@ function _fold_element_description(st::FoldElement)::String
         return string(prefix, ':', _unpacked_base(code, 0), _unpacked_base(code, 3),
                       '/', _unpacked_base(code, 6), _unpacked_base(code, 9))
     elseif kind === BULGE
-        return string("BULGE:", st.detail[1])
+        return string("BULGE:", get_detail(st)[1])
     elseif kind === INTERIOR_LOOP
-        return string("INTERIOR_LOOP:", st.detail[1], '/', st.detail[2])
+        return string("INTERIOR_LOOP:", get_detail(st)[1], '/', get_detail(st)[2])
     elseif kind === BIFURCATION
-        return string("BIFURCATION:", st.detail[1], 'n', '/', st.detail[2], 'h')
+        return string("BIFURCATION:", get_detail(st)[1], 'n', '/', get_detail(st)[2], 'h')
     else
         return kind === ISOLATED ? "" : string(kind)
     end
@@ -186,11 +210,12 @@ function _fmt_energy(e::Float64)
 end
 
 function Base.show(io::IO, st::FoldElement)
-    i, j = isempty(st.pairs) ? (0, 0) : first(st.pairs)
+    pairs_list = get_pairs(st)
+    i, j = isempty(pairs_list) ? (0, 0) : first(pairs_list)
     print(io,
           lpad(i, 4), ' ',
           lpad(j, 4), ' ',
-          lpad(_fmt_energy(st.energy), 6), "  ",
+          lpad(_fmt_energy(get_energy(st)), 6), "  ",
           rpad(_fold_element_description(st), 15))
 end
 
@@ -217,14 +242,20 @@ DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, <:Integer},
                          detail::NTuple{2, <:Integer}, off::Integer, len::Integer) =
     DPState(energy, _dp_detail(detail), Int32(off), Int32(len), kind)
 
-Base.:(==)(a::DPState, b::DPState) =
-    a.energy == b.energy && a.kind == b.kind && a.detail == b.detail &&
-    a.a == b.a && a.b == b.b
-Base.Bool(st::DPState) = !isinf(st.energy) && st.energy != -Inf
+@inline get_energy(st::DPState) = getfield(st, :energy)
+@inline get_kind(st::DPState) = getfield(st, :kind)
+@inline get_detail(st::DPState) = getfield(st, :detail)
+@inline _dp_a(st::DPState) = getfield(st, :a)
+@inline _dp_b(st::DPState) = getfield(st, :b)
 
-@inline _dp_single(st::DPState) = st.kind !== BIFURCATION && st.a != 0
-@inline _dp_empty(st::DPState) = st.kind !== BIFURCATION && st.a == 0
-@inline _dp_has_branches(st::DPState) = st.kind === BIFURCATION && st.b > 1
+Base.:(==)(a::DPState, b::DPState) =
+    get_energy(a) == get_energy(b) && get_kind(a) == get_kind(b) &&
+    get_detail(a) == get_detail(b) && _dp_a(a) == _dp_a(b) && _dp_b(a) == _dp_b(b)
+Base.isvalid(st::DPState) = isfinite(get_energy(st))
+
+@inline _dp_single(st::DPState) = get_kind(st) !== BIFURCATION && _dp_a(st) != 0
+@inline _dp_empty(st::DPState) = get_kind(st) !== BIFURCATION && _dp_a(st) == 0
+@inline _dp_has_branches(st::DPState) = get_kind(st) === BIFURCATION && _dp_b(st) > 1
 
 mutable struct DPStore
     branches::Vector{Tuple{Int, Int}}
@@ -400,6 +431,21 @@ function MeltingConditions(base::MeltingConditions; kwargs...)
     return MeltingConditions(vals...)
 end
 
+"""`get_seq1_conc(mc::MeltingConditions) -> Float64`: first-strand concentration (nM)."""
+@inline get_seq1_conc(mc::MeltingConditions) = getfield(mc, :seq1_conc)
+"""`get_seq2_conc(mc::MeltingConditions) -> Float64`: second-strand concentration (nM)."""
+@inline get_seq2_conc(mc::MeltingConditions) = getfield(mc, :seq2_conc)
+"""`get_na(mc::MeltingConditions) -> Float64`: Na⁺ concentration (mM)."""
+@inline get_na(mc::MeltingConditions) = getfield(mc, :Na)
+"""`get_k(mc::MeltingConditions) -> Float64`: K⁺ concentration (mM)."""
+@inline get_k(mc::MeltingConditions) = getfield(mc, :K)
+"""`get_tris(mc::MeltingConditions) -> Float64`: Tris concentration (mM)."""
+@inline get_tris(mc::MeltingConditions) = getfield(mc, :Tris)
+"""`get_mg(mc::MeltingConditions) -> Float64`: Mg²⁺ concentration (mM)."""
+@inline get_mg(mc::MeltingConditions) = getfield(mc, :Mg)
+"""`get_dntps(mc::MeltingConditions) -> Float64`: total dNTP concentration (mM)."""
+@inline get_dntps(mc::MeltingConditions) = getfield(mc, :dNTPs)
+
 const PCR_CONDITIONS = MeltingConditions(
     seq1_conc = 250.0,
     seq2_conc = 0.0,
@@ -427,14 +473,14 @@ function Base.show(io::IO, mc::MeltingConditions)
         print(io, "MeltingConditions(:std)")
     else
         params = []
-        if mc.seq1_conc > 0
-            push!(params, "seq1=$(round(mc.seq1_conc, digits=1))nM")
+        if get_seq1_conc(mc) > 0
+            push!(params, "seq1=$(round(get_seq1_conc(mc), digits=1))nM")
         end
-        if mc.Mg > 0
-            push!(params, "Mg=$(round(mc.Mg, digits=1))mM")
+        if get_mg(mc) > 0
+            push!(params, "Mg=$(round(get_mg(mc), digits=1))mM")
         end
-        if mc.Na > 0
-            push!(params, "Na=$(round(mc.Na, digits=1))mM")
+        if get_na(mc) > 0
+            push!(params, "Na=$(round(get_na(mc), digits=1))mM")
         end
         
         if isempty(params)
@@ -464,39 +510,39 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
         print(io, "  • Na⁺: 50.0 mM")
     else
         print(io, "MeltingConditions (custom)\n")
-        print(io, "  • seq1 concentration: ", round(mc.seq1_conc, digits=1), " nM\n")
-        print(io, "  • seq2 concentration: ", round(mc.seq2_conc, digits=1), " nM")
+        print(io, "  • seq1 concentration: ", round(get_seq1_conc(mc), digits=1), " nM\n")
+        print(io, "  • seq2 concentration: ", round(get_seq2_conc(mc), digits=1), " nM")
         
         # Only show non-zero cations with NEB context where appropriate
-        if mc.Na > 0 
-            print(io, "\n  • Na⁺: ", round(mc.Na, digits=1), " mM")
-            if isapprox(mc.Na, 50.0, atol=0.1)
+        if get_na(mc) > 0 
+            print(io, "\n  • Na⁺: ", round(get_na(mc), digits=1), " mM")
+            if isapprox(get_na(mc), 50.0, atol=0.1)
                 print(io, " (standard hybridization buffer)")
             end
         end
-        if mc.K > 0 
-            print(io, "\n  • K⁺: ", round(mc.K, digits=1), " mM")
-            if isapprox(mc.K, 50.0, atol=0.1)
+        if get_k(mc) > 0 
+            print(io, "\n  • K⁺: ", round(get_k(mc), digits=1), " mM")
+            if isapprox(get_k(mc), 50.0, atol=0.1)
                 print(io, " (NEB Taq buffer component)")
             end
         end
-        if mc.Tris > 0 
-            print(io, "\n  • Tris: ", round(mc.Tris, digits=1), " mM")
-            if isapprox(mc.Tris, 2.0, atol=0.1)
+        if get_tris(mc) > 0 
+            print(io, "\n  • Tris: ", round(get_tris(mc), digits=1), " mM")
+            if isapprox(get_tris(mc), 2.0, atol=0.1)
                 print(io, " (NEB Taq buffer component)")
             end
         end
-        if mc.Mg > 0 
-            print(io, "\n  • Mg²⁺: ", round(mc.Mg, digits=1), " mM")
-            if 1.5 <= mc.Mg <= 2.0
+        if get_mg(mc) > 0 
+            print(io, "\n  • Mg²⁺: ", round(get_mg(mc), digits=1), " mM")
+            if 1.5 <= get_mg(mc) <= 2.0
                 print(io, " (optimal for Taq DNA Polymerase per NEB guidelines)")
-            elseif mc.Mg > 2.0
+            elseif get_mg(mc) > 2.0
                 print(io, " (higher than NEB's recommended 1.5-2.0 mM range)")
             end
         end
-        if mc.dNTPs > 0
-            print(io, "\n  • dNTPs: ", round(mc.dNTPs, digits=1), " mM (total)")
-            if isapprox(mc.dNTPs, 0.8, atol=0.05)
+        if get_dntps(mc) > 0
+            print(io, "\n  • dNTPs: ", round(get_dntps(mc), digits=1), " mM (total)")
+            if isapprox(get_dntps(mc), 0.8, atol=0.05)
                 print(io, " (standard PCR: 0.2 mM of each dNTP)")
             end
         end

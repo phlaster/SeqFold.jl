@@ -66,9 +66,19 @@ API.
   hairpin; `fold` returns a placeholder `FoldElement` with energy `-Inf` and
   `dg` returns `-Inf`. `dg_cache` entries for `j < i` and single positions are
   `NaN`, while interval entries with `j - i < 4` are `Inf`.
-- `FoldElement`: public fields `energy`, `kind`, `pairs`, `detail`; equality is
-  field-wise; `Bool(st)` is false only for invalid `-Inf` defaults. `dg`
-  accepts any `AbstractVector{<:FoldElement}`.
+- `FoldElement`: immutable struct with public getters `get_energy(st)`,
+  `get_kind(st)`, `get_pairs(st)`, `get_detail(st)`; equality is field-wise;
+  `isvalid(st)` is true only for finite-energy elements (`-Inf` defaults, `Inf`
+  nulls and `NaN` are invalid). `dg` accepts any `AbstractVector{<:FoldElement}`.
+- `MeltingConditions`: immutable; access conditions through
+  `get_seq1_conc(mc)`, `get_seq2_conc(mc)`, `get_na(mc)`, `get_k(mc)`,
+  `get_tris(mc)`, `get_mg(mc)`, `get_dntps(mc)`; units are documented in the
+  type docstring.
+- `TmWorkspace` / `FoldWorkspace`: use `get_conditions(ws)`,
+  `get_overhangs(ws)`, `get_temp(ws)`, `get_molecule(ws)` and `get_salt(ws)`;
+  mutable `FoldWorkspace` configuration uses `set_temp!(ws, temp)`,
+  `set_molecule!(ws, molecule)` and `set_salt!(ws, salt)`. Internal cache/scratch
+  fields are implementation details and are not part of the public API.
 - Batch workspaces are reusable but not safe for concurrent external calls.
   `ntasks` selects workers within the current Julia thread pool; results
   preserve input order. Empty batch input returns an empty result vector.
@@ -81,3 +91,29 @@ The contract table and boundaries are exercised by the `API contracts` testset
 in `test/runtests.jl`, in addition to the function-specific testsets. Changes
 to exception types or boundary values should update this page and that testset
 together.
+
+
+## Accessor reference
+
+```@docs
+SeqFold.FoldElementKind
+SeqFold.get_energy
+SeqFold.get_kind
+SeqFold.get_pairs
+SeqFold.get_detail
+SeqFold.get_seq1_conc
+SeqFold.get_seq2_conc
+SeqFold.get_na
+SeqFold.get_k
+SeqFold.get_tris
+SeqFold.get_mg
+SeqFold.get_dntps
+SeqFold.get_conditions
+SeqFold.get_overhangs
+SeqFold.get_temp
+SeqFold.get_molecule
+SeqFold.get_salt
+SeqFold.set_temp!
+SeqFold.set_molecule!
+SeqFold.set_salt!
+```

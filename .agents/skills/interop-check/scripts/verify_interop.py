@@ -72,10 +72,10 @@ def main():
 
     # MeltingConditions constructors
     check_true("MeltingConditions string", jl.seval('MeltingConditions("std") == MeltingConditions(:std)'))
-    check("MeltingConditions positional", jl.MeltingConditions(10, 0, 0, 0, 10, 0, 0).Tris, 10.0)
+    check("MeltingConditions positional", jl.SeqFold.get_tris(jl.MeltingConditions(10, 0, 0, 0, 10, 0, 0)), 10.0)
     check(
         "MeltingConditions keyword",
-        jl.MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0).Tris,
+        jl.SeqFold.get_tris(jl.MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0)),
         10.0,
     )
     check_true("MeltingConditions tuple", jl.seval('MeltingConditions((10, 0, 0, 0, 10, 0, 0)) isa MeltingConditions'))
@@ -136,9 +136,9 @@ def main():
     # Workspace constructors and dispatch
     check_true("TmWorkspace keyword string", jl.seval('SeqFold.TmWorkspace(conditions="std") isa SeqFold.AbstractBatchWorkspace'))
     check_true("TmWorkspace positional string", jl.seval('SeqFold.TmWorkspace("std") isa SeqFold.TmWorkspace'))
-    check_true("TmWorkspace override", jl.seval('SeqFold.TmWorkspace(conditions="std", Na=100).conditions.Na == 100.0'))
+    check_true("TmWorkspace override", jl.seval('SeqFold.get_na(SeqFold.get_conditions(SeqFold.TmWorkspace(conditions="std", Na=100))) == 100.0'))
     check_true("FoldWorkspace keyword", jl.seval('SeqFold.FoldWorkspace(temp=37.0, molecule="dna") isa SeqFold.AbstractBatchWorkspace'))
-    check_true("FoldWorkspace positional", jl.seval('SeqFold.FoldWorkspace(37.0, "dna").molecule == :dna'))
+    check_true("FoldWorkspace positional", jl.seval('SeqFold.get_molecule(SeqFold.FoldWorkspace(37.0, "dna")) == :dna'))
 
     # Primary batch! from Python (public non-exported `batch!` needs getattr)
     out_tm = jl.Vector[jl.Float64]([0.0, 0.0])

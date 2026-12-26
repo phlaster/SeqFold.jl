@@ -27,7 +27,12 @@ export tm, MeltingConditions
 export dg, fold, dot_bracket
 export tm_batch, dg_batch, fold_batch
 
-public FoldElement
+public FoldElement, FoldElementKind
+public STACK, STACK_DE, HAIRPIN, BULGE, INTERIOR_LOOP, BIFURCATION, ISOLATED
+public get_energy, get_kind, get_pairs, get_detail
+public get_seq1_conc, get_seq2_conc, get_na, get_k, get_tris, get_mg, get_dntps
+public get_conditions, get_overhangs, get_temp, get_molecule, get_salt
+public set_temp!, set_molecule!, set_salt!
 public batch!
 public complement, revcomp, gc_content
 public tm_cache, gc_cache, dg_cache

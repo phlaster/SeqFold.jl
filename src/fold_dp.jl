@@ -25,19 +25,19 @@ function _normalize_molecule(molecule)
 end
 
 @inline function _dp_detail_int(st::DPState)
-    return (Int(st.detail[1]), Int(st.detail[2]))
+    return (Int(get_detail(st)[1]), Int(get_detail(st)[2]))
 end
 
 @inline function _dp_equal(store::DPStore, a::DPState, b::DPState)::Bool
-    a.energy == b.energy || return false
-    a.kind == b.kind || return false
-    a.detail == b.detail || return false
-    a.a == b.a && a.b == b.b || return false
-    a.kind === BIFURCATION || return true
-    len = Int(a.b)
+    get_energy(a) == get_energy(b) || return false
+    get_kind(a) == get_kind(b) || return false
+    get_detail(a) == get_detail(b) || return false
+    _dp_a(a) == _dp_a(b) && _dp_b(a) == _dp_b(b) || return false
+    get_kind(a) === BIFURCATION || return true
+    len = Int(_dp_b(a))
     len == 0 && return true
-    off_a = Int(a.a)
-    off_b = Int(b.a)
+    off_a = Int(_dp_a(a))
+    off_b = Int(_dp_a(b))
     @inbounds for k in 0:(len - 1)
         store.branches[off_a + k] == store.branches[off_b + k] || return false
     end
@@ -210,16 +210,16 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     @inbounds for k in (i + 1):(j - 2)
         left = w_cache[i][k]
         right = w_cache[k + 1][j]
-        if !isfinite(left.energy) || !isfinite(right.energy) ||
+        if !isfinite(get_energy(left)) || !isfinite(get_energy(right)) ||
            _dp_empty(left) || _dp_empty(right)
             continue
         end
         if _dp_single(left) && _dp_single(right)
-            i1, j1 = Int(left.a), Int(left.b)
-            i2, j2 = Int(right.a), Int(right.b)
+            i1, j1 = Int(_dp_a(left)), Int(_dp_b(left))
+            i2, j2 = Int(_dp_a(right)), Int(_dp_b(right))
             ur = i2 - j1 - 1
             de = ur != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
-            e_sum = de + w_cache[i1][j1].energy + w_cache[i2][j2].energy
+            e_sum = de + get_energy(w_cache[i1][j1]) + get_energy(w_cache[i2][j2])
             if is_rna
                 asym = abs((i1 - j2 - 1) - ur)
                 avg_asym = min(2.0, asym / 2)
@@ -239,7 +239,7 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
             best_w4_unpaired = unpaired
         end
     end
-    if best_w4_k != 0 && best_w4_e < best123.energy
+    if best_w4_k != 0 && best_w4_e < get_energy(best123)
         left = w_cache[i][best_w4_k]
         right = w_cache[best_w4_k + 1][j]
         _multi_branch_from!(branches_buf, left, right, seq, i, j,
@@ -321,7 +321,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                 j1 = @inbounds pos[kk]
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
                 kind = 4
-                e2_test_energy += @inbounds v_cache[i1][j1].energy
+                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
                 if e2_test_energy < best_e2_e
                     best_e2_e = e2_test_energy
                     best_kind = kind
@@ -332,7 +332,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
             if has_end
                 j1 = j - 1
                 e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
-                e2_test_energy += @inbounds v_cache[i1][j1].energy
+                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
                 salt_dg = seq.ctx.salt_dg_step
                 salt_dg != 0.0 && (e2_test_energy += salt_dg)
                 if e2_test_energy < best_e2_e
@@ -364,7 +364,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                 else
                     e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
                 end
-                e2_test_energy += @inbounds v_cache[i1][j1].energy
+                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
                 if e2_test_energy < best_e2_e
                     best_e2_e = e2_test_energy
                     best_kind = 2
@@ -376,7 +376,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         if has_end
             j1 = j - 1
             e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-            e2_test_energy += @inbounds v_cache[i1][j1].energy
+            e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
             if e2_test_energy < best_e2_e
                 best_e2_e = e2_test_energy
                 best_kind = 3
@@ -406,20 +406,20 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         @inbounds for k in (i + 1):(j - 2)
             left = w_cache[i + 1][k]
             right = w_cache[k + 1][j - 1]
-            if !isfinite(left.energy) || !isfinite(right.energy) ||
+            if !isfinite(get_energy(left)) || !isfinite(get_energy(right)) ||
                _dp_empty(left) || _dp_empty(right)
                 continue
             end
             if _dp_single(left) && _dp_single(right)
-                i1, j1 = Int(left.a), Int(left.b)
-                i2, j2 = Int(right.a), Int(right.b)
+                i1, j1 = Int(_dp_a(left)), Int(_dp_b(left))
+                i2, j2 = Int(_dp_a(right)), Int(_dp_b(right))
                 ul1 = i1 - j - 1
                 ur1 = i2 - j1 - 1
                 de1 = ur1 != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
                 e_sum = de1
                 unpaired = ur1
                 asym_sum = abs(ul1 - ur1)
-                e_sum += w_cache[i1][j1].energy
+                e_sum += get_energy(w_cache[i1][j1])
                 ul2 = i2 - j1 - 1
                 ur2 = j - j2 - 1
                 if ul2 != 0 && ur2 != 0
@@ -435,7 +435,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                 e_sum += de2
                 unpaired += ur2
                 asym_sum += abs(ul2 - ur2)
-                e_sum += w_cache[i2][j2].energy
+                e_sum += get_energy(w_cache[i2][j2])
                 ul3 = j - j2 - 1
                 ur3 = i1 - i - 1
                 if ul3 != 0 && ur3 != 0
@@ -536,16 +536,16 @@ Returns:
     DPState: A multi-branch compact DP state.
 """
 function _add_branch!(branches, s::DPState, seq, temp, v_cache, w_cache, emap)
-    if !isfinite(s.energy) || _dp_empty(s)
+    if !isfinite(get_energy(s)) || _dp_empty(s)
         return
     end
     if _dp_single(s)
-        push!(branches, (Int(s.a), Int(s.b)))
+        push!(branches, (Int(_dp_a(s)), Int(_dp_b(s))))
         return
     end
     store = w_cache.store
-    off = Int(s.a)
-    len = Int(s.b)
+    off = Int(_dp_a(s))
+    len = Int(_dp_b(s))
     @inbounds for k in 0:(len - 1)
         i1, j1 = store.branches[off + k]
         sub_struct = w_cache[i1][j1]
@@ -560,17 +560,17 @@ end
 function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::DPState, right::DPState,
                              seq::SeqData, i, j, temp, v_cache, w_cache, emap, helix)::Tuple{Float64,Int}
     empty!(branches)
-    if !isfinite(left.energy) || !isfinite(right.energy)
+    if !isfinite(get_energy(left)) || !isfinite(get_energy(right))
         return (Inf, 0)
     end
 
     if _dp_single(left)
-        push!(branches, (Int(left.a), Int(left.b)))
+        push!(branches, (Int(_dp_a(left)), Int(_dp_b(left))))
     else
         _add_branch!(branches, left, seq, temp, v_cache, w_cache, emap)
     end
     if _dp_single(right)
-        push!(branches, (Int(right.a), Int(right.b)))
+        push!(branches, (Int(_dp_a(right)), Int(_dp_b(right))))
     else
         _add_branch!(branches, right, seq, temp, v_cache, w_cache, emap)
     end
@@ -649,7 +649,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::DPState, ri
             if bs === STRUCT_DEFAULT
                 bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
             end
-            e_sum += bs.energy
+            e_sum += get_energy(bs)
         end
     end
     if !helix
@@ -659,7 +659,7 @@ function _multi_branch_from!(branches::Vector{Tuple{Int,Int}}, left::DPState, ri
             if bs === STRUCT_DEFAULT
                 bs = _w!(seq, i2, j2, temp, v_cache, w_cache, emap)
             end
-            e_sum += bs.energy
+            e_sum += get_energy(bs)
         end
     end
 
@@ -709,7 +709,7 @@ end
 @inline function _traceback_root_pair(i, j, w_cache)
     store = w_cache.store
     s_w = w_cache[i][j]
-    if s_w.kind !== HAIRPIN
+    if get_kind(s_w) !== HAIRPIN
         while _dp_equal(store, w_cache[i + 1][j], s_w)
             i += 1
         end
@@ -723,7 +723,7 @@ end
 function _traceback_energy_accum(acc::Float64, i, j, v_cache, w_cache)::Float64
     store = w_cache.store
     s_w = w_cache[i][j]
-    if s_w.kind !== HAIRPIN
+    if get_kind(s_w) !== HAIRPIN
         while _dp_equal(store, w_cache[i + 1][j], s_w)
             i += 1
         end
@@ -738,7 +738,7 @@ function _traceback_energy_accum(acc::Float64, i, j, v_cache, w_cache)::Float64
         if _dp_has_branches(s_w)
             s_v = s_w
         end
-        cur = s_v.energy
+        cur = get_energy(s_v)
         if have_prev
             acc += round(prev - cur, digits=1)
         end
@@ -747,13 +747,13 @@ function _traceback_energy_accum(acc::Float64, i, j, v_cache, w_cache)::Float64
 
         if _dp_has_branches(s_v)
             base = round(prev, digits=1)
-            off = Int(s_v.a)
-            len = Int(s_v.b)
+            off = Int(_dp_a(s_v))
+            len = Int(_dp_b(s_v))
             e_sum = 0.0
             @inbounds for k in 0:(len - 1)
                 i1, j1 = store.branches[off + k]
                 bi, bj = _traceback_root_pair(i1, j1, w_cache)
-                e_sum += w_cache[bi][bj].energy
+                e_sum += get_energy(w_cache[bi][bj])
             end
             corrected = round(base - e_sum, digits=1)
             acc += corrected
@@ -763,8 +763,8 @@ function _traceback_energy_accum(acc::Float64, i, j, v_cache, w_cache)::Float64
             end
             return acc
         end
-        if s_v.kind !== BIFURCATION && s_v.a != 0
-            i, j = Int(s_v.a), Int(s_v.b)
+        if get_kind(s_v) !== BIFURCATION && _dp_a(s_v) != 0
+            i, j = Int(_dp_a(s_v)), Int(_dp_b(s_v))
             continue
         end
         return acc + round(prev, digits=1)
@@ -804,7 +804,7 @@ Returns:
 function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
     store = w_cache.store
     s_w = w_cache[i][j]
-    if s_w.kind !== HAIRPIN
+    if get_kind(s_w) !== HAIRPIN
         while _dp_equal(store, w_cache[i + 1][j], s_w)
             i += 1
         end
@@ -822,34 +822,34 @@ function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
             s_v = s_w
         end
 
-        push!(structs, FoldElement(s_v.energy, s_v.kind, [(i, j)], _dp_detail_int(s_v)))
+        push!(structs, FoldElement(get_energy(s_v), get_kind(s_v), [(i, j)], _dp_detail_int(s_v)))
 
         # --- Case 1: Multibranch ---
         if _dp_has_branches(s_v)
             e_sum = 0.0
             structs = _trackback_energy(structs)
             branches = FoldElement[]
-            off = Int(s_v.a)
-            len = Int(s_v.b)
+            off = Int(_dp_a(s_v))
+            len = Int(_dp_b(s_v))
             @inbounds for k in 0:(len - 1)
                 i1, j1 = store.branches[off + k]
                 tb = _traceback(i1, j1, v_cache, w_cache)
-                if !isempty(tb) && !isempty(tb[1].pairs)
-                    i2, j2 = tb[1].pairs[1]
-                    e_sum += w_cache[i2][j2].energy
+                if !isempty(tb) && !isempty(get_pairs(tb[1]))
+                    i2, j2 = get_pairs(tb[1])[1]
+                    e_sum += get_energy(w_cache[i2][j2])
                     append!(branches, tb)
                 end
             end
             last_struct = last(structs)
-            corrected_energy = round(last_struct.energy - e_sum, digits=1)
-            structs[end] = FoldElement(corrected_energy, last_struct.kind,
-                                       collect(last_struct.pairs), last_struct.detail)
+            corrected_energy = round(get_energy(last_struct) - e_sum, digits=1)
+            structs[end] = FoldElement(corrected_energy, get_kind(last_struct),
+                                       collect(get_pairs(last_struct)), get_detail(last_struct))
             return vcat(structs, branches)
         end
 
         # --- Case 2: Single DP transition (Stack, Bulge, etc.) ---
-        if s_v.kind !== BIFURCATION && s_v.a != 0
-            i, j = Int(s_v.a), Int(s_v.b)
+        if get_kind(s_v) !== BIFURCATION && _dp_a(s_v) != 0
+            i, j = Int(_dp_a(s_v)), Int(_dp_b(s_v))
             continue
         end
 
@@ -872,9 +872,9 @@ function _trackback_energy(structs)::Vector{FoldElement}
     structs_e = Vector{FoldElement}(undef, n)
 
     @inbounds for (i, str) in enumerate(structs)
-        e_next = i == n ? 0.0 : structs[i+1].energy
-        e_corrected = round(str.energy - e_next, digits=1)
-        corrected_struct = FoldElement(e_corrected, str.kind, copy(str.pairs), str.detail)
+        e_next = i == n ? 0.0 : get_energy(structs[i+1])
+        e_corrected = round(get_energy(str) - e_next, digits=1)
+        corrected_struct = FoldElement(e_corrected, get_kind(str), copy(get_pairs(str)), get_detail(str))
         structs_e[i] = corrected_struct
     end
 

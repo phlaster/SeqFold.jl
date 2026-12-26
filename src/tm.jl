@@ -31,12 +31,12 @@ struct TmConditionsCache
 end
 
 function _prepare_tm_conditions(cond::MeltingConditions)
-    Mon = cond.Na + cond.K + cond.Tris / 2.0
-    mg = cond.Mg * 1e-3
+    Mon = get_na(cond) + get_k(cond) + get_tris(cond) / 2.0
+    mg = get_mg(cond) * 1e-3
     mon = Mon * 1e-3
     a, b, c, d, e, f, g = 3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31
-    if cond.dNTPs > 0.0
-        dntps = cond.dNTPs * 1e-3
+    if get_dntps(cond) > 0.0
+        dntps = get_dntps(cond) * 1e-3
         ka = 3e4
         mg = (-(ka * dntps - ka * mg + 1.0) + sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
     end
@@ -67,8 +67,8 @@ function _prepare_tm_conditions(cond::MeltingConditions)
             end
         end
     end
-    k_self = (cond.seq1_conc > 0.0 ? cond.seq1_conc : cond.seq2_conc) * 1e-9 + 1e-15
-    k_non = abs((cond.seq1_conc - (cond.seq2_conc / 2.0)) * 1e-9) + 1e-15
+    k_self = (get_seq1_conc(cond) > 0.0 ? get_seq1_conc(cond) : get_seq2_conc(cond)) * 1e-9 + 1e-15
+    k_non = abs((get_seq1_conc(cond) - (get_seq2_conc(cond) / 2.0)) * 1e-9) + 1e-15
     return TmConditionsCache(mode, logmon, logmg, a, d, g, k_self, k_non)
 end
 
@@ -788,15 +788,15 @@ function _calc_tm(
     # salt correction for deltaS
     # copied-pasted from Bio.SeqUtils' use of a decision tree by:
     # Owczarzy et al. (2008), Biochemistry 4 7: 5336-5353
-    Mon = cond.Na + cond.K + cond.Tris / 2.0
-    mg = cond.Mg * 1e-3 # Lowercase ions (mg, mon, dntps) are molar
+    Mon = get_na(cond) + get_k(cond) + get_tris(cond) / 2.0
+    mg = get_mg(cond) * 1e-3 # Lowercase ions (mg, mon, dntps) are molar
     mon = Mon * 1e-3
     
     # coefficients to a multi-variate from the paper
     a, b, c, d, e, f, g = 3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31
     
-    if cond.dNTPs > 0.0
-        dntps = cond.dNTPs * 1e-3
+    if get_dntps(cond) > 0.0
+        dntps = get_dntps(cond) * 1e-3
         ka = 3e4 # Dissociation constant for Mg:dNTP
         # Free Mg2+ calculation:
         mg = (-(ka * dntps - ka * mg + 1.0) + sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
@@ -840,9 +840,9 @@ function _calc_tm(
     # two strands are one species, so only seq1_conc enters (Biopython
     # `selfcomp` convention; fall back to seq2_conc if seq1_conc is zero)
     k = if selfcomp
-        (cond.seq1_conc > 0.0 ? cond.seq1_conc : cond.seq2_conc) * 1e-9 + 1e-15
+        (get_seq1_conc(cond) > 0.0 ? get_seq1_conc(cond) : get_seq2_conc(cond)) * 1e-9 + 1e-15
     else
-        abs((cond.seq1_conc - (cond.seq2_conc / 2.0)) * 1e-9) + 1e-15
+        abs((get_seq1_conc(cond) - (get_seq2_conc(cond) / 2.0)) * 1e-9) + 1e-15
     end
     R_const = 1.9872
     inv_est = (ds + R_const * log(k)) / (dh * 1000.0)
