@@ -51,3 +51,14 @@ SeqFold.tm_batch
 SeqFold.dg_batch
 SeqFold.fold_batch
 ```
+
+```@docs
+SeqFold.get_conditions
+SeqFold.get_overhangs
+SeqFold.get_temp
+SeqFold.get_molecule
+SeqFold.get_salt
+SeqFold.set_temp!
+SeqFold.set_molecule!
+SeqFold.set_salt!
+```

@@ -1,6 +1,3 @@
-# Compact base-pair lookup tables for hot DP paths.
-# Tables store (ΔH, ΔS) indexed by four base codes (A=1,C=2,G=3,T/U=4,dot=0)
-# in the order used by SeqFold pair keys: `XY/ZW` -> (X, Y, Z, W).
 
 @inline function _base4(c::AbstractChar)::Int
     if c == 'A'
@@ -28,7 +25,6 @@ function _make_bp_lookup(table::Dict{String,Tuple{Float64,Float64}})
         length(k) == 5 || continue
         k[3] == '/' || continue
         c1 = _base4(k[1]); c2 = _base4(k[2]); c3 = _base4(k[4]); c4 = _base4(k[5])
-        # skip keys with unexpected characters (e.g. init / reverse-symbol aliases)
         ((c1 == 0 && k[1] != '.') || (c2 == 0 && k[2] != '.') ||
          (c3 == 0 && k[4] != '.') || (c4 == 0 && k[5] != '.')) && continue
         idx = (((c1 * 5 + c2) * 5 + c3) * 5 + c4) + 1
@@ -51,9 +47,6 @@ const RNA_TMM_LUT = _make_bp_lookup(RNA_ENERGIES.TERMINAL_MM)
 const RNA_IMM_LUT = _make_bp_lookup(RNA_ENERGIES.INTERNAL_MM)
 const RNA_DE_LUT = _make_bp_lookup(RNA_ENERGIES.DE)
 
-# Encoded hairpin-loop tables.  Keys are short DNA/RNA strings; encoding them
-# into per-length dense arrays avoids SubString allocation and string hashing in
-# the hairpin hot path.
 struct HairpinLUT
     dh::Vector{Vector{Float64}}
     ds::Vector{Vector{Float64}}

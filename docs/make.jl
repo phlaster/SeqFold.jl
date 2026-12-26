@@ -20,7 +20,7 @@ makedocs(;
         "Sequence Folding" => "fold.md",
         "Batch API" => "batch.md",
         "Other Functions" => "utils.md",
-        "API contracts" => "api_contracts.md",
+        "Scope and limitations" => "scope.md",
         "Validation and gold baseline" => "validation.md",
         "Comparison with seqfold" => "comparison.md",
         "Calling from other languages" => "juliacall.md",

@@ -20,27 +20,9 @@ SeqFold.jl is validated against published primary sources, independently of
 
 The current datasets, metrics and regression floors are in
 [`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md)
-and [Validation and gold baseline](validation.md); details are on
-[Melting Temperature](tm.md) and [Sequence Folding](fold.md).
-
-## Tm accuracy (experimental gold)
-
-Absolute `Tm` prediction errors against experimental ground truth (source data
-and regression bounds are in `test/gold/BASELINE.md`):
-
-| Dataset | n | bias (°C) | MAE (°C) | RMSE (°C) | max \|err\| (°C) |
-|---|---:|---:|---:|---:|---:|
-| Owczarzy 2008 (Tables 1, S1, 4) | 1270 | +1.06 | 1.58 | 2.01 | 6.00 |
-| Owczarzy 2004 (Table 2) | 460 | +1.03 | 1.66 | 2.18 | 6.30 |
-| Bommarito 2000 overhang/core | 38 | -0.97 | 1.41 | 1.91 | 4.10 |
-
-`seqfold` 0.10.2 exposes only a `pcr` boolean for `Tm` and has no buffer
-condition controls, so it cannot be evaluated under the Owczarzy/Bommarito
-conditions; no `seqfold` accuracy series is overlaid on these ground-truth
-histograms. Histograms show SeqFold prediction error (`pred - experimental`)
-with vertical median lines and per-panel bias/MAE/RMSE:
-
-![Tm prediction error distribution](assets/tm_error_histogram.png)
+and [Validation and gold baseline](validation.md), including Tm gold accuracy
+and error distribution; details are on [Melting Temperature](tm.md) and
+[Sequence Folding](fold.md).
 
 ## Structural accuracy (ArchiveII)
 
@@ -91,7 +73,9 @@ measured length and for `fold` from 5 nt upward; 0.10.2 is the closest
 competitor. Against 0.4.0, 0.9.0 `fold` is ~19.1× faster at 80 nt
 (0.819 ms vs 15.60 ms) and ~28.1× faster at 160 nt (8.27 ms vs 232.74 ms);
 `tm` at 160 nt is ~20.4× faster (0.000360 ms vs 0.00734 ms). Benchmark
-protocols and optimization results are in `test/benchmarks/`.
+protocols and optimization results are in `test/benchmarks/`; additional
+diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)
+and [batch scaling](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/batch_scaling.md).
 
 ## Implementation differences
 

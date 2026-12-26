@@ -103,6 +103,11 @@ dg
 ## Public names
 ```@docs
 SeqFold.FoldElement
+SeqFold.FoldElementKind
+SeqFold.get_energy
+SeqFold.get_kind
+SeqFold.get_pairs
+SeqFold.get_detail
 SeqFold.dg_cache
 ```
 ## Structural validation (ArchiveII)

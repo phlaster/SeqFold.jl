@@ -93,6 +93,13 @@ MeltingConditions
 ## Public names
 ```@docs
 SeqFold.tm_cache
+SeqFold.get_seq1_conc
+SeqFold.get_seq2_conc
+SeqFold.get_na
+SeqFold.get_k
+SeqFold.get_tris
+SeqFold.get_mg
+SeqFold.get_dntps
 ```
 ## Validation against experimental Tm data
 

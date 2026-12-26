@@ -1,4 +1,3 @@
-# Batch API: reusable workspaces and mutating batch functions.
 
 """
     AbstractBatchWorkspace
@@ -18,6 +17,10 @@ conditions-dependent salt/concentration cache built once from `conditions` and
 optional override `kwargs...`, and whether paired calls use terminal dangling-end
 parameters (`overhangs = true`, see [`tm`](@ref)). The workspace is not
 thread-safe for concurrent external calls.
+
+# Throws
+- `ArgumentError`, `DomainError`, `MethodError` for invalid conditions/preset/
+  overrides, as documented for [`MeltingConditions`](@ref) and [`tm`](@ref).
 """
 struct TmWorkspace <: AbstractBatchWorkspace
     conditions::MeltingConditions
@@ -57,6 +60,10 @@ folding calculations. It caches `FoldThermoContext` LUTs per molecule type
 [`fold`](@ref)/[`dg`](@ref) (`50`–`1100`, or `nothing` for the 1 M NaCl
 reference); explicit salt with `molecule = :rna` throws `ArgumentError`. The
 workspace is not thread-safe for concurrent external calls.
+
+# Throws
+- `ArgumentError`: invalid `temp`, `molecule`, or `salt` (including explicit
+  salt on `molecule = :rna`).
 """
 mutable struct FoldWorkspace <: AbstractBatchWorkspace
     temp::Float64
@@ -296,6 +303,11 @@ numeric `out` computes `dg_batch` values while an
 `AbstractVector{<:AbstractVector{FoldElement}}` computes `fold_batch` results.
 `ntasks` defaults to 1; integer values must not exceed `Threads.nthreads()`,
 and `:half`/`:all` (or strings) select available workers.
+
+# Throws
+- `ArgumentError`: invalid `ntasks`, non-string batch element, invalid sequence/
+  conditions, or `overhangs=true` with the single-sequence `TmWorkspace` call.
+- `DimensionMismatch`: output or paired input vector length mismatch.
 """
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
                 seqs::AbstractVector{<:AbstractString}; ntasks = 1)
@@ -362,7 +374,6 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     return out
 end
 
-# Iterable fallbacks (e.g. Python lists through juliacall, or R/Python scalar strings)
 batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seqs; ntasks = 1) =
     batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
 batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) =
@@ -391,6 +402,10 @@ Compute `tm` for each sequence (or pairwise for equal-length `seq1s`/`seq2s`)
 using one temporary [`TmWorkspace`](@ref). Results preserve input order.
 `overhangs = true` enables terminal dangling-end parameters for the paired form
 (see [`tm`](@ref)); the single-sequence form rejects it with `ArgumentError`.
+
+# Throws
+- `ArgumentError`, `DimensionMismatch` for invalid sequences/condition overrides/
+  overhangs alignment/input lengths; `ArgumentError` for invalid `ntasks`.
 """
 function tm_batch(seqs::AbstractVector{<:AbstractString};
                   conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
@@ -412,6 +427,11 @@ end
 
 Compute `dg` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Results preserve input order. `salt` has the same semantics as in [`dg`](@ref).
+
+# Throws
+- `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
+  RNA salt), non-string elements or `ntasks`; `DimensionMismatch` for output
+  length mismatch.
 """
 function dg_batch(seqs::AbstractVector{<:AbstractString};
                   temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
@@ -429,6 +449,11 @@ end
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Results preserve input order. `salt` has the same semantics as in [`fold`](@ref).
+
+# Throws
+- `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
+  RNA salt), non-string elements or `ntasks`; `DimensionMismatch` for output
+  length mismatch.
 """
 function fold_batch(seqs::AbstractVector{<:AbstractString};
                     temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)

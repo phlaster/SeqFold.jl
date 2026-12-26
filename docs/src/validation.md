@@ -59,6 +59,26 @@ Checks and extracted tables:
 - **Layer 3 — structure.** Sensitivity / PPV / F1 on the ArchiveII benchmark at
   three scales, on [Sequence Folding](fold.md).
 
+## Layer 2 — Tm accuracy (experimental gold)
+
+Absolute `Tm` prediction errors against experimental ground truth (source data
+and regression bounds are in `test/gold/BASELINE.md`):
+
+| Dataset | n | bias (°C) | MAE (°C) | RMSE (°C) | max \|err\| (°C) |
+|---|---:|---:|---:|---:|---:|
+| Owczarzy 2008 (Tables 1, S1, 4) | 1270 | +1.06 | 1.58 | 2.01 | 6.00 |
+| Owczarzy 2004 (Table 2) | 460 | +1.03 | 1.66 | 2.18 | 6.30 |
+| Bommarito 2000 overhang/core | 38 | -0.97 | 1.41 | 1.91 | 4.10 |
+
+`seqfold` 0.10.2 exposes only a `pcr` boolean for `Tm` and has no buffer
+condition controls, so it cannot be evaluated under the Owczarzy/Bommarito
+conditions; no `seqfold` accuracy series is overlaid on these ground-truth
+histograms. Histograms show SeqFold prediction error (`pred - experimental`)
+with vertical median lines and per-panel bias/MAE/RMSE:
+
+![Tm prediction error distribution](assets/tm_error_histogram.png)
+
+
 ## Reproducing the checks
 
 `Pkg.test()` runs the routine gold checks (Layer 1 constants, Layer 2 Tm
@@ -83,7 +103,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
-Current baseline: `Gold parameter constants 24/24`, `Aqua.jl 11/11`,
+Current baseline: `Gold parameter constants 32/32`, `Aqua.jl 11/11`,
 `JET.jl 1/1`, remaining package test suites pass. The check scripts and
 extracted data live under
 [`test/gold/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold).

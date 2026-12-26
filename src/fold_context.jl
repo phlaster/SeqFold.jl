@@ -1,4 +1,3 @@
-# Folding context: shared thermo context, per-sequence scratch/metadata and energy helpers.
 
 struct FoldThermoContext
     temp::Float64

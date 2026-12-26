@@ -104,6 +104,10 @@ julia> s2 == SeqFold.FoldElement(-3.2, SeqFold.HAIRPIN, [(2, 7)])
 true
 ```
 
+# Notes
+Constructors do not validate pair indices or `detail`; use the documented
+getters and `isvalid(st)` to inspect an element.
+
 # See also
 
 [`fold`](@ref), [`dg`](@ref), [`dot_bracket`](@ref)
@@ -220,13 +224,11 @@ function Base.show(io::IO, st::FoldElement)
 end
 
 
-# Compact isbits internal DP cell: energy plus transition metadata. Branch
-# pair lists live in a shared arena (`DPStore`) so every cell remains pointer-free.
 struct DPState
     energy::Float64
     detail::NTuple{2, Int32}
-    a::Int32   # next_i for simple transitions, branch_off for BIFURCATION
-    b::Int32   # next_j for simple transitions, branch_len for BIFURCATION
+    a::Int32
+    b::Int32
     kind::FoldElementKind
 end
 
@@ -317,6 +319,12 @@ the four dNTPs as a single ligand pool with total concentration and one
 association constant (`ka = 3·10⁴ M⁻¹`). Standard PCR uses 0.2 mM of *each*
 dNTP, i.e. `dNTPs = 0.8` mM total — the value in the `:pcr` preset.
 
+# Throws
+- `DomainError`: any concentration is negative.
+- `ArgumentError`: both strand concentrations are zero, no cations are present,
+  or an unknown override keyword is given.
+- `MethodError`: unknown preset name.
+
 ## Examples
 ```jldoctest
 julia> MeltingConditions(:pcr)
@@ -402,9 +410,7 @@ struct MeltingConditions
 end
 
 MeltingConditions(s::Symbol) = MeltingConditions(Val(s))
-# String form ("pcr"/"std"), so juliacall/JuliaCall callers can pass plain strings.
 MeltingConditions(s::AbstractString) = MeltingConditions(Symbol(s))
-# Preset with in-place overrides, e.g. MeltingConditions(:std; Na=100)
 MeltingConditions(s::Union{Symbol, AbstractString}; kwargs...) =
     MeltingConditions(MeltingConditions(s); kwargs...)
 MeltingConditions(::Val{:pcr}) = PCR_CONDITIONS
@@ -453,7 +459,7 @@ const PCR_CONDITIONS = MeltingConditions(
     K = 50.0,
     Tris = 2.0,
     Mg = 1.5,
-    dNTPs = 0.8  # total dNTP: 0.2 mM of each dATP/dTTP/dGTP/dCTP
+    dNTPs = 0.8
 )
 
 const STD_CONDITIONS = MeltingConditions(
@@ -492,7 +498,6 @@ function Base.show(io::IO, mc::MeltingConditions)
 end
 
 function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
-    # Check if it matches a known preset
     if mc == PCR_CONDITIONS
         print(io, "MeltingConditions (PCR preset)\n")
         print(io, "  • NEB PCR buffer conditions for Taq DNA Polymerase\n")
@@ -513,7 +518,6 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
         print(io, "  • seq1 concentration: ", round(get_seq1_conc(mc), digits=1), " nM\n")
         print(io, "  • seq2 concentration: ", round(get_seq2_conc(mc), digits=1), " nM")
         
-        # Only show non-zero cations with NEB context where appropriate
         if get_na(mc) > 0 
             print(io, "\n  • Na⁺: ", round(get_na(mc), digits=1), " mM")
             if isapprox(get_na(mc), 50.0, atol=0.1)

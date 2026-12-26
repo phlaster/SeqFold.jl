@@ -190,8 +190,6 @@ const DNA_DE = BpEnergy((
     ".T/TA" => (-3.8, -12.6),
 ))
 
-# the energies are the same for each loop stack in the
-# reverse complementary direction
 for k in collect(keys(DNA_NN))
     rev_k = reverse(k)
     if !haskey(DNA_NN, rev_k)

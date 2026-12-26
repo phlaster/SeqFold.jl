@@ -110,6 +110,10 @@ julia> SeqFold.complement('C')
 'G': ASCII/Unicode U+0047 (category Lu: Letter, uppercase)
 ```
 
+# Throws
+- `ErrorException`: input contains characters occupying more than one code unit
+  (non-ASCII).
+
 # See also
 [`SeqFold.revcomp`](@ref)
 """
@@ -167,6 +171,10 @@ julia> SeqFold.revcomp("XYZ")
 julia> SeqFold.revcomp('C')
 'G': ASCII/Unicode U+0047 (category Lu: Letter, uppercase)
 ```
+
+# Throws
+- `ErrorException`: input contains characters occupying more than one code unit
+  (non-ASCII).
 
 # See also
 [`SeqFold.complement`](@ref)

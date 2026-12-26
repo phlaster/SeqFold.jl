@@ -490,6 +490,17 @@ concentration term uses `seq1_conc` only, following the Biopython `Tm_NN`
 `selfcomp` convention. A single mismatch breaks the symmetry, so nearly
 self-complementary sequences are instead treated as ordinary mismatch duplexes.
 
+# Throws
+- `ArgumentError`: invalid/too-short DNA sequence, invalid condition override,
+  or invalid terminal-gap alignment with `overhangs=true`.
+- `DimensionMismatch`: pair sequences have different raw lengths (including
+  `overhangs=true`; align with terminal `.` gaps of equal string length).
+- `TypeError`: non-`Bool` `overhangs` keyword.
+- `ErrorException`: non-ASCII input to the single-sequence `tm(seq)` form;
+  pair forms report `ArgumentError` for invalid characters.
+- `DomainError`/`ArgumentError`: invalid `MeltingConditions` values;
+  unknown presets throw `MethodError`.
+
 # See also
 [`MeltingConditions`](@ref)
 """
@@ -553,8 +564,6 @@ function tm(seq::AbstractString; conditions=:pcr, kwargs...)
     return _tm_with_conditions_single(seq, _prepare_tm_conditions(cond))
 end
 
-# True iff the duplex `seq1`/`seq2` is self-complementary, i.e. `seq1 == reverse(seq2)`
-# (the two strands carry the same 5'->3' sequence). Allocation-free, O(n).
 function _is_self_complementary(seq1::AbstractString, seq2::AbstractString)::Bool
     n = length(seq1)
     @inbounds for k in 1:n
@@ -616,6 +625,10 @@ The function uses dynamic programming to build a cache of Tm values for all subs
 The algorithm has `O(n²)` time and space complexity, where `n` is the sequence length.
 This approach avoids redundant calculations when multiple Tm values for different subsequences are needed.
 
+# Throws
+- `ArgumentError`, `DimensionMismatch`, `TypeError`, `MethodError`, and
+  condition errors as documented for [`tm`](@ref).
+
 # See also
 [`tm`](@ref), [`SeqFold.gc_cache`](@ref), [`SeqFold.dg_cache`](@ref)
 """
@@ -625,8 +638,6 @@ function tm_cache(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, o
     overhangs && return _tm_cache_overhang(seq1, seq2, cond)
     seq1, seq2, n, _ = _parse_input(seq1, seq2)
 
-    # selfcomp[i, j]: subsequence seq1[i:j] == reverse(seq2[i:j]); DP over length,
-    # O(n^2) time and space, matching the cache construction below.
     selfcomp = falses(n, n)
     @inbounds for L in 1:n
         for i in 1:(n - L + 1)
@@ -785,20 +796,16 @@ function _calc_tm(
     selfcomp::Bool=false
     )::Float64
 
-    # salt correction for deltaS
-    # copied-pasted from Bio.SeqUtils' use of a decision tree by:
     # Owczarzy et al. (2008), Biochemistry 4 7: 5336-5353
     Mon = get_na(cond) + get_k(cond) + get_tris(cond) / 2.0
-    mg = get_mg(cond) * 1e-3 # Lowercase ions (mg, mon, dntps) are molar
+    mg = get_mg(cond) * 1e-3
     mon = Mon * 1e-3
     
-    # coefficients to a multi-variate from the paper
     a, b, c, d, e, f, g = 3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31
     
     if get_dntps(cond) > 0.0
         dntps = get_dntps(cond) * 1e-3
-        ka = 3e4 # Dissociation constant for Mg:dNTP
-        # Free Mg2+ calculation:
+        ka = 3e4
         mg = (-(ka * dntps - ka * mg + 1.0) + sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
     end
     
@@ -809,7 +816,6 @@ function _calc_tm(
         corr = (4.29 * gc - 3.95) * 1e-5 * log(mon) + 9.4e-6 * log(mon)^2
     else
         if isapprox(mon, 0.0, atol=1e-7)
-            # Use defaults as if R is large
             corr = (
                 a
                 + b * log(mg)
@@ -836,9 +842,7 @@ function _calc_tm(
         end
     end
     
-    # tm with concentration consideration; for self-complementary duplexes the
     # two strands are one species, so only seq1_conc enters (Biopython
-    # `selfcomp` convention; fall back to seq2_conc if seq1_conc is zero)
     k = if selfcomp
         (get_seq1_conc(cond) > 0.0 ? get_seq1_conc(cond) : get_seq2_conc(cond)) * 1e-9 + 1e-15
     else
@@ -847,7 +851,6 @@ function _calc_tm(
     R_const = 1.9872
     inv_est = (ds + R_const * log(k)) / (dh * 1000.0)
 
-    # add in salt correction
     est = inv(inv_est + corr) - 273.15
     
     return round(max(est, -273.2), digits=1)

@@ -1,0 +1,14 @@
+operation,length,molecule,maxrss_bytes
+baseline,40,dna,320344064
+fold,40,dna,322052096
+dg,40,dna,317640704
+dg_cache,40,dna,317730816
+fold,160,dna,321384448
+dg,160,dna,317440000
+dg_cache,160,dna,317947904
+fold,40,rna,321048576
+dg,40,rna,318668800
+dg_cache,40,rna,322904064
+fold,160,rna,317685760
+dg,160,rna,326197248
+dg_cache,160,rna,326459392

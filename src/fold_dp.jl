@@ -1,4 +1,3 @@
-# Folding DP: iterative cache fill, multibranch and traceback.
 
 """Create caches for the w_cache and v_cache
 
@@ -60,15 +59,13 @@ function _cache(seq, temp; molecule=:auto, salt=nothing)
     end
     temp_K = temp + 273.15
 
-    # Accept :dna/:rna/:auto as Symbols (idiomatic Julia) or "dna"/"rna"/"auto"
-    # as Strings, so juliacall/JuliaCall callers can pass plain strings.
     mol = _normalize_molecule(molecule)
     is_dna = if mol === :dna
         true
     elseif mol === :rna
         false
     else
-        nothing  # auto-detect from the alphabet: T -> DNA, U -> RNA, A/C/G only -> RNA
+        nothing
     end
     seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 
@@ -281,7 +278,6 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         return v_cache[i][j]
     end
 
-    # --- Energy E1: Hairpin Loop ---
     e1_energy = _hairpin(seq, i, j, temp, emap)
     if j - i == 4
         e1 = DPState(e1_energy, HAIRPIN, (_pair_detail_code(s, i, i + 1, j, j - 1), 0))
@@ -290,7 +286,6 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         return v_cache[i][j]
     end
 
-    # --- Energy E2: Stacking/Bulge/Interior Loop ---
     is_rna = emap === RNA_ENERGIES
     nn_lut = is_rna ? RNA_NN_LUT : DNA_NN_LUT
     pair_left_idx = _bp_index(bi, Int(code[i + 1]), bj, Int(code[j - 1]))
@@ -304,10 +299,6 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
              searchsortedlast(seq.pos[2], j - 1),
              searchsortedlast(seq.pos[3], j - 1),
              searchsortedlast(seq.pos[4], j - 1))
-    # E2: stack / bulge / internal loop candidates.
-    # Treat the first i1 (stack or right bulge) separately so the remaining
-    # loop has bulge_left=true.  Within each i1, j1=j-1 is the last sorted
-    # candidate, so process it after earlier j1 values to preserve tie order.
     if i + 1 <= j - 3
         i1 = i + 1
         bi1 = Int(code[i1])
@@ -392,7 +383,6 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         best12_e = best_e2_e
     end
 
-    # --- Energy E3: Multibranch Loop ---
     if !isolated_outer || i == 1 || j == n
         branches_buf = _acquire_branch_buf!(seq.scratch)
         best_e3_e = Inf
@@ -817,14 +807,12 @@ function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
     while true
         s_v = v_cache[i][j]
 
-        # --- Handle Multibranch Structures ---
         if _dp_has_branches(s_w)
             s_v = s_w
         end
 
         push!(structs, FoldElement(get_energy(s_v), get_kind(s_v), [(i, j)], _dp_detail_int(s_v)))
 
-        # --- Case 1: Multibranch ---
         if _dp_has_branches(s_v)
             e_sum = 0.0
             structs = _trackback_energy(structs)
@@ -847,13 +835,11 @@ function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
             return vcat(structs, branches)
         end
 
-        # --- Case 2: Single DP transition (Stack, Bulge, etc.) ---
         if get_kind(s_v) !== BIFURCATION && _dp_a(s_v) != 0
             i, j = Int(_dp_a(s_v)), Int(_dp_b(s_v))
             continue
         end
 
-        # --- Case 3: Hairpin (End of structure) ---
         return _trackback_energy(structs)
     end
 end

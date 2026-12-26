@@ -1,4 +1,3 @@
-# Folding energy functions: stacks, hairpins, bulges and internal loops.
 
 """
 Get the free energy for a stack.
@@ -221,7 +220,6 @@ Returns:
     Float64: The free energy increment from the hairpin structure.
 """
 function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
-    # --- Length Check ---
     if j - i < 4
         return Inf
     end
@@ -231,13 +229,10 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
     bj = Int(@inbounds code[j])
     hairpin_len = j - i - 1
 
-    # --- Terminal Pair Check ---
     if @inbounds(_comp_code(bi)) != bj
-        # not known terminal pair, nothing to close "hairpin"
         throw(ErrorException("Hairpin terminal pair does not match complement rules."))
     end
 
-    # --- Special tabulated hairpin loop (total loop stability) ---
     if emap === DNA_ENERGIES
         found, d_h, d_s = _lookup_hairpin(DNA_SPECIAL_HAIRPIN_LUT, code, i, j)
         found && return _d_g(d_h, d_s, temp)
@@ -248,7 +243,6 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
 
     is_rna = emap === RNA_ENERGIES
 
-    # --- Initialize Energy ---
     d_g::Float64 = 0.0
 
     if emap === DNA_ENERGIES
@@ -259,18 +253,15 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
         found && (d_g = _d_g(d_h, d_s, temp))
     end
 
-    # --- Size-Based Penalty ---
     if 1 <= hairpin_len <= 30
         d_h, d_s = emap.HAIRPIN_LOOPS[hairpin_len]
         d_g += _d_g(d_h, d_s, temp)
     else
-        # Access the 30th element of the tuple for extrapolation
         d_h, d_s = emap.HAIRPIN_LOOPS[30]
         d_g_inc = _d_g(d_h, d_s, temp)
         d_g += _j_s(hairpin_len, 30, d_g_inc, temp, is_rna ? 1.75 : 2.44)
     end
 
-    # Add penalty if loop is long enough (> 3 unpaired bases) and pair exists
     if hairpin_len > 3
         pair_idx = _bp_index(bi, Int(@inbounds code[i + 1]), bj, Int(@inbounds code[j - 1]))
         tmm = _terminal_mm_energy(seq, pair_idx, temp, emap)
@@ -319,7 +310,6 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
         end
     else
         # --- Special AT Closing Penalty (SantaLucia 2004, DNA) ---
-        # Add penalty if loop length is exactly 3 and closing pair involves 'A'
         if hairpin_len == 3 && (bi == 1 || bj == 1)
             d_g += 0.5 # kcal/mol
         end
@@ -349,22 +339,18 @@ Returns:
     Float64: The increment in free energy from the bulge.
 """
 function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
-    # --- Calculate Bulge Loop Length ---
     loop_len = max(i1 - i - 1, j - j1 - 1)
     if loop_len <= 0
        throw(ErrorException("Bulge loop length must be positive."))
     end
 
-    # --- Initialize Energy ---
     d_g = 0.0
     is_rna = emap === RNA_ENERGIES
 
-    # add penalty based on size
     if 1 <= loop_len <= 30
         d_h, d_s = emap.BULGE_LOOPS[loop_len]
         d_g = _d_g(d_h, d_s, temp)
     else
-        # it's too large for pre-calculated list, extrapolate
         d_h, d_s = emap.BULGE_LOOPS[30]
         d_g = _d_g(d_h, d_s, temp)
         d_g = _j_s(loop_len, 30, d_g, temp, is_rna ? 1.75 : 2.44)
@@ -402,7 +388,6 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
     if is_rna
         if loop_len > 1
             # NNDB Turner 2004: bulges of 2+ nt carry the terminal AU/GU
-            # end penalty on each flanking helix end; single-nt bulges do not.
             for (a, b) in ((seq[i], seq[j]), (seq[i1], seq[j1]))
                 if (a == 'A' && b == 'U') || (a == 'U' && b == 'A') ||
                    (a == 'G' && b == 'U') || (a == 'U' && b == 'G')
@@ -412,7 +397,6 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
             end
         end
     elseif any(k->(seq[k]=='A'), (i, i1, j, j1))
-        # Legacy DNA AT terminal-bond penalty.
         d_g += 0.5
     end
     return d_g
@@ -538,8 +522,7 @@ function _internal_loop_rna_code(code::Vector{UInt8}, ctx::FoldThermoContext, i,
         dh = @inbounds RNA_INT21_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 2 && loop_right == 1
-        # Rotate the 2x1 loop 180 degrees to match the 1x2 table layout.
-        q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
+            q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
         q2 = _rna_pair_idx_code(Int(code[j]), Int(code[i]))
         x = Int(code[j - 1]) - 1
         y = Int(code[i + 2]) - 1
@@ -607,12 +590,10 @@ function _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right
 end
 
 function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
-    # --- Calculate Loop Sizes ---
     loop_left = i1 - i - 1
     loop_right = j - j1 - 1
     loop_len = loop_left + loop_right
 
-    # --- Validate Loop Sizes ---
     if loop_left < 1 || loop_right < 1
         throw(ErrorException("Internal loop sides must each have at least one unpaired base."))
     end
@@ -621,44 +602,35 @@ function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
         return _internal_loop_rna(seq, i, i1, j, j1, temp, emap, loop_left, loop_right)
     end
 
-    # --- Special Case: Single Base Mismatch (1x1 Internal Loop) ---
     if loop_left == 1 && loop_right == 1
-        # single bp mismatch, sum up the two single mismatch pairs
         mm_left = _stack(seq, i, i1, j, j1, temp, emap)
         mm_right = _stack(seq, i1 - 1, i1, j1 + 1, j1, temp, emap)
         return mm_left + mm_right
     end
 
-    # --- Initialize Energy ---
     d_g::Float64 = 0.0
 
     if 1 <= loop_len <= 30
         d_h, d_s = emap.INTERNAL_LOOPS[loop_len]
         d_g = _d_g(d_h, d_s, temp)
     else
-        # Access the 30th element of the tuple for extrapolation
         d_h, d_s = emap.INTERNAL_LOOPS[30]
         d_g_base = _d_g(d_h, d_s, temp)
         d_g = _j_s(loop_len, 30, d_g_base, temp)
     end
 
-    # --- Asymmetry Penalty ---
     loop_asymmetry = abs(loop_left - loop_right)
     d_g += 0.3 * loop_asymmetry # kcal/mol penalty per asymmetric base
 
-    # --- Terminal Mismatch Penalties ---
-    # Apply penalty based on the mismatching pairs on either side of the loop
     sd = seq isa SeqData ? seq : _seqdata(seq, _thermo_context(temp, emap))
     code = sd.code
 
-    # Left side
     pair_left_idx = _bp_index(Int(@inbounds code[i]), Int(@inbounds code[i + 1]),
                               Int(@inbounds code[j]), Int(@inbounds code[j - 1]))
     e_left = _terminal_mm_energy(sd, pair_left_idx, temp, emap)
     isnan(e_left) && _missing_terminal_mm_error(sd, i, i + 1, j, j - 1)
     d_g += e_left
 
-    # Right side
     pair_right_idx = _bp_index(Int(@inbounds code[i1 - 1]), Int(@inbounds code[i1]),
                                Int(@inbounds code[j1 + 1]), Int(@inbounds code[j1]))
     e_right = _terminal_mm_energy(sd, pair_right_idx, temp, emap)

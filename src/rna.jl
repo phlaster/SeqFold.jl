@@ -2,7 +2,6 @@
 # Source: NNDB turner_2004_internal_loop_dg/dh.txt.
 const RNA_INTERNAL_ASYMMETRY = (3.2, 8.4)
 const RNA_INTERNAL_AU_GU_CLOSURE = (5.0, 13.9)
-# Terminal mismatch parameters for internal loops, keyed by oriented mismatch pair.
 const RNA_INTERNAL_MM_AG = (-3.4, -8.4)
 const RNA_INTERNAL_MM_GA = (-7.6, -21.3)
 const RNA_INTERNAL_MM_GG = (2.8, 12.9)
@@ -783,8 +782,6 @@ const RNA_HAIRPIN_LOOPS = LoopEnergy((
 ))
 
 
-# the energies are the same for each loop stack in the
-# reverse complementary direction
 for k in collect(keys(RNA_NN))
     rev_k = reverse(k)
     RNA_NN[rev_k] = RNA_NN[k]
@@ -829,7 +826,6 @@ const RNA_MULTIBRANCH_STRAIN = (27.1, 77.3)
 
 # NNDB Turner 2004 mismatch-mediated coaxial stacking (Mathews et al. 2004;
 # Lu et al. 2006): ΔG°37 and ΔH converted to ΔH/ΔS. Flush coaxial stacking and
-# the continuous-backbone mismatch stack reuse the helical NN and terminal
 # mismatch tables, respectively.
 const RNA_BULGE_SPECIAL_C = (0.0, (0.0 + 0.9) * 1000 / 310.15)
 

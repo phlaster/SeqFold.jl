@@ -44,6 +44,11 @@ The salt correction is applied per canonical stacked base-pair step; loops,
 bulges, hairpins and multibranch penalties are not directly corrected. See
 `docs/src/fold.md` for the model and limitations.
 
+# Throws
+- `ArgumentError`: invalid or too-short sequence, `temp` outside `[-50, 150]` °C,
+  invalid `molecule`, invalid `salt`, or explicit `salt` with RNA.
+- `TypeError`: `molecule` is neither a `Symbol` nor a `String`.
+
 # Examples
 ```jldoctest
 julia> fold("CCAACCGGTTGG")
@@ -97,6 +102,10 @@ cannot form a hairpin and give `dg == -Inf`.
 # Returns
 - `ΔG::Float64` – the total free energy of the predicted structure,
   rounded to two decimal places.
+
+# Throws
+- `ArgumentError`, `TypeError` for invalid sequence/temperature/molecule/salt
+  combinations, same as [`fold`](@ref).
 
 # Examples
 ```jldoctest
@@ -160,6 +169,10 @@ for various subsequences without redundant computations.
 A `Matrix{Float64}` where element `[i, j]` contains the free energy (in kcal/mol) of the subsequence 
 from position `i` to position `j`, inclusive. Elements where `j < i` contain `NaN` as they represent 
 invalid ranges, and single-nucleotide subsequences also have `NaN` as they don't have meaningful energy values.
+
+# Throws
+- `ArgumentError`, `TypeError` for invalid sequence/temperature/molecule/salt
+  combinations, same as [`fold`](@ref).
 
 # Examples
 ```jldoctest
