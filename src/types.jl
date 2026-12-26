@@ -309,20 +309,18 @@ end
     return _rowbase(n, i) + (j - i + 1)
 end
 @inline Base.getindex(c::DPCache, i::Int) = DPRow(c, i, _rowbase(c.n, i))
-@inline function Base.getindex(r::DPRow, j::Int)
-    @inbounds begin
-        return r.cache.cells[r.base + j - r.i + 1]
-    end
+Base.@propagate_inbounds function Base.getindex(r::DPRow, j::Int)
+    return r.cache.cells[r.base + j - r.i + 1]
 end
-@inline function Base.setindex!(r::DPRow, v::DPState, j::Int)
-    @inbounds begin
-        r.cache.cells[r.base + j - r.i + 1] = v
-    end
+Base.@propagate_inbounds function Base.setindex!(r::DPRow, v::DPState, j::Int)
+    r.cache.cells[r.base + j - r.i + 1] = v
     return v
 end
-@inline Base.getindex(c::DPCache, i::Int, j::Int) = @inbounds c.cells[_tri_index(c.n, i, j)]
-@inline function Base.setindex!(c::DPCache, v::DPState, i::Int, j::Int)
-    @inbounds c.cells[_tri_index(c.n, i, j)] = v
+Base.@propagate_inbounds function Base.getindex(c::DPCache, i::Int, j::Int)
+    return c.cells[_tri_index(c.n, i, j)]
+end
+Base.@propagate_inbounds function Base.setindex!(c::DPCache, v::DPState, i::Int, j::Int)
+    c.cells[_tri_index(c.n, i, j)] = v
     return v
 end
 Base.size(c::DPCache) = (c.n, c.n)

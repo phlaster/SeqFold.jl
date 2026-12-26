@@ -318,48 +318,41 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
              searchsortedlast(seq.pos[2], j - 1),
              searchsortedlast(seq.pos[3], j - 1),
              searchsortedlast(seq.pos[4], j - 1))
-    if i + 1 <= j - 3
-        i1 = i + 1
-        bi1 = Int(code[i1])
-        pos = seq.pos[Int(_comp_code(bi1))]
-        kend = @inbounds kends[Int(_comp_code(bi1))]
-        valid_bulge = false
-        if kend >= 1
-            @inbounds begin
-                valid_bulge = pos[kend] >= i1 + 4
-            end
-        end
-        if valid_bulge
-            kstart = searchsortedfirst(pos, i1 + 4)
-            @inbounds begin
+    @inbounds begin
+        if i + 1 <= j - 3
+            i1 = i + 1
+            bi1 = Int(code[i1])
+            pos = seq.pos[Int(_comp_code(bi1))]
+            kend = kends[Int(_comp_code(bi1))]
+            valid_bulge = kend >= 1 && pos[kend] >= i1 + 4
+            if valid_bulge
+                kstart = searchsortedfirst(pos, i1 + 4)
                 has_end = pos[kend] == j - 1
-            end
-            last = kend - (has_end ? 1 : 0)
-            @inbounds for kk in kstart:last
-                j1 = pos[kk]
-                e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-                kind = 4
-                e2_test_energy += get_energy(v_cells[_rowbase(n, i1) + j1 - i1 + 1])
-                if e2_test_energy < best_e2_e
-                    best_e2_e = e2_test_energy
-                    best_kind = kind
-                    best_i1 = i1
-                    best_j1 = j1
-                end
-            end
-            if has_end
-                j1 = j - 1
-                e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
-                @inbounds begin
+                last = kend - (has_end ? 1 : 0)
+                for kk in kstart:last
+                    j1 = pos[kk]
+                    e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
+                    kind = 4
                     e2_test_energy += get_energy(v_cells[_rowbase(n, i1) + j1 - i1 + 1])
+                    if e2_test_energy < best_e2_e
+                        best_e2_e = e2_test_energy
+                        best_kind = kind
+                        best_i1 = i1
+                        best_j1 = j1
+                    end
                 end
-                salt_dg = seq.ctx.salt_dg_step
-                salt_dg != 0.0 && (e2_test_energy += salt_dg)
-                if e2_test_energy < best_e2_e
-                    best_e2_e = e2_test_energy
-                    best_kind = 1
-                    best_i1 = i1
-                    best_j1 = j1
+                if has_end
+                    j1 = j - 1
+                    e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
+                    e2_test_energy += get_energy(v_cells[_rowbase(n, i1) + j1 - i1 + 1])
+                    salt_dg = seq.ctx.salt_dg_step
+                    salt_dg != 0.0 && (e2_test_energy += salt_dg)
+                    if e2_test_energy < best_e2_e
+                        best_e2_e = e2_test_energy
+                        best_kind = 1
+                        best_i1 = i1
+                        best_j1 = j1
+                    end
                 end
             end
         end

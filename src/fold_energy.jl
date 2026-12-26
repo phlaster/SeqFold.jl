@@ -188,24 +188,21 @@ end
     code = seq.code
     n = length(code)
     if i1 > 2 && j1 < n - 1
-        b1 = b2 = b3 = b4 = 0
         @inbounds begin
             b1 = Int(code[i1 - 1])
             b2 = Int(code[i1])
             b3 = Int(code[j1 + 1])
             b4 = Int(code[j1])
-        end
-        if b1 != 0 && b2 != 0 && b3 != 0 && b4 != 0
-            ctx = seq.ctx
-            idx = _bp_index(b1, b2, b3, b4)
-            @inbounds begin
+            if b1 != 0 && b2 != 0 && b3 != 0 && b4 != 0
+                ctx = seq.ctx
+                idx = _bp_index(b1, b2, b3, b4)
                 e = ctx.nn_e[idx]
                 if isnan(e)
                     e = ctx.imm_e[idx]
                     isnan(e) && error("missing internal-mismatch energy entry")
                 end
+                return e
             end
-            return e
         end
     end
     return _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, seq.ctx.temp, seq.ctx.emap)
@@ -532,85 +529,79 @@ end
         i::Int, i1::Int, j::Int, j1::Int, temp::Float64, emap::Energies,
         loop_left::Int, loop_right::Int, p1::Int, q2::Int,
         outer_closure::Float64, outer_mm_other::Float64, outer_mm23::Float64)
-    if loop_left == 1 && loop_right == 1
-        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
-        x = Int(code[i + 1]) - 1
-        y = Int(code[j - 1]) - 1
-        idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
-        @inbounds begin
+    @inbounds begin
+        if loop_left == 1 && loop_right == 1
+            p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+            x = Int(code[i + 1]) - 1
+            y = Int(code[j - 1]) - 1
+            idx = (((p1 * 6 + p2) * 4 + x) * 4 + y) + 1
             dg = RNA_INT11_DG[idx] / 10.0
             dh = RNA_INT11_DH[idx] / 10.0
-        end
-        return _dg37_from_table(dg, dh, temp)
-    elseif loop_left == 1 && loop_right == 2
-        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
-        x = Int(code[i + 1]) - 1
-        y = Int(code[j - 1]) - 1
-        z = Int(code[j - 2]) - 1
-        idx = ((((p1 * 6 + p2) * 4 + x) * 4 + y) * 4 + z) + 1
-        @inbounds begin
+            return _dg37_from_table(dg, dh, temp)
+        elseif loop_left == 1 && loop_right == 2
+            p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+            x = Int(code[i + 1]) - 1
+            y = Int(code[j - 1]) - 1
+            z = Int(code[j - 2]) - 1
+            idx = ((((p1 * 6 + p2) * 4 + x) * 4 + y) * 4 + z) + 1
             dg = RNA_INT21_DG[idx] / 10.0
             dh = RNA_INT21_DH[idx] / 10.0
-        end
-        return _dg37_from_table(dg, dh, temp)
-    elseif loop_left == 2 && loop_right == 1
-        q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
-        x = Int(code[j - 1]) - 1
-        y = Int(code[i + 2]) - 1
-        z = Int(code[i + 1]) - 1
-        idx = ((((q1 * 6 + q2) * 4 + x) * 4 + y) * 4 + z) + 1
-        @inbounds begin
+            return _dg37_from_table(dg, dh, temp)
+        elseif loop_left == 2 && loop_right == 1
+            q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
+            x = Int(code[j - 1]) - 1
+            y = Int(code[i + 2]) - 1
+            z = Int(code[i + 1]) - 1
+            idx = ((((q1 * 6 + q2) * 4 + x) * 4 + y) * 4 + z) + 1
             dg = RNA_INT21_DG[idx] / 10.0
             dh = RNA_INT21_DH[idx] / 10.0
-        end
-        return _dg37_from_table(dg, dh, temp)
-    elseif loop_left == 2 && loop_right == 2
-        p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
-        x1 = Int(code[i + 1]) - 1
-        y1 = Int(code[i + 2]) - 1
-        x2 = Int(code[j - 1]) - 1
-        y2 = Int(code[j - 2]) - 1
-        idx = (((((p1 * 6 + p2) * 4 + x1) * 4 + y1) * 4 + x2) * 4 + y2) + 1
-        @inbounds begin
+            return _dg37_from_table(dg, dh, temp)
+        elseif loop_left == 2 && loop_right == 2
+            p2 = _rna_pair_idx_code(Int(code[i1]), Int(code[j1]))
+            x1 = Int(code[i + 1]) - 1
+            y1 = Int(code[i + 2]) - 1
+            x2 = Int(code[j - 1]) - 1
+            y2 = Int(code[j - 2]) - 1
+            idx = (((((p1 * 6 + p2) * 4 + x1) * 4 + y1) * 4 + x2) * 4 + y2) + 1
             dg = RNA_INT22_DG[idx] / 10.0
             dh = RNA_INT22_DH[idx] / 10.0
+            return _dg37_from_table(dg, dh, temp)
         end
-        return _dg37_from_table(dg, dh, temp)
-    end
 
-    loop_len = loop_left + loop_right
-    d_g = 0.0
-    if 1 <= loop_len <= 30
-        d_g += ctx.int_loop_e[loop_len]
-    else
-        d_g += _j_s(loop_len, 30, ctx.int_loop_e[30], temp, 1.75)
-    end
-
-    asym = abs(loop_left - loop_right)
-    if asym > 0
-        d_g += asym * ctx.asym_e
-    end
-
-    if outer_closure != 0.0
-        d_g += outer_closure
-    end
-    if _is_au_gu_code(Int(code[i1]), Int(code[j1]))
-        d_g += ctx.closure_e
-    end
-
-    if loop_left > 1 && loop_right > 1
-        is_2x3 = (loop_left == 2 && loop_right == 3) ||
-                 (loop_left == 3 && loop_right == 2)
-        if is_2x3
-            d_g += outer_mm23
-            d_g += _rna_mm_2x3_code(Int(code[j1]), Int(code[i1]),
-                                    Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
+        loop_len = loop_left + loop_right
+        d_g = 0.0
+        if 1 <= loop_len <= 30
+            d_g += ctx.int_loop_e[loop_len]
         else
-            d_g += outer_mm_other
-            d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
+            d_g += _j_s(loop_len, 30, ctx.int_loop_e[30], temp, 1.75)
         end
+
+        asym = abs(loop_left - loop_right)
+        if asym > 0
+            d_g += asym * ctx.asym_e
+        end
+
+        if outer_closure != 0.0
+            d_g += outer_closure
+        end
+        if _is_au_gu_code(Int(code[i1]), Int(code[j1]))
+            d_g += ctx.closure_e
+        end
+
+        if loop_left > 1 && loop_right > 1
+            is_2x3 = (loop_left == 2 && loop_right == 3) ||
+                     (loop_left == 3 && loop_right == 2)
+            if is_2x3
+                d_g += outer_mm23
+                d_g += _rna_mm_2x3_code(Int(code[j1]), Int(code[i1]),
+                                        Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
+            else
+                d_g += outer_mm_other
+                d_g += _rna_mm_other_code(Int(code[j1 + 1]), Int(code[i1 - 1]), ctx)
+            end
+        end
+        return d_g
     end
-    return d_g
 end
 
 function _internal_loop_rna_code(code::Vector{UInt8}, ctx::FoldThermoContext, i, i1, j, j1,
