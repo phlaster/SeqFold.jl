@@ -40,17 +40,17 @@ Routine 80-RNA floors: sensitivity/PPV/F1 ≥ 0.30; extended floors:
 
 ## Runtime
 
-Wall-clock median of three runs after warm-up (interpreter startup excluded;
+Wall-clock median of three warmed runs (interpreter startup excluded;
 single-machine order-of-magnitude measurements, not a reproducible benchmark):
 
 | Subset | SeqFold.jl | `seqfold` 0.10.2 |
 |---|---:|---:|
-| Routine 80-RNA | 0.26 s | 0.38 s |
-| Heavy 125-RNA | 2.74 s | 2.13 s |
-| Extended 234-RNA | 36.9 s | 23.7 s |
+| Routine 80-RNA | 0.132 s | 0.342 s |
+| Heavy 125-RNA | 1.174 s | 2.033 s |
+| Extended 234-RNA | 15.602 s | 21.769 s |
 
-SeqFold.jl is faster on the short subset and slower on heavy/extended; values
-depend on CPU and runtime versions.
+SeqFold.jl is faster than `seqfold` 0.10.2 on all three subsets. Values depend
+on CPU and runtime versions.
 
 ## Per-call microbenchmark
 
@@ -70,18 +70,39 @@ competitor.
 
 | Comparison | Length | Result |
 |---|---:|---|
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 80 nt | 19.1× faster (0.819 ms vs 15.60 ms) |
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 160 nt | 28.1× faster (8.27 ms vs 232.74 ms) |
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `tm` | 160 nt | 20.4× faster (0.000360 ms vs 0.00734 ms) |
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 80 nt | 23.1× faster (0.674 ms vs 15.60 ms) |
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 160 nt | 37.2× faster (6.26 ms vs 232.74 ms) |
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `tm` | 160 nt | 20.1× faster (0.000366 ms vs 0.00734 ms) |
 
 Benchmark protocols and optimization results are in `test/benchmarks/`;
 additional diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)
 and [batch scaling](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/batch_scaling.md).
 
+### Long RNA per-call
+
+Representative extended ArchiveII sequences, median of three warmed `fold`
+calls (scripts:
+[`measure_long_rna.jl`](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/measure_long_rna.jl),
+[`measure_archiveii_runtime.jl`](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/measure_archiveii_runtime.jl)):
+
+| Length | SeqFold.jl | `seqfold` 0.10.2 |
+|---:|---:|---:|
+| 173 nt | 8.12 ms | 15.05 ms |
+| 210 nt | 16.29 ms | 26.94 ms |
+| 250 nt | 32.18 ms | 49.34 ms |
+| 299 nt | 54.48 ms | 78.96 ms |
+| 320 nt | 76.33 ms | 102.63 ms |
+| 350 nt | 90.42 ms | 125.92 ms |
+| 397 nt | 136.75 ms | 190.80 ms |
+| 446 nt | 225.07 ms | 292.62 ms |
+| 512 nt | 382.36 ms | 460.72 ms |
+
 ## Implementation differences
 
-- Iterative Zuker-style DP with typed workspaces, compact `isbits` DP caches
-  and encoded lookup tables.
+- Iterative Zuker-style DP with typed workspaces, compact `isbits` DP caches,
+  direct triangular indexing and encoded lookup tables.
+- Pre-filtered internal-loop candidate lists per sequence and hoisted outer-pair
+  energy terms for long RNA.
 - Independent primary-source gold validation for constants, `Tm` and
   ArchiveII structure.
 - `tm` exposes Na⁺, K⁺, Tris, Mg²⁺, dNTP and strand-concentration controls;

@@ -301,15 +301,23 @@ end
 struct DPRow
     cache::DPCache
     i::Int
+    base::Int
 end
 
+@inline _rowbase(n::Int, i::Int) = div((i - 1) * (2 * n - i + 2), 2)
 @inline function _tri_index(n::Int, i::Int, j::Int)::Int
-    return div((i - 1) * (2 * n - i + 2), 2) + (j - i + 1)
+    return _rowbase(n, i) + (j - i + 1)
 end
-@inline Base.getindex(c::DPCache, i::Int) = DPRow(c, i)
-@inline Base.getindex(r::DPRow, j::Int) = @inbounds r.cache.cells[_tri_index(r.cache.n, r.i, j)]
+@inline Base.getindex(c::DPCache, i::Int) = DPRow(c, i, _rowbase(c.n, i))
+@inline function Base.getindex(r::DPRow, j::Int)
+    @inbounds begin
+        return r.cache.cells[r.base + j - r.i + 1]
+    end
+end
 @inline function Base.setindex!(r::DPRow, v::DPState, j::Int)
-    @inbounds r.cache.cells[_tri_index(r.cache.n, r.i, j)] = v
+    @inbounds begin
+        r.cache.cells[r.base + j - r.i + 1] = v
+    end
     return v
 end
 @inline Base.getindex(c::DPCache, i::Int, j::Int) = @inbounds c.cells[_tri_index(c.n, i, j)]

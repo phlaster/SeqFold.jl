@@ -200,7 +200,7 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     w3 = v_cache[i][j]
 
     best123 = _min_struct(w1, w2, w3)
-    branches_buf = _acquire_branch_buf!(seq.scratch)
+    branches_buf = nothing
     best_w4_e = Inf
     best_w4_k = 0
     best_w4_unpaired::Int = 0
@@ -209,9 +209,13 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     mb_b = seq.ctx.mb_b
     mb_c = seq.ctx.mb_c
     ma, mb, mc, md = is_rna ? (0.0, 0.0, 0.0, 0.0) : emap.MULTIBRANCH
+    w_cells = w_cache.cells
+    n = length(seq.code)
+    wleft_base = _rowbase(n, i) - i + 1
     @inbounds for k in (i + 1):(j - 2)
-        left = w_cache[i][k]
-        right = w_cache[k + 1][j]
+        k1 = k + 1
+        left = w_cells[wleft_base + k]
+        right = w_cells[_rowbase(n, k1) + j - k]
         if !isfinite(get_energy(left)) || !isfinite(get_energy(right)) ||
            _dp_empty(left) || _dp_empty(right)
             continue
@@ -220,8 +224,9 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
             i1, j1 = Int(_dp_a(left)), Int(_dp_b(left))
             i2, j2 = Int(_dp_a(right)), Int(_dp_b(right))
             ur = i2 - j1 - 1
-            de = ur != 0 ? _stack_internal4(seq, i1 - 1, i1, j1 + 1, j1, temp, emap) : 0.0
-            e_sum = de + get_energy(w_cache[i1][j1]) + get_energy(w_cache[i2][j2])
+            de = ur != 0 ? _stack_internal4_ctx(seq, i1, j1) : 0.0
+            e_sum = de + get_energy(w_cells[_rowbase(n, i1) + j1 - i1 + 1]) +
+                    get_energy(w_cells[_rowbase(n, i2) + j2 - i2 + 1])
             if is_rna
                 asym = abs((i1 - j2 - 1) - ur)
                 avg_asym = min(2.0, asym / 2)
@@ -232,6 +237,9 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
             e = e_mb + e_sum
             unpaired = ur
         else
+            if isnothing(branches_buf)
+                branches_buf = _acquire_branch_buf!(seq.scratch)
+            end
             e, unpaired = _multi_branch_from!(branches_buf, left, right, seq, i, j,
                                              temp, v_cache, w_cache, emap, false)
         end
@@ -244,6 +252,9 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     if best_w4_k != 0 && best_w4_e < get_energy(best123)
         left = w_cache[i][best_w4_k]
         right = w_cache[best_w4_k + 1][j]
+        if isnothing(branches_buf)
+            branches_buf = _acquire_branch_buf!(seq.scratch)
+        end
         _multi_branch_from!(branches_buf, left, right, seq, i, j,
                             temp, v_cache, w_cache, emap, false)
         best_w4_count = length(branches_buf)
@@ -255,7 +266,9 @@ function _w_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         _release_branch_buf!(seq.scratch)
         return w_cache[i][j] = w4
     end
-    _release_branch_buf!(seq.scratch)
+    if !isnothing(branches_buf)
+        _release_branch_buf!(seq.scratch)
+    end
     return w_cache[i][j] = best123
 end
 
@@ -300,6 +313,7 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     best_kind = 0
     best_i1 = 0
     best_j1 = 0
+    v_cells = v_cache.cells
     kends = (searchsortedlast(seq.pos[1], j - 1),
              searchsortedlast(seq.pos[2], j - 1),
              searchsortedlast(seq.pos[3], j - 1),
@@ -308,16 +322,24 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
         i1 = i + 1
         bi1 = Int(code[i1])
         pos = seq.pos[Int(_comp_code(bi1))]
-        kstart = searchsortedfirst(pos, i1 + 4)
         kend = @inbounds kends[Int(_comp_code(bi1))]
-        if kstart <= kend
-            has_end = @inbounds pos[kend] == j - 1
+        valid_bulge = false
+        if kend >= 1
+            @inbounds begin
+                valid_bulge = pos[kend] >= i1 + 4
+            end
+        end
+        if valid_bulge
+            kstart = searchsortedfirst(pos, i1 + 4)
+            @inbounds begin
+                has_end = pos[kend] == j - 1
+            end
             last = kend - (has_end ? 1 : 0)
-            for kk in kstart:last
-                j1 = @inbounds pos[kk]
+            @inbounds for kk in kstart:last
+                j1 = pos[kk]
                 e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
                 kind = 4
-                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
+                e2_test_energy += get_energy(v_cells[_rowbase(n, i1) + j1 - i1 + 1])
                 if e2_test_energy < best_e2_e
                     best_e2_e = e2_test_energy
                     best_kind = kind
@@ -328,7 +350,9 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
             if has_end
                 j1 = j - 1
                 e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
-                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
+                @inbounds begin
+                    e2_test_energy += get_energy(v_cells[_rowbase(n, i1) + j1 - i1 + 1])
+                end
                 salt_dg = seq.ctx.salt_dg_step
                 salt_dg != 0.0 && (e2_test_energy += salt_dg)
                 if e2_test_energy < best_e2_e
@@ -344,35 +368,69 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
     for i1 in (i + 2):(j - 3)
         bi1 = Int(code[i1])
         pos = seq.pos[Int(_comp_code(bi1))]
-        kstart = searchsortedfirst(pos, i1 + 4)
         kend = @inbounds kends[Int(_comp_code(bi1))]
-        kstart > kend && continue
-        has_end = @inbounds pos[kend] == j - 1
+        kend == 0 && continue
+        @inbounds begin
+            pk = pos[kend]
+        end
+        pk < i1 + 4 && continue
+        has_end = pk == j - 1
         last = kend - (has_end ? 1 : 0)
+        vbase = _rowbase(n, i1) - i1 + 1
         if !pair_left_present
-            @inbounds for kk in kstart:last
-                j1 = pos[kk]
-                pair_right_idx = _bp_index(Int(code[i1 - 1]), bi1, Int(code[j1 + 1]), Int(code[j1]))
-                !isnan(nn_lut.dh[pair_right_idx]) && continue
-                if is_rna
-                    e2_test_energy = _internal_loop_rna_code(seq.code, seq.ctx, i, i1, j, j1,
-                                                             temp, emap, i1 - i - 1, j - j1 - 1)
-                else
-                    e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
+            ipos = seq.inner_pos
+            @inbounds begin
+                istart = ipos[i1]
+                istop = ipos[i1 + 1] - 1
+            end
+            ilast = istart > istop ? istart - 1 : searchsortedlast(ipos, j - 2, istart, istop, Base.Order.Forward)
+            if is_rna
+                ctx = seq.ctx
+                ci = bi
+                cj = bj
+                p1 = _rna_pair_idx_code(ci, cj)
+                q2 = _rna_pair_idx_code(cj, ci)
+                outer_closure = _is_au_gu_code(ci, cj) ? ctx.closure_e : 0.0
+                outer_mm_other = _rna_mm_other_code(Int(code[i + 1]), Int(code[j - 1]), ctx)
+                outer_mm23 = _rna_mm_2x3_code(ci, cj, Int(code[i + 1]), Int(code[j - 1]), ctx)
+                @inbounds for kk in istart:ilast
+                    j1 = ipos[kk]
+                    v_e = get_energy(v_cells[vbase + j1])
+                    (!isfinite(v_e)) && continue
+                    e2_test_energy = _internal_loop_rna_code_inner(
+                        seq.code, ctx, i, i1, j, j1, temp, emap,
+                        i1 - i - 1, j - j1 - 1, p1, q2,
+                        outer_closure, outer_mm_other, outer_mm23)
+                    e2_test_energy += v_e
+                    if e2_test_energy < best_e2_e
+                        best_e2_e = e2_test_energy
+                        best_kind = 2
+                        best_i1 = i1
+                        best_j1 = j1
+                    end
                 end
-                e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
-                if e2_test_energy < best_e2_e
-                    best_e2_e = e2_test_energy
-                    best_kind = 2
-                    best_i1 = i1
-                    best_j1 = j1
+            else
+                @inbounds for kk in istart:ilast
+                    j1 = ipos[kk]
+                    v_e = get_energy(v_cells[vbase + j1])
+                    (!isfinite(v_e)) && continue
+                    e2_test_energy = _internal_loop(seq, i, i1, j, j1, temp, emap)
+                    e2_test_energy += v_e
+                    if e2_test_energy < best_e2_e
+                        best_e2_e = e2_test_energy
+                        best_kind = 2
+                        best_i1 = i1
+                        best_j1 = j1
+                    end
                 end
             end
         end
         if has_end
             j1 = j - 1
             e2_test_energy = _bulge(seq, i, i1, j, j1, temp, emap)
-            e2_test_energy += @inbounds get_energy(v_cache[i1][j1])
+            @inbounds begin
+                e2_test_energy += get_energy(v_cells[vbase + j1])
+            end
             if e2_test_energy < best_e2_e
                 best_e2_e = e2_test_energy
                 best_kind = 3

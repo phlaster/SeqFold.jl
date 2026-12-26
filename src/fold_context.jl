@@ -159,6 +159,7 @@ struct SeqData
     s::String
     code::Vector{UInt8}
     pos::NTuple{4,Vector{Int}}
+    inner_pos::Vector{Int}
     ctx::FoldThermoContext
     scratch::FoldScratch
 end
@@ -186,14 +187,43 @@ _seqstring(seq::AbstractString) = String(seq)
 
 function _seqdata(seq::AbstractString, ctx::FoldThermoContext, scratch::FoldScratch)
     st = String(seq)
-    code = Vector{UInt8}(undef, length(st))
+    n = length(st)
+    code = Vector{UInt8}(undef, n)
     pos = (Int[], Int[], Int[], Int[])
     for (i, c) in enumerate(st)
         b = _base4(c)
         code[i] = b
         push!(pos[b], i)
     end
-    return SeqData(st, code, pos, ctx, scratch)
+    # Pre-filter internal-loop partner positions once per sequence:
+    # `_v_core!` skips pairs that are isolated on both sides (1600 penalty) and
+    # pairs whose inner stack is present in the NN table.  Both conditions
+    # depend only on the inner pair, so filtering here avoids repeating them
+    # for every enclosing (i, j).  The first n+1 entries of `inner_pos` hold
+    # absolute slice start offsets; filtered positions follow them.
+    inner_pos = Vector{Int}(undef, n + 1)
+    nn_lut = ctx.emap === RNA_ENERGIES ? RNA_NN_LUT : DNA_NN_LUT
+    @inbounds for i in 1:n
+        inner_pos[i] = length(inner_pos) + 1
+        if 1 < i < n
+            target = pos[Int(_comp_code(code[i]))]
+            start = searchsortedfirst(target, i + 4)
+            bi = Int(code[i])
+            bim1 = Int(code[i - 1])
+            for kk in start:length(target)
+                j1 = target[kk]
+                j1 <= n - 1 || break
+                outer_comp = _comp_code(Int(code[i - 1])) == Int(code[j1 + 1])
+                inner_comp = _comp_code(Int(code[i + 1])) == Int(code[j1 - 1])
+                (outer_comp || inner_comp) || continue
+                pair_right_idx = _bp_index(bim1, bi, Int(code[j1 + 1]), Int(code[j1]))
+                isnan(nn_lut.dh[pair_right_idx]) || continue
+                push!(inner_pos, j1)
+            end
+        end
+    end
+    inner_pos[n + 1] = length(inner_pos) + 1
+    return SeqData(st, code, pos, inner_pos, ctx, scratch)
 end
 
 function _seqdata(seq::AbstractString, ctx::FoldThermoContext)
