@@ -19,6 +19,7 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
 - [Sequence Folding](fold.md) — Zuker-style folding, dot-bracket output and
   ArchiveII structural validation.
 - [Other Functions](utils.md) — sequence utilities and public helpers.
+- [API contracts](api_contracts.md) — public exceptions and boundary values.
 - [Validation and gold baseline](validation.md) — independent primary-source
   gold data, Layer 1 constants and methodology.
 - [Comparison with `seqfold`](comparison.md) — accuracy/runtime comparison,

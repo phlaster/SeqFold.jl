@@ -1260,3 +1260,96 @@ end
         end
     end
 end
+
+@testset "API contracts" begin
+    @testset "fold/dg/tm boundary values" begin
+        # Temperature endpoints are inclusive; just outside is rejected.
+        @test fold("ACGTACGT"; molecule=:dna, temp=-50) isa Vector{SeqFold.FoldElement}
+        @test fold("ACGTACGT"; molecule=:dna, temp=150) isa Vector{SeqFold.FoldElement}
+        @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=-51)
+        @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=151)
+        @test_throws ArgumentError dg("ACGTACGT"; molecule=:dna, temp=-51)
+        @test_throws ArgumentError SeqFold.dg_cache("ACGTACGT"; molecule=:dna, temp=151)
+
+        # Molecule value vs wrong keyword type are distinct contracts.
+        @test_throws ArgumentError fold("ACGTACGT"; molecule=:protein)
+        @test_throws TypeError fold("ACGTACGT"; molecule=1)
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule=1)
+
+        # Salt endpoints are inclusive; out-of-range/non-finite/non-Real fail.
+        @test dg("GCGCGCGCGCG"; molecule=:dna, salt=50) isa Float64
+        @test dg("GCGCGCGCGCG"; molecule=:dna, salt=1100) isa Float64
+        for bad in (49.9, 1100.1, 0, -1, Inf, NaN, "115")
+            @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:dna, salt=bad)
+        end
+        @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:rna, salt=115)
+
+        # Short-sequence folding placeholders and cache boundaries.
+        short_fold = fold("ATCG"; molecule=:dna)
+        @test length(short_fold) == 1 && short_fold[1].energy == -Inf
+        @test dg("ATCG"; molecule=:dna) == -Inf
+        c = SeqFold.dg_cache("ACGTACGT"; molecule=:dna)
+        @test size(c) == (8, 8) && eltype(c) == Float64
+        @test all(isnan, [c[i, j] for i in 1:8 for j in 1:i])
+        @test c[1, 4] == Inf
+        @test SeqFold.gc_content("") != SeqFold.gc_content("") # NaN
+        @test size(SeqFold.gc_cache("")) == (0, 0)
+    end
+
+    @testset "tm error and overhang boundaries" begin
+        @test_throws ArgumentError tm("A")
+        @test_throws ArgumentError tm("ACGTX")
+        @test_throws ArgumentError SeqFold.tm_cache("A")
+        @test_throws DimensionMismatch tm("ACT", "ACGGT")
+        @test_throws DimensionMismatch tm("ACT", "ACGGT"; overhangs=true)
+        @test_throws ArgumentError tm("AAG.C", "TTCGG"; overhangs=true) # internal gap
+        @test_throws ArgumentError tm("AAGC", "T.CG"; overhangs=true)
+        @test_throws ArgumentError tm("A.AGC", ".TTCG"; overhangs=true)
+        @test_throws ArgumentError tm("AAGC", "...G"; overhangs=true)
+        @test_throws ArgumentError SeqFold.tm_cache("AAG.C", "TTCGG"; overhangs=true)
+        @test_throws ErrorException tm("AC€")
+        @test_throws ArgumentError tm("AC€", "ACGT")
+        @test_throws ArgumentError tm("ACGT", "AC€")
+        @test_throws ArgumentError SeqFold.MeltingConditions(
+            seq1_conc=10, seq2_conc=10, Na=0, K=0, Tris=0, Mg=0, dNTPs=0)
+        @test_throws DomainError MeltingConditions(-1, 0, 0, 0, 0, 0, 0)
+        @test_throws ArgumentError SeqFold.MeltingConditions(SeqFold.MeltingConditions(:std); bogus=1)
+        @test_throws ArgumentError tm("GGGGGG"; bogus=1)
+        @test_throws MethodError MeltingConditions(:bogus)
+    end
+
+    @testset "batch and utility contracts" begin
+        @test_throws ArgumentError SeqFold._resolve_ntasks(0)
+        @test_throws ArgumentError tm_batch(["GGGGGG"]; ntasks=0)
+        @test_throws DimensionMismatch tm_batch(["GGGGGG"], ["CCCCCC", "AAAAAA"])
+        @test_throws ArgumentError tm_batch((1, 2))
+        @test_throws ArgumentError tm_batch(["AAAGC"]; overhangs=true)
+        @test_throws DimensionMismatch SeqFold.batch!(zeros(1), SeqFold.TmWorkspace(conditions=:pcr), ["GGGGGG", "ACGTACGT"])
+        @test_throws ArgumentError dg_batch(["GCGCGCGCGCG"]; molecule=:rna, salt=115)
+        @test_throws ArgumentError fold_batch(["GCGCGCGCGCG"]; molecule=:rna, salt=115)
+        @test isempty(tm_batch(String[]))
+        @test isempty(dg_batch(String[]))
+        @test isempty(fold_batch(String[]))
+        @test SeqFold.complement("XYZ") == "NNN"
+        @test SeqFold.revcomp("XYZ") == "NNN"
+        @test_throws ErrorException SeqFold.complement("Σ")
+        @test_throws ErrorException SeqFold.revcomp("Σ")
+        @test isnan(SeqFold.gc_content(""))
+        @test SeqFold.gc_content("AAAA") == 0.0
+    end
+
+    @testset "public return types and internals" begin
+        s = "GCGCGCGCGCG"
+        st = fold(s; molecule=:dna)
+        @test st isa Vector{SeqFold.FoldElement}
+        @test all(x -> x isa SeqFold.FoldElement, st)
+        @test !any(x -> x isa SeqFold.DPState, st)
+        @test dg(s; molecule=:dna) isa Float64
+        @test SeqFold.dg_cache(s; molecule=:dna) isa Matrix{Float64}
+        @test tm(s) isa Float64
+        @test SeqFold.tm_cache(s) isa Matrix{Float64}
+        @test SeqFold.TmWorkspace(conditions=:pcr) isa SeqFold.AbstractBatchWorkspace
+        @test SeqFold.FoldWorkspace(temp=37.0, molecule=:dna) isa SeqFold.AbstractBatchWorkspace
+        @test dg(view(st, 1:length(st))) == dg(st)
+    end
+end
