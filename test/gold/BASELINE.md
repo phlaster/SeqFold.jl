@@ -21,7 +21,7 @@ julia --startup-file=no --project=. test/gold/layer3_structure/checks/check_arch
 julia --startup-file=no --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
-Current `Pkg.test()`: Gold parameter constants 32/32, Aqua 11/11, JET 1/1,
+Current `Pkg.test()`: Gold parameter constants 33/33, Aqua 11/11, JET 1/1,
 remaining suites pass.
 
 ## Layer 1 — constants
