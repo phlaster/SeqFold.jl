@@ -441,6 +441,20 @@ end
         @test SeqFold._min_struct(b, a) === b
         @test SeqFold._min_struct(a, c) === c
 
+        # Simple states must compare without touching the branch arena; only
+        # BIFURCATION states compare their branch-pair slices there.
+        empty_store = SeqFold.DPStore()
+        sa = SeqFold.DPState(-1.0, SeqFold.STACK, (0, 0), 2, 3)
+        sb = SeqFold.DPState(-1.0, SeqFold.STACK, (0, 0), 2, 3)
+        @test SeqFold._dp_equal(empty_store, sa, sb)
+        push!(empty_store.branches, (1, 8), (2, 7))
+        ba = SeqFold._dp_branch_state(-2.0, SeqFold.BIFURCATION, (0, 2), 1, 2)
+        bb = SeqFold._dp_branch_state(-2.0, SeqFold.BIFURCATION, (0, 2), 1, 2)
+        push!(empty_store.branches, (3, 6), (4, 5))
+        bc = SeqFold._dp_branch_state(-2.0, SeqFold.BIFURCATION, (0, 2), 3, 2)
+        @test SeqFold._dp_equal(empty_store, ba, bb)
+        @test !SeqFold._dp_equal(empty_store, ba, bc)
+
         # Packed DP cells are isbits and workspace scratch caches are reused/reset.
         @test isbitstype(SeqFold.DPState)
         @test sizeof(SeqFold.DPState) <= 32

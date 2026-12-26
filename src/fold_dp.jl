@@ -33,6 +33,7 @@ end
     a.kind == b.kind || return false
     a.detail == b.detail || return false
     a.a == b.a && a.b == b.b || return false
+    a.kind === BIFURCATION || return true
     len = Int(a.b)
     len == 0 && return true
     off_a = Int(a.a)
