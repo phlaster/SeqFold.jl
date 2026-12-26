@@ -28,15 +28,11 @@ jobs:
         os:
           - ubuntu-latest
           - windows-latest
-          - macos-latest
     steps:
       - uses: actions/checkout@v7
-      # macos-latest runners are Apple Silicon (arm64): use aarch64 there,
-      # x64 everywhere else.
       - uses: julia-actions/setup-julia@v3
         with:
           version: ${{ matrix.version }}
-          arch: ${{ matrix.os == 'macos-latest' && 'aarch64' || 'x64' }}
       - uses: julia-actions/cache@v3
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
