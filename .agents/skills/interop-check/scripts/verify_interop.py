@@ -85,6 +85,8 @@ def main():
     check('dg(..., molecule="rna")', jl.dg("GCGCGCGCGCG", molecule="rna"), -3.0)
     check('dg(..., molecule="auto")', jl.dg("GCGCGCGCGCG", molecule="auto"), -3.0)
     check('dg(..., molecule=jl.Symbol("dna"))', jl.dg("GCGCGCGCGCG", molecule=jl.Symbol("dna")), -1.6)
+    check('dg(..., molecule="dna", salt=115)', jl.dg("GCGCGCGCGCG", molecule="dna", salt=115), -1.2)
+    check('fold(..., salt=115) via dg', jl.dg(jl.fold("GCGCGCGCGCG", molecule="dna", salt=115)), jl.dg("GCGCGCGCGCG", molecule="dna", salt=115))
     check("dg(fold(seq))", jl.dg(jl.fold("ACGTACGTACGT", molecule="dna")), jl.dg("ACGTACGTACGT", molecule="dna"))
     check(
         'dot_bracket(seq, fold(seq))',
@@ -105,6 +107,8 @@ def main():
     check_raises('dg(..., molecule="protein")', lambda: jl.dg("GCGCGCGCGCG", molecule="protein"))
     check_raises('dg("ACGTACGTACGT", molecule="rna")', lambda: jl.dg("ACGTACGTACGT", molecule="rna"))
     check_raises('dg("ACGUACGUACGU", molecule="dna")', lambda: jl.dg("ACGUACGUACGU", molecule="dna"))
+    check_raises('dg(..., salt=40)', lambda: jl.dg("GCGCGCGCGCG", molecule="dna", salt=40))
+    check_raises('dg(..., salt=115) RNA', lambda: jl.dg("GCGCGCGCGCG", molecule="rna", salt=115))
     check_raises('MeltingConditions("foo")', lambda: jl.MeltingConditions("foo"))
     check_raises('tm_batch bad char', lambda: jl.tm_batch(["ACGTX"]))
 

@@ -54,9 +54,42 @@ With `:auto` the molecule is detected from the alphabet: a sequence containing `
 uses DNA parameters (SantaLucia & Hicks 2004), one containing `U` uses RNA
 parameters (Turner et al. 2009), and a sequence of only `A`, `C` and `G` is treated
 as RNA. Pass `molecule=:dna` explicitly for T-less DNA sequences (e.g. GC-rich
-primers), where auto-detection would silently apply RNA parameters. Energy
-parameters are 1 M NaCl reference values; no salt correction is applied to
-folding energies.
+primers), where auto-detection would silently apply RNA parameters. By default,
+energy parameters are 1 M NaCl reference values and no salt correction is
+applied to folding energies.
+
+### Folding salt correction
+
+For DNA, `fold`, `dg` and `dg_cache` accept an opt-in keyword
+`salt = nothing` or a `Real` total monovalent cation concentration in mM
+(`50 ≤ salt ≤ 1100`, i.e. 0.05–1.1 M). `salt = nothing` is the default 1 M NaCl
+reference and is unchanged. Explicit salt uses the monovalent correction of
+SantaLucia & Hicks (2004), Eqs. 4–5:
+
+```text
+ΔS°[Mon+] = ΔS°[1 M NaCl] + 0.368 × (N/2) × ln[Mon+]
+```
+
+where `N` is the number of phosphates in a duplex and `N/2 = L − 1` for a
+contiguous helix of `L` base pairs. In SeqFold the correction is applied once
+per canonical stacked base-pair step (`STACK`/`STACK_DE`), with `ΔS` in
+cal/K/mol and `ΔH` held salt-independent; loops, bulges, hairpins,
+multibranch penalties and isolated pairs are not directly corrected. This
+mapping of a duplex-derived formula onto single-stranded secondary structures
+is an explicit model assumption, not a separate primary measurement.
+
+The supported range and limits come from the primary source: total monovalent
+cations only, 0.05–1.1 M; Mg²⁺/dNTP terms are not modeled for folding. Explicit
+`salt` on RNA is rejected with `ArgumentError` until an RNA primary-source salt
+model/dataset is available; default RNA folding is unchanged. Values outside the
+range, non-finite values and non-`Real` values also throw `ArgumentError`.
+For `T`-less DNA pass `molecule=:dna` together with `salt`, because `:auto`
+would resolve to RNA.
+
+!!! note "Reference"
+    SantaLucia & Hicks (2004), *Annu. Rev. Biophys. Biomol. Struct.*
+    33:415–440, Eqs. 4–5. See also the salt model notes in
+    `docs/notes/salt_correction_spec.md`.
 
 ## Exported names
 ```@docs

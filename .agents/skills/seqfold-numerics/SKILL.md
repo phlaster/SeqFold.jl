@@ -12,7 +12,10 @@ The numbers are the product, so treat them as a contract.
 
 - DNA energies: SantaLucia & Hicks 2004; RNA energies: Turner 2004 (NNDB
   Turner 2004 parameter tables, Mathews et al. 2004).
-- Salt correction: Owczarzy 2008.
+- Salt correction: `tm` uses Owczarzy 2004/2008; `fold`/`dg` DNA monovalent salt
+  correction uses SantaLucia & Hicks 2004, Eqs. 4–5 (see
+  `docs/notes/salt_correction_spec.md`); default folding remains 1 M NaCl and
+  explicit RNA salt conditions are unsupported.
 - `docs/src/citations.md` and the README list the authoritative references.
 - Independent gold base: `test/gold/` (built from published primary sources,
   not from `seqfold.py` or Biopython). Start with `test/gold/README.md` for

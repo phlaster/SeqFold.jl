@@ -1,5 +1,5 @@
 """
-    fold(seq; temp = 37.0) -> Vector{FoldElement}
+    fold(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Vector{FoldElement}
 
 Predict the minimum free energy secondary structure of a nucleic acid sequence using a
 dynamic programming algorithm based on the [Zuker and Stiegler (1981) approach](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC326673/pdf/nar00394-0137.pdf).
@@ -17,7 +17,12 @@ that contributes to the overall folded structure.
     sequence length.
 
     Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004 for DNA,
-    Turner et al. 2009 for RNA); no salt correction is applied to folding energies.
+    Turner et al. 2009 for RNA). By default no salt correction is applied. For DNA,
+    an opt-in monovalent salt correction is available via `salt` (mM total
+    monovalent cations, `50 ≤ salt ≤ 1100`), using SantaLucia & Hicks (2004)
+    Eqs. 4–5 per canonical helix stack (`ΔS += 0.368 ln[Mon+]` cal/K/mol).
+    Explicit salt conditions are not supported for RNA folding and throw an
+    `ArgumentError`; Mg²⁺/dNTP terms are not included.
     Sequences shorter than 5 nucleotides cannot form a hairpin (two closing pairs plus a
     minimum 3-nt loop); `fold` then returns a single placeholder structure with energy `-Inf`
     and `dg` returns `-Inf`.
@@ -31,6 +36,13 @@ that contributes to the overall folded structure.
   parameters, one containing `U` uses RNA parameters, and a sequence of only `A`, `C`
   and `G` is treated as RNA. Pass `molecule=:dna` explicitly for T-less DNA sequences
   (e.g. GC-rich primers) so that DNA parameters are used.
+- `salt`: `nothing` (default, 1 M NaCl reference, no correction) or a `Real` total
+  monovalent cation concentration in mM (`50`–`1100`) for DNA. Explicit salt on
+  RNA throws `ArgumentError`; unsupported values throw `ArgumentError`.
+
+The salt correction is applied per canonical stacked base-pair step; loops,
+bulges, hairpins and multibranch penalties are not directly corrected. See
+`docs/src/fold.md` for the model and limitations.
 
 # Examples
 ```jldoctest
@@ -57,7 +69,7 @@ function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, Ab
 end
 
 """
-    dg(seq; temp = 37.0) -> Float64
+    dg(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Float64
     dg(structures) -> Float64
 
 Compute the minimum free energy (`ΔG`, kcal/mol⁻¹) of a single-stranded
@@ -75,7 +87,10 @@ reported, rounded to two decimal places.
 - `molecule` – `:dna`, `:rna`, or `:auto` (default), as a `Symbol` or `String`;
   see [`fold`](@ref)
   for the auto-detection rule. Energy parameters are 1 M NaCl reference values
-  with no salt correction. Sequences shorter than 5 nucleotides cannot form a
+  unless `salt` is supplied.
+- `salt` – `nothing` (default, reference) or total monovalent cation
+  concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
+  not supported and throw `ArgumentError` (see [`fold`](@ref)). Sequences shorter than 5 nucleotides cannot form a
   hairpin and give `dg == -Inf`;
 - `structures::Vector{FoldElement}` – result of [`fold`](@ref) function.
 
@@ -122,7 +137,7 @@ function dg(structures::Vector{SeqFold.FoldElement})::Float64
 end
 
 """
-    SeqFold.dg_cache(seq; temp = 37.0) -> Matrix{Float64}
+    SeqFold.dg_cache(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Matrix{Float64}
 
 Compute a matrix of free energy values for all possible subsequences of a nucleic acid sequence.
 
@@ -136,7 +151,10 @@ for various subsequences without redundant computations.
 - `molecule`: `:dna`, `:rna`, or `:auto` (default), as a `Symbol` or `String`;
   see [`fold`](@ref)
   for the auto-detection rule. Energy parameters are 1 M NaCl reference values
-  with no salt correction.
+  unless `salt` is supplied.
+- `salt`: `nothing` (default, reference) or total monovalent cation
+  concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
+  not supported and throw `ArgumentError`.
 
 # Returns
 A `Matrix{Float64}` where element `[i, j]` contains the free energy (in kcal/mol) of the subsequence 

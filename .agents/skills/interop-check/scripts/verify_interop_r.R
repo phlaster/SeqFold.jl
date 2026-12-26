@@ -47,6 +47,9 @@ check_eq("dg dna string", julia_call("dg", "GCGCGCGCGCG", molecule = "dna"), -1.
 check_eq("dg rna string", julia_call("dg", "GCGCGCGCGCG", molecule = "rna"), -3.0)
 check_eq("dg auto string", julia_call("dg", "GCGCGCGCGCG", molecule = "auto"), -3.0)
 check_eq("dg Symbol dna", julia_eval('dg("GCGCGCGCGCG"; molecule=:dna)'), -1.6)
+check_eq("dg salt numeric", julia_call("dg", "GCGCGCGCGCG", molecule = "dna", salt = 115), -1.2)
+check_eq("fold salt via dg", julia_call("dg", julia_call("fold", "GCGCGCGCGCG", molecule = "dna", salt = 115)),
+         julia_call("dg", "GCGCGCGCGCG", molecule = "dna", salt = 115))
 check_eq("dg(fold(seq))", julia_call("dg", julia_call("fold", "ACGTACGTACGT", molecule = "dna")),
          julia_call("dg", "ACGTACGTACGT", molecule = "dna"))
 check_eq("dot_bracket(seq, fold(seq))",
@@ -67,6 +70,8 @@ check_true("SeqFold.dg_cache size", julia_eval('size(SeqFold.dg_cache("ACGTACGT"
 check_raises("dg protein error", julia_call("dg", "GCGCGCGCGCG", molecule = "protein"))
 check_raises("dg rna on T error", julia_call("dg", "ACGTACGTACGT", molecule = "rna"))
 check_raises("dg dna on U error", julia_call("dg", "ACGUACGUACGU", molecule = "dna"))
+check_raises("dg salt range error", julia_call("dg", "GCGCGCGCGCG", molecule = "dna", salt = 40))
+check_raises("dg salt RNA error", julia_call("dg", "GCGCGCGCGCG", molecule = "rna", salt = 115))
 check_raises("MeltingConditions bad string", julia_call("MeltingConditions", "foo"))
 check_raises("tm_batch bad char", julia_call("tm_batch", "ACGTX"))
 
