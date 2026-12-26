@@ -106,16 +106,15 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
 The chart below compares per-call runtime on random DNA sequences of lengths
 5, 10, 20, 40, 80 and 160 nt, using the same sequences for all implementations.
-`SeqFold.jl` 0.8.0 and 0.4.0 were measured on Julia 1.13.5 with
+`SeqFold.jl` 0.9.0-pre and 0.4.0 were measured on Julia 1.13.5 with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl): each benchmark
 used 100 random sequences and collected samples for 2 seconds per benchmark.
-The 0.4.0 baseline cycles through the sequences with per-call timing; the
-current 0.8.0 curve measures a 100-sequence `tm_batch`/`fold_batch` call with
-`ntasks=1` (one thread) and reports the median per-sequence time. Python
-`seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python 3.12 with per-call
-wall-clock timing after warm-up. The 0.8.0 curve is the current code; 0.7.0 is
-omitted so the chart keeps four curves (0.4.0 baseline, 0.8.0, and two seqfold
-versions).
+Both Julia curves cycle through the sequence set with fresh input per call and
+report the median per-call time; the 0.9.0-pre curve is the current pre-0.9
+branch. Python `seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python
+3.12 with per-call wall-clock timing after warm-up. The 0.9.0-pre curve is the
+current code; 0.7.0 and 0.8.0 are omitted so the chart keeps four curves
+(0.4.0 baseline, 0.9.0-pre, and two seqfold versions).
 Points show the median time per call on a log-log scale. The median is used
 instead of the mean because per-call times are right-skewed: a few unusually
 slow calls (for example GC pauses) pull the mean up even though most calls
@@ -124,25 +123,21 @@ are fast. The underlying mean/median/p90 data are available in
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-SeqFold.jl 0.8.0 is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm` at
-every measured length, and for `fold` from 5 nt upward; `seqfold` 0.10.2
+SeqFold.jl 0.9.0-pre is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm`
+at every measured length, and for `fold` from 5 nt upward; `seqfold` 0.10.2
 remains the closest competitor, while the advantage over `seqfold` 0.9.0 grows
-rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the released
-0.8.0 `fold` curve is about 9.8× faster at 80 nt (1.59 ms vs 15.60 ms per
-sequence) and about 10.8× faster at 160 nt (21.51 ms vs 232.74 ms). `tm` is
-essentially unchanged between 0.4.0 and 0.8.0 (for example 0.00736 ms vs
-0.00734 ms at 160 nt).
+rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the current
+0.9.0-pre `fold` curve is about 17.1× faster at 80 nt (0.910 ms vs 15.60 ms
+per sequence) and about 25.0× faster at 160 nt (9.30 ms vs 232.74 ms). `tm`
+at 160 nt is about 17.7× faster than 0.4.0 (0.000415 ms vs 0.00734 ms),
+reflecting the pre-0.9 `tm` optimization.
 
-The chart and CSV retain the released 0.8.0 measurements. The unreleased
-`feat/fold-dg-optimization` branch replaces per-cell `FoldElement` DP caches
-with compact `DPState` cells, adds an energy-only `dg_cache` fast path, and
-encodes hot-path hairpin/terminal-mismatch lookups. In the single-call
-`test/benchmarks/fold_dg_optimization.md` protocol (2 s Chairmarks, 100 random
-sequences per length), median `fold` is 0.934 ms (DNA) and 1.005 ms (RNA) at
-80 nt, and 9.46 ms (DNA) and 10.60 ms (RNA) at 160 nt — about 16.7× and 24.6×
-faster than 0.4.0 for DNA at those lengths; `dg_cache` at 160 nt improves from
-30.20 ms to 10.62 ms for DNA and from 21.03 ms to 11.76 ms for RNA. The full
-before/after CSV and protocol are committed under `test/benchmarks/`.
+The pre-0.9 curve includes the `tm` optimization and the fold/dg core
+optimization: compact `DPState` caches, an energy-only `dg_cache` fast path,
+and encoded hairpin/terminal-mismatch lookups. The dedicated fold/dg
+before/after protocol and CSVs are in `test/benchmarks/fold_dg_optimization.md`;
+`dg_cache` at 160 nt improves from 30.20 ms to 10.62 ms for DNA and from
+21.03 ms to 11.76 ms for RNA.
 
 ## What changed compared with `seqfold.py`
 
