@@ -1,5 +1,7 @@
 # Generated from NNDB Turner 2004 internal-loop tables.
 # Values are stored in tenths of kcal/mol (ΔG°37) or kcal/mol (ΔH°),
+# indexed by closing-pair types (AU,UA,CG,GC,GU,UG) and unpaired bases
+# in A=0,C=1,G=2,U=3 order. Do not edit by hand.
 const RNA_INT11_DG = Int16[
     19, 19, 19, 19, 19, 19, 19, 19, 19, 19, -7, 19, 19, 19, 19, 15, 19, 19, 19, 19, 19, 19, 19, 19, 19, 19, -7, 19, 19, 19, 19, 12,
     12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -14, 12, 12, 12, 12, 8, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, -14, 12, 12, 12, 12, 8,

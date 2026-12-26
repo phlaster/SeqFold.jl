@@ -1,0 +1,14 @@
+operation,ntasks,maxrss_bytes
+baseline,1,331309056
+tm_batch,1,329052160
+tm_batch,all,339083264
+tm_workspace_batch,1,328220672
+tm_workspace_batch,all,335470592
+dg_batch,1,333893632
+dg_batch,all,341426176
+fold_batch,1,333025280
+fold_batch,all,345849856
+dg_workspace_batch,1,337047552
+dg_workspace_batch,all,342372352
+fold_workspace_batch,1,336502784
+fold_workspace_batch,all,343973888

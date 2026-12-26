@@ -522,7 +522,7 @@ function _internal_loop_rna_code(code::Vector{UInt8}, ctx::FoldThermoContext, i,
         dh = @inbounds RNA_INT21_DH[idx] / 10.0
         return _dg37_from_table(dg, dh, temp)
     elseif loop_left == 2 && loop_right == 1
-            q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
+        q1 = _rna_pair_idx_code(Int(code[j1]), Int(code[i1]))
         q2 = _rna_pair_idx_code(Int(code[j]), Int(code[i]))
         x = Int(code[j - 1]) - 1
         y = Int(code[i + 2]) - 1

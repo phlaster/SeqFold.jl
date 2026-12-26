@@ -103,7 +103,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
-Current baseline: `Gold parameter constants 32/32`, `Aqua.jl 11/11`,
+Current baseline: `Gold parameter constants 33/33`, `Aqua.jl 11/11`,
 `JET.jl 1/1`, remaining package test suites pass. The check scripts and
 extracted data live under
 [`test/gold/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/gold).

@@ -15,5 +15,11 @@ JULIA_NUM_THREADS=4 julia --startup-file=no --project=/tmp/sf-bench-tm \
     test/benchmarks/measure_batch_scaling.jl test/benchmarks/batch_scaling.csv
 ```
 
-Results: `test/benchmarks/batch_scaling.csv`. Workspaces are reusable but
-not safe for concurrent external use; `batch!`/`*_batch` preserve input order.
+Results: `test/benchmarks/batch_scaling.csv` (timings and `@allocated` per call;
+for `batch!` rows the preallocated output buffer is excluded). Peak RSS for
+batch scenarios in fresh processes is in
+`test/benchmarks/batch_peak_rss.csv`, measured by
+`test/benchmarks/measure_batch_peak_rss.jl` with `Sys.maxrss` (environment:
+Julia 1.13.5, Linux 7.3.10-1-cachyos x86_64, Ryzen 5 7500F, 4 threads; peak
+includes Julia runtime/JIT). Workspaces are reusable but not safe for
+concurrent external use; `batch!`/`*_batch` preserve input order.
