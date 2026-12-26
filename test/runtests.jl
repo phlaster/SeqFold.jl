@@ -10,6 +10,7 @@ include("gold/layer1_constants/checks/check_santalucia2004_dna.jl")
 include("gold/layer1_constants/checks/check_santalucia_peyret2001.jl")
 include("gold/layer2_tm/checks/check_owczarzy2008_tm.jl")
 include("gold/layer2_tm/checks/check_owczarzy2004_tm.jl")
+include("gold/layer2_tm/checks/check_bommarito2000_tm.jl")
 include("gold/layer3_structure/checks/check_archiveii_structure.jl")
 
 function _randna(n)
@@ -89,6 +90,16 @@ end
     @test isempty(tm2004_gold.failures)
     @test tm2004_gold.abs_stats.mae <= 2.0
     @test tm2004_gold.salt.mae <= 1.0
+
+    bomm_gold = GoldBommarito2000Tm.check(; verbose = false)
+    @test bomm_gold.n == 38
+    @test bomm_gold.overhang.n == 33
+    @test bomm_gold.by_kind["dangle5"].n == 17
+    @test bomm_gold.by_kind["dangle3"].n == 16
+    @test bomm_gold.by_kind["core"].n == 5
+    @test isempty(bomm_gold.failures)
+    @test bomm_gold.overall.mae <= 2.0
+    @test bomm_gold.overall.rms <= 2.5
 
     struct_gold = GoldArchiveIIStructures.check(; verbose = false)
     @test struct_gold.n == 80

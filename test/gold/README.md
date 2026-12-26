@@ -45,6 +45,9 @@ test/gold/
 - `layer1_constants/checks/check_santalucia_peyret2001.jl` — standalone check of
   `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
   inconsistency (`GG/CG`) separately.
+- `layer1_constants/extract/extract_bommarito2000.jl` — OCR scraper for
+  Bommarito et al. (2000) Table 2 dangling-end parameters from
+  `docs/papers/bommarito2000.pdf` (verifies the 32 canonical `DNA_DE` entries).
 - `layer2_tm/extract/extract_owczarzy2008_tm.jl` — extracts experimental DNA Tm values from
   Tables 1 and S1 of Owczarzy et al. (2008) into `layer2_tm/data/owczarzy2008_tm.tsv`.
 - `layer2_tm/checks/check_owczarzy2008_tm.jl` — Layer-2 check of `SeqFold.tm` against those
@@ -53,6 +56,14 @@ test/gold/
   Owczarzy et al. (2004) into `layer2_tm/data/owczarzy2004_tm.tsv`.
 - `layer2_tm/checks/check_owczarzy2004_tm.jl` — Layer-2 check against the
   Owczarzy 2004 Na+ dataset.
+- `layer2_tm/extract/extract_bommarito2000_tm.jl` — OCR scraper for
+  Bommarito et al. (2000) Table 1 overhang/core duplex Tm values into
+  `layer2_tm/data/bommarito2000_tm.tsv`.
+- `layer2_tm/data/bommarito2000_tm.tsv` — 33 DNA duplexes with 5′/3′ dangling
+  ends plus 5 core self-complementary duplexes (aligned strings, measured Tm,
+  1 M NaCl, 10⁻⁴ M total strand concentration).
+- `layer2_tm/checks/check_bommarito2000_tm.jl` — Layer-2 overhang/core Tm check
+  (`tm(...; overhangs=true)` and `tm_cache` consistency, MAE/RMS/max bounds).
 - `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
 - `layer3_structure/extract/extract_archiveii_subset.jl` — selects that subset from ArchiveII.
 - `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check for the routine 80-RNA subset.
@@ -72,6 +83,7 @@ julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2004_tm.jl
+julia --project=. test/gold/layer2_tm/checks/check_bommarito2000_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 ```
 

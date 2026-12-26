@@ -53,7 +53,8 @@ Checks and extracted tables:
 ## Layers 2 and 3
 
 - **Layer 2 — melting temperature.** Absolute $T_m$ and salt-correction-only
-  checks against the Owczarzy 2004 and 2008 experimental datasets, on
+  checks against the Owczarzy 2004 and 2008 experimental datasets, plus the
+  Bommarito 2000 overhang/core duplex dataset, on
   [Melting Temperature](tm.md).
 - **Layer 3 — structure.** Sensitivity / PPV / F1 on the ArchiveII benchmark at
   three scales, on [Sequence Folding](fold.md).
@@ -76,6 +77,7 @@ julia --project=. test/gold/layer1_constants/checks/check_santalucia2004_dna.jl
 julia --project=. test/gold/layer1_constants/checks/check_santalucia_peyret2001.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2004_tm.jl
+julia --project=. test/gold/layer2_tm/checks/check_bommarito2000_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl

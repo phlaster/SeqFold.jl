@@ -81,6 +81,15 @@ Owczarzy et al. (2004) Table 2 (92 duplexes × 5 Na+ concentrations, 460 points)
 absolute bias +1.03, MAE 1.66, RMS 2.18, max 6.3 °C; salt-only (measured
 1020 mM reference, n=368): MAE 0.48, RMS 0.62, max 1.92 °C.
 
+Bommarito et al. (2000) Table 1 overhang/core duplexes (n=38: 33 overhang
+duplexes + 5 core; 1 M NaCl reference conditions, 10⁻⁴ M total strand
+concentration) using `tm(...; overhangs=true)`:
+overall bias −0.97 °C, MAE 1.41, RMS 1.91, max 4.10 °C; overhang subset n=33
+bias −0.95, MAE 1.45, RMS 1.92, max 4.10; dangle5 n=17 MAE 1.51/RMS 2.05;
+dangle3 n=16 MAE 1.39/RMS 1.78; core n=5 MAE 1.14/RMS 1.84. Regression bounds
+for all/overhang: MAE ≤ 2.0, RMS ≤ 2.5, max ≤ 5.0 °C. The check also verifies
+`tm_cache` consistency and equal-length core behavior.
+
 Layer 2 gaps: SantaLucia 1998 open PNAS has no raw Tm table and its salt
 formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
 

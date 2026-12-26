@@ -131,6 +131,25 @@ Secondary checks:
 The salt-correction-only check reproduces the paper's reported 0.5 °C average
 / 2.9 °C max accuracy.
 
+### Bommarito et al. (2000) overhang/core duplexes
+
+Table 1 of Bommarito et al. (2000) supplies 33 DNA duplexes with a single
+5′/3′ dangling nucleotide on each strand plus 5 core self-complementary
+duplexes (measured at 1 M NaCl, 10⁻⁴ M total strand concentration). With
+`tm(seq1, seq2; overhangs=true, conditions=MeltingConditions(100000, 0, 1000, 0, 0, 0, 0))`:
+
+| Subset | n | bias | MAE | RMS | max \|err\| |
+|---|---:|---:|---:|---:|---:|
+| All rows | 38 | −0.97 | 1.41 | 1.91 | 4.10 |
+| Overhang duplexes | 33 | −0.95 | 1.45 | 1.92 | 4.10 |
+| 5′ dangling ends | 17 | −1.05 | 1.51 | 2.05 | 4.10 |
+| 3′ dangling ends | 16 | −0.85 | 1.39 | 1.78 | 3.70 |
+| Core duplexes | 5 | −1.06 | 1.14 | 1.84 | 4.00 |
+
+Regression bounds for the all/overhang rows: MAE ≤ 2.0 °C, RMS ≤ 2.5 °C,
+max \|err\| ≤ 5.0 °C. The check also verifies `tm_cache` agrees with direct
+`tm` and that core rows match the equal-length path.
+
 ### Owczarzy et al. (2004)
 
 | Check | n | bias | MAE | RMS | max \|err\| |
@@ -142,7 +161,7 @@ The salt-correction-only check reproduces the paper's reported 0.5 °C average
     - SantaLucia (1998) open PNAS has no raw Tm table, and its salt formula is
       superseded in `tm.jl`.
     - No RNA/DNA hybrid or RNA duplex Tm dataset is currently included.
-    - Dangling-end support is validated against the 32 Bommarito (2000) /
-      SantaLucia & Hicks (2004) Table 3 entries in the Layer-1 gold check and
-      the worked examples in `docs/notes/tm_dangling_ends_spec.md`; the repository
-      does not contain a separate experimental Tm table for overhang duplexes.
+    - Dangling-end parameters are validated against the 32 Bommarito (2000) /
+      SantaLucia & Hicks (2004) Table 3 entries (Layer 1), and overhang/core
+      Tm predictions are checked against Bommarito (2000) Table 1 (Layer 2,
+      38 rows); see the overhang/core table above.
