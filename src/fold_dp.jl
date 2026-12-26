@@ -44,7 +44,17 @@ end
     return true
 end
 
-function _cache(seq, temp; molecule=:auto)
+function _normalize_salt(salt, is_dna::Bool)
+    salt === nothing && return nothing
+    salt isa Real || throw(ArgumentError("salt must be a Real value in mM or nothing, got $salt"))
+    s = Float64(salt)
+    isfinite(s) || throw(ArgumentError("salt must be finite, got $salt"))
+    (50.0 <= s <= 1100.0) || throw(ArgumentError("salt must be between 50 and 1100 mM (0.05–1.1 M monovalent cations), got $salt"))
+    is_dna || throw(ArgumentError("salt correction is not supported for RNA folding"))
+    return s
+end
+
+function _cache(seq, temp; molecule=:auto, salt=nothing)
     if !(-50 ≤ temp ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
@@ -63,8 +73,9 @@ function _cache(seq, temp; molecule=:auto)
     seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
+    salt_mM = _normalize_salt(salt, is_dna)
 
-    ctx = _thermo_context(temp_K, emap)
+    ctx = _thermo_context(temp_K, emap; salt=salt_mM)
     sd = _seqdata(seq, ctx, FoldScratch(n))
     v_cache, w_cache = _new_caches(n)
 
@@ -322,6 +333,8 @@ function _v_core!(seq::SeqData, i, j, temp, v_cache, w_cache, emap)::DPState
                 j1 = j - 1
                 e2_test_energy = _stack_internal4(seq, i, i1, j, j1, temp, emap)
                 e2_test_energy += @inbounds v_cache[i1][j1].energy
+                salt_dg = seq.ctx.salt_dg_step
+                salt_dg != 0.0 && (e2_test_energy += salt_dg)
                 if e2_test_energy < best_e2_e
                     best_e2_e = e2_test_energy
                     best_kind = 1

@@ -501,6 +501,53 @@ end
         end
     end
 
+    @testset "salt correction" begin
+        temp = 37.0 + 273.15
+        ctx_ref = SeqFold._thermo_context(temp, SeqFold.DNA_ENERGIES)
+        ctx_salt = SeqFold._thermo_context(temp, SeqFold.DNA_ENERGIES; salt=115.0)
+        @test ctx_ref.salt_dg_step == 0.0
+        @test ctx_ref !== ctx_salt
+        @test SeqFold._thermo_context(temp, SeqFold.DNA_ENERGIES; salt=115.0) === ctx_salt
+        expected_step = -temp * 0.368 * log(0.115) / 1000.0
+        @test isapprox(ctx_salt.salt_dg_step, expected_step, atol=1e-12)
+        # SantaLucia & Hicks 2004 worked example: 6-bp duplex, 5 stacks at
+        # 0.115 M Na+ shifts ΔG37 by about 1.233 kcal/mol.
+        @test isapprox(5 * ctx_salt.salt_dg_step, -0.114 * 5 * log(0.115), atol=3e-3)
+
+        s = "GCGCGCGCGCG"
+        @test fold(s; molecule=:dna) == fold(s; molecule=:dna, salt=1000)
+        d0 = dg(s; molecule=:dna)
+        d1100 = dg(s; molecule=:dna, salt=1100)
+        d1000 = dg(s; molecule=:dna, salt=1000)
+        d115 = dg(s; molecule=:dna, salt=115)
+        d50 = dg(s; molecule=:dna, salt=50)
+        @test d0 == d1000
+        @test d50 >= d115 >= d1000 >= d1100
+        @test fold(s; molecule=:dna, salt=50) isa Vector{SeqFold.FoldElement}
+
+        c0 = SeqFold.dg_cache(s; molecule=:dna)
+        c115 = SeqFold.dg_cache(s; molecule=:dna, salt=115)
+        v, w = SeqFold._cache(s, 37.0; molecule=:dna, salt=115)
+        n = length(s)
+        for i in 1:n, j in (i + 4):n
+            esum, _, _ = SeqFold._traceback_energy_sum(i, j, v, w)
+            @test c115[i, j] == esum
+        end
+        @test isapprox(c115[1, end], d115, atol=0.1)
+        @test c115[1, end] != c0[1, end]
+
+        @test_throws ArgumentError fold("GCUCAGCUGGGAGAGC"; molecule=:rna, salt=115)
+        @test_throws ArgumentError dg("GCGCGCGCGCG"; salt=115) # :auto resolves to RNA
+        @test_throws ArgumentError SeqFold.dg_cache("GCGCGCGCGCG"; salt=115)
+        @test fold("GCUCAGCUGGGAGAGC"; molecule=:rna) ==
+              fold("GCUCAGCUGGGAGAGC"; molecule=:rna, salt=nothing)
+        for bad in (40, 1101, 0, -100, Inf, NaN, "115")
+            @test_throws ArgumentError fold(s; molecule=:dna, salt=bad)
+            @test_throws ArgumentError dg(s; molecule=:dna, salt=bad)
+            @test_throws ArgumentError SeqFold.dg_cache(s; molecule=:dna, salt=bad)
+        end
+    end
+
     @testset "dg_cache" begin
         @testset "Throws" begin
             @test_throws MethodError SeqFold.dg_cache()

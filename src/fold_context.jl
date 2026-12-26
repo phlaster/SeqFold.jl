@@ -26,6 +26,7 @@ struct FoldThermoContext
     mm23_yr_ga_e::Float64
     mm23_gg_e::Float64
     mm23_uu_e::Float64
+    salt_dg_step::Float64
 end
 
 mutable struct FoldScratch
@@ -61,10 +62,11 @@ function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
 end
 
 const _THERMO_CONTEXT_LOCK = ReentrantLock()
-const _THERMO_CONTEXT_CACHE = Dict{Tuple{Bool, Float64}, FoldThermoContext}()
+const _THERMO_CONTEXT_CACHE = Dict{Tuple{Bool, Float64, Float64}, FoldThermoContext}()
 const _THERMO_CONTEXT_CAP = 32
 
-function _build_thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
+function _build_thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES,
+                                salt_mM::Union{Nothing, Float64}=nothing)
     mb_a = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp)
     mb_b = _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp)
     mb_c = _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
@@ -119,24 +121,31 @@ function _build_thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
         d_h, d_s = emap.HAIRPIN_LOOPS[k]
         hairpin_loop_e[k] = _d_g(d_h, d_s, temp)
     end
+    salt_dg_step = 0.0
+    if salt_mM !== nothing
+        mon = salt_mM / 1000.0
+        salt_dg_step = -temp * 0.368 * log(mon) / 1000.0
+        salt_dg_step == 0.0 && (salt_dg_step = 0.0)
+    end
     return FoldThermoContext(temp, emap, mb_a, mb_b, mb_c, mb_strain,
                              nn_e, tmm_e, imm_e, de_e,
                              int_loop_e, bulge_loop_e, hairpin_loop_e,
                              asym_e, closure_e, mm_ag_e, mm_ga_e, mm_gg_e, mm_uu_e,
                              mm23_ry_ag_e, mm23_yr_ag_e, mm23_ry_ga_e,
-                             mm23_yr_ga_e, mm23_gg_e, mm23_uu_e)
+                             mm23_yr_ga_e, mm23_gg_e, mm23_uu_e, salt_dg_step)
 end
 
-function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
+function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES; salt=nothing)
+    salt_mM = salt === nothing ? nothing : Float64(salt)
     if emap !== DNA_ENERGIES && emap !== RNA_ENERGIES
-        return _build_thermo_context(temp, emap)
+        return _build_thermo_context(temp, emap, salt_mM)
     end
-    key = (emap === DNA_ENERGIES, temp)
+    key = (emap === DNA_ENERGIES, temp, salt_mM === nothing ? 0.0 : salt_mM)
     lock(_THERMO_CONTEXT_LOCK)
     try
         ctx = get(_THERMO_CONTEXT_CACHE, key, nothing)
         ctx !== nothing && return ctx
-        ctx = _build_thermo_context(temp, emap)
+        ctx = _build_thermo_context(temp, emap, salt_mM)
         if length(_THERMO_CONTEXT_CACHE) >= _THERMO_CONTEXT_CAP
             empty!(_THERMO_CONTEXT_CACHE)
         end

@@ -50,8 +50,8 @@ julia> fold("CCAACCGGTTGG", temp=70)
 # See also
 [`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.FoldElement`](@ref)
 """
-function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Vector{FoldElement}
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
+function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Vector{FoldElement}
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
     n = length(seq)
     return _traceback(1, n, v_cache, w_cache)
 end
@@ -105,8 +105,8 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 # See also
 [`fold`](@ref), [`SeqFold.dg_cache`](@ref)
 """
-function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Float64
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
+function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Float64
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
     n = length(seq)
     if n < 5
         structs = _traceback(1, n, v_cache, w_cache)
@@ -179,8 +179,8 @@ This approach avoids redundant calculations when multiple energy values for diff
 # See also
 [`fold`](@ref), [`SeqFold.tm_cache`](@ref), [`SeqFold.gc_cache`](@ref)
 """
-function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Matrix{Float64}
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
+function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Matrix{Float64}
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
     n = length(seq)
     cache = fill(NaN64, n,n)
     
