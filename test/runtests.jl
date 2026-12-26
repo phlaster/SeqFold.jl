@@ -71,8 +71,9 @@ end
     @test dna_gold.max_dg_err <= 0.08
 
     tmm_gold = GoldSantaLuciaPeyret2001.check(; verbose = false)
-    @test tmm_gold.checked == 47
-    @test tmm_gold.known == ["GG/CG"]
+    @test tmm_gold.checked == 48
+    @test isempty(tmm_gold.known)
+    @test tmm_gold.corrected == ["GG/CG"]
     @test isempty(tmm_gold.failures)
     @test tmm_gold.max_dg_err <= 0.08
 

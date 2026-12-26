@@ -1,6 +1,10 @@
 #!/usr/bin/env julia
 # Extract DNA terminal-mismatch parameters from patent WO2001094611A2.
 # Usage: julia extract_santalucia_peyret2001.jl PATENT_HTML > .../santalucia_peyret2001_dna_terminal_mm.tsv
+#
+# The TSV preserves the literal published Table 2/3 values. A documented
+# correction is applied separately by the gold check via
+# santalucia_peyret2001_dna_terminal_mm_corrections.tsv (GG/CG ΔH).
 
 const PATENT_KEYS = [
     # Table 2: like-with-like terminal mismatches

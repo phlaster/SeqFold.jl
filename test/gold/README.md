@@ -43,8 +43,11 @@ test/gold/
 - `layer1_constants/extract/extract_santalucia_peyret2001.jl` — extracts terminal mismatch Tables 2–3
   from patent WO2001094611A2 into `layer1_constants/data/santalucia_peyret2001_dna_terminal_mm.tsv`.
 - `layer1_constants/checks/check_santalucia_peyret2001.jl` — standalone check of
-  `SeqFold.DNA_ENERGIES.TERMINAL_MM`; records the one known source
-  inconsistency (`GG/CG`) separately.
+  `SeqFold.DNA_ENERGIES.TERMINAL_MM`; validates all 48 entries, applying the
+  documented `GG/CG` ΔH correction from the corrections TSV.
+- `layer1_constants/data/santalucia_peyret2001_dna_terminal_mm_corrections.tsv` —
+  documented source-table transcription correction (`GG/CG` ΔH: published -0.7
+  → reconstructed -6.9 from Table 1 full/core duplexes).
 - `layer1_constants/extract/extract_bommarito2000.jl` — OCR scraper for
   Bommarito et al. (2000) Table 2 dangling-end parameters from
   `docs/papers/bommarito2000.pdf` (verifies the 32 canonical `DNA_DE` entries).
@@ -229,16 +232,23 @@ the script).
 Result: **47 of 48** entries match the patent in ΔH° (exact) and ΔG°37
 (max |ΔG°37| deviation **0.066 kcal/mol**, tolerance 0.08).
 
-### Known source inconsistency: GG/CG
+### Known source erratum: GG/CG
 
-The patent row for `GG/CG` prints `ΔH = -0.7 ± 0.5`, `ΔS = -19.2 ± 1.3`,
+The patent Table 2 row for `GG/CG` prints `ΔH = -0.7 ± 0.5`, `ΔS = -19.2 ± 1.3`,
 `ΔG°37 = -0.96 ± 0.06`, which violates ΔG°37 = ΔH − TΔS (the printed ΔH gives
 +5.25 kcal/mol). The scanned page was checked at 400 dpi; the inconsistency is
-in the printed patent, not OCR. The other 47 rows satisfy the identity within
-0.08 kcal/mol. Using the patent's own ΔS and ΔG°37 implies ΔH ≈ -6.9 kcal/mol.
-SeqFold currently carries `GG/CG => (-0.7, -19.2)` (copied from the patent);
-the gold check therefore skips this row and reports it as a known
-discrepancy. Changing it is deferred pending a confirming source/decision.
+in the printed patent, not OCR.
+
+Table 1 of the same patent provides the underlying experimental duplex
+(`G·CGATATCGG`: ΔH = -65.7 ± 0.9, ΔS = -183.6 ± 2.2, ΔG°37 = -8.81 ± 0.07)
+and its core duplex (`CGATATCG`: ΔH = -51.9 ± 0.6, ΔS = -145.3 ± 1.4,
+ΔG°37 = -6.89 ± 0.09). Two equivalent terminal mismatches are present, so
+dividing the difference by two gives ΔH = -6.9, ΔS = -19.15,
+ΔG°37 = -0.96, with propagated uncertainties matching the patent Table 2
+(±0.5, ±1.3, ±0.06). SeqFold therefore adopts `GG/CG => (-6.9, -19.2)` in
+`DNA_TERMINAL_MM`; the literal published TSV value stays `-0.7` for provenance
+and `santalucia_peyret2001_dna_terminal_mm_corrections.tsv` records the adopted
+value. The Layer-1 check validates all 48 rows using that correction.
 
 ## Layer 2: experimental Tm (Owczarzy et al. 2008)
 

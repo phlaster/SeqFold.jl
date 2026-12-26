@@ -109,7 +109,10 @@ const DNA_TERMINAL_MM = BpEnergy((
     "AG/TG" => (-1.1, -2.1),
     "TG/AG" => (-1.1, -2.7),
     "CG/GG" => (-3.8, -9.5),
-    "GG/CG" => (-0.7, -19.2),
+    # GG/CG: patent Table 2 print (-0.7, -19.2) is inconsistent with
+    # ΔS=-19.2 and ΔG37=-0.96; reconstructing from Table 1 full/core duplexes
+    # gives ΔH=-6.9. See test/gold README and corrections TSV.
+    "GG/CG" => (-6.9, -19.2),
     "AT/TT" => (-2.4, -6.5),
     "TT/AT" => (-3.2, -8.9),
     "CT/GT" => (-6.1, -16.9),

@@ -33,7 +33,7 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 |---|---|---:|---|---|
 | RNA constants | NNDB Turner 2004 (Mathews et al., PNAS 2004) | 12413 | 0 failures | ΔG°37 0.0154 kcal/mol; ΔH° 0.0 |
 | DNA Tables 1–4 + suppl. Table S1 | SantaLucia & Hicks (2004) | 271 | 0 failures | ΔG°37 0.0629 kcal/mol; ΔH° 0.0 |
-| DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 47 checked + 1 known | 0 failures (GG/CG skipped) | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
+| DNA terminal mismatches | Patent WO2001094611A2 (SantaLucia & Peyret 2001) | 48 checked (GG/CG ΔH corrected from Table 1) | 0 failures | ΔG°37 0.066 kcal/mol; ΔH° 0.0 |
 
 DNA Table 1–4 + S1 split: NN/initiation 13 (max |ΔG°37| 0.0147),
 internal mismatches 48 (0.0629), dangling ends 32 (0.0610),
@@ -45,9 +45,11 @@ Known residual gaps:
   (previous ΔS sign flip fixed; 131 entries verified). `DNA_MULTIBRANCH_S2`
   extracted for reference; current DNA multibranch is a linear fit, not a
   table lookup.
-- `GG/CG` terminal mismatch: patent prints inconsistent ΔH/ΔS/ΔG°37
-  (−0.7/−19.2/−0.96); SeqFold currently carries (−0.7, −19.2), yielding
-  +5.25 kcal/mol instead of −0.96. Documented and skipped in gold check.
+- `GG/CG` terminal mismatch source erratum: patent Table 2 prints
+  (−0.7/−19.2/−0.96); Table 1 full/core duplex reconstruction gives
+  ΔH = −6.9, ΔS = −19.15, ΔG°37 = −0.96. SeqFold adopts (−6.9, −19.2) and the
+  gold correction TSV records the provenance; all 48 terminal-mismatch entries
+  are now checked.
 - DNA extrapolated loop sizes not in Table 4: 35/39 within 0.1 kcal/mol of
   Equation 7 (max 0.234 kcal/mol, `INTERNAL:13`); not asserted.
 
