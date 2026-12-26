@@ -94,6 +94,8 @@ def main():
         jl.seval('dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'),
     )
     check("fold returns FoldElements", jl.seval('fold("ACGTACGTACGT")[1] isa SeqFold.FoldElement'), True)
+    check('tm(..., conditions="std", overhangs=True)', jl.tm("AAAGC", ".TTCG", conditions="std", overhangs=True), -52.6)
+    check_true("tm_cache overhang full", jl.seval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
     # Public non-exported helpers and caches (use SeqFold. prefix from Python)
     check("SeqFold.complement", jl.SeqFold.complement("ACGT"), "TGCA")
@@ -107,6 +109,7 @@ def main():
     check_raises('dg(..., molecule="protein")', lambda: jl.dg("GCGCGCGCGCG", molecule="protein"))
     check_raises('dg("ACGTACGTACGT", molecule="rna")', lambda: jl.dg("ACGTACGTACGT", molecule="rna"))
     check_raises('dg("ACGUACGUACGU", molecule="dna")', lambda: jl.dg("ACGUACGUACGU", molecule="dna"))
+    check_raises('tm overhang internal gap', lambda: jl.tm("AAG.C", "TTCG", overhangs=True))
     check_raises('dg(..., salt=40)', lambda: jl.dg("GCGCGCGCGCG", molecule="dna", salt=40))
     check_raises('dg(..., salt=115) RNA', lambda: jl.dg("GCGCGCGCGCG", molecule="rna", salt=115))
     check_raises('MeltingConditions("foo")', lambda: jl.MeltingConditions("foo"))

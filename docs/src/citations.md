@@ -32,6 +32,8 @@ The NNDB parameter database is hosted at
 
 ## Experimental melting-temperature data
 
+- **Bommarito, Peyret & SantaLucia (2000)** — "Thermodynamic parameters for DNA
+  sequences with dangling ends." *Nucleic Acids Research* 28(9): 1929–1934.
 - **Owczarzy, Vallone, Gallo, Paner, Lane & Benight (2004)** — "Effects of sodium
   ions on DNA duplex oligomers: improved predictions of melting temperatures."
   *Biochemistry* 43(12): 3537–3554.

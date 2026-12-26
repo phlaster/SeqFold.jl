@@ -103,6 +103,23 @@ formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
   Hicks 2004 worked example and monotonic/temperature checks), not by tuning
   gold data or regression floors.
 
+## Tm dangling-end baseline
+
+- Added opt-in terminal dangling-end support for DNA `tm`/`tm_cache` via the
+  `overhangs` keyword using the 32 Bommarito et al. (2000) dangling-end entries
+  already present in `DNA_DE` (64 keys including reverse-string aliases) and
+  checked in Layer 1 against SantaLucia & Hicks (2004) Table 3 (`DE: n=32`,
+  max |ΔG37| 0.061, max |ΔH| 0.0). The default equal-length path is unchanged
+  and preserves `DimensionMismatch` for unequal lengths.
+- All gold checks were rerun after the change with unchanged results: Layer-1
+  constants and DE; Layer-2 Tm metrics unchanged; ArchiveII structure F1 0.506
+  (80), heavy-125 F1 0.433, extended-234 F1 0.352. No new experimental Tm
+  overhang dataset is present in the repository; overhang validation is the
+  Bommarito table/reference worked-example tests plus the default snapshot
+  (`test/benchmarks/tm_dangling_default_snapshot.md`).
+- Default-path equal-length allocations are unchanged and Chairmarks impact is
+  recorded in `test/benchmarks/tm_dangling_default_impact.csv`.
+
 ## Implemented model improvements
 
 - RNA special hairpins (triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°).

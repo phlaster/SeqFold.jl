@@ -315,6 +315,56 @@ end
         end
     end
 
+    @testset "tm dangling ends/overhangs" begin
+        # Bommarito et al. (2000) worked examples: core AAGC/TTCG, :std.
+        @test tm("AAGC", "TTCG"; conditions=:std) == -55.6
+        @test tm("AAAGC", ".TTCG"; conditions=:std, overhangs=true) == -52.6
+        @test tm("AAGCA", "TTCG."; conditions=:std, overhangs=true) == -38.2
+        @test tm(".AAGC", "ATTCG"; conditions=:std, overhangs=true) == -50.9
+        @test tm("AAGC.", "TTCGA"; conditions=:std, overhangs=true) == -43.4
+        # Overhang >1: only the adjacent dangling nucleotide contributes.
+        @test tm("AAAAGC", "..TTCG"; conditions=:std, overhangs=true) == -52.6
+        # Both ends are additive and counted once each.
+        @test tm("AAAGCA", ".TTCG."; conditions=:std, overhangs=true) == -35.3
+
+        # Operates on the aligned columns directly, not accumulated string work.
+        @test tm("AAAGC", ".TTCG"; conditions=:std, overhangs=true) ==
+              SeqFold._tm_overhang_with_conditions("AAAGC", ".TTCG",
+                  SeqFold._prepare_tm_conditions(MeltingConditions(:std)))
+
+        # Default path and equal-length behavior are unchanged.
+        @test tm("AAGC", "TTCG") == tm("AAGC", "TTCG"; overhangs=false)
+        @test tm("AAGC", "TTCG"; overhangs=true) == tm("AAGC", "TTCG")
+        @test_throws DimensionMismatch tm("AAAGC", "TTCG"; overhangs=true)
+        @test_throws DimensionMismatch SeqFold.tm_cache("AAAGC", "TTCG"; overhangs=true)
+
+        # Symmetry uses the paired core, not the overhang tails.
+        @test tm("AACGT", ".TGCA"; conditions=:std, overhangs=true) == -49.2
+        @test SeqFold.tm_cache("AACGT", ".TGCA"; conditions=:std, overhangs=true)[1, end] == -49.2
+
+        # tm_cache agrees with direct tm on valid overhang slices; invalid
+        # core-length slices stay NaN and are not used as full-duplex entries.
+        for (a, b, expected) in (("AAAGC", ".TTCG", -52.6),
+                                 ("AAGCA", "TTCG.", -38.2),
+                                 ("AAAGCA", ".TTCG.", -35.3))
+            M = SeqFold.tm_cache(a, b; conditions=:std, overhangs=true)
+            @test M[1, end] == expected
+            @test M[1, end] == tm(a, b; conditions=:std, overhangs=true)
+        end
+        M5 = SeqFold.tm_cache("AAAGC", ".TTCG"; conditions=:std, overhangs=true)
+        @test M5[2, 5] == tm("AAGC", "TTCG"; conditions=:std, overhangs=true)
+        @test isnan(M5[1, 2])
+
+        # Validation of gap placement and characters.
+        @test_throws ArgumentError tm("AAG.C", "TTCGG"; overhangs=true) # internal gap
+        @test_throws ArgumentError tm("AAGC", "T.CG"; overhangs=true) # internal gap
+        @test_throws ArgumentError tm("AA.A", ".TTT"; overhangs=true) # gap-gap/mixed
+        @test_throws ArgumentError tm("A.AGC", ".TTCG"; overhangs=true) # mixed terminal strands
+        @test_throws ArgumentError tm("AAGC", "...G"; overhangs=true) # core length < 2
+        @test_throws ArgumentError tm("AAAGC", ".TTNG"; overhangs=true) # bad char
+        @test_throws ArgumentError tm("A", "."; overhangs=true) # too short
+    end
+
     @testset "gc_cache" begin
         @testset "Basic functionality" begin
             for _ in 1:100

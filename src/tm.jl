@@ -157,6 +157,207 @@ function _tm_add_pairs_single(dh::Float64, ds::Float64, seq::String, n::Int)
     return dh, ds
 end
 
+@inline function _tm_dangle_value(idx::Int)
+    dh = @inbounds DNA_DE_LUT.dh[idx]
+    isnan(dh) && error("missing dangling-end energy entry")
+    return dh, @inbounds DNA_DE_LUT.ds[idx]
+end
+
+function _tm_add_pairs_codes(dh::Float64, ds::Float64, top::Vector{UInt8},
+                             bot::Vector{UInt8}, lo::Int, n::Int)
+    @inbounds begin
+        if n == 2
+            i = lo
+            ph, ps = _tm_pair_value(
+                _bp_index(Int(top[i]), Int(top[i + 1]), Int(bot[i]), Int(bot[i + 1])), true)
+            dh += ph; ds += ps
+        else
+            i = lo
+            ph, ps = _tm_pair_value(
+                _bp_index(Int(top[i]), Int(top[i + 1]), Int(bot[i]), Int(bot[i + 1])), true)
+            dh += ph; ds += ps
+            for i in (lo + 1):(lo + n - 3)
+                ph, ps = _tm_pair_value(
+                    _bp_index(Int(top[i]), Int(top[i + 1]), Int(bot[i]), Int(bot[i + 1])), false)
+                dh += ph; ds += ps
+            end
+            i = lo + n - 2
+            ph, ps = _tm_pair_value(
+                _bp_index(Int(top[i]), Int(top[i + 1]), Int(bot[i]), Int(bot[i + 1])), true)
+            dh += ph; ds += ps
+        end
+    end
+    return dh, ds
+end
+
+function _tm_gapped_codes(seq1::AbstractString, seq2::AbstractString)
+    n1 = length(seq1)
+    n2 = length(seq2)
+    n1 < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
+    n1 == n2 || throw(DimensionMismatch("Length mismatch between sequences: $n1 vs $n2"))
+    s1 = String(seq1)
+    s2 = String(seq2)
+    (ncodeunits(s1) == n1 && ncodeunits(s2) == n2) ||
+        throw(ArgumentError("Overhang alignment requires ASCII DNA sequences and '.' gaps"))
+    cu1 = codeunits(s1)
+    cu2 = codeunits(s2)
+    top = Vector{UInt8}(undef, n1)
+    bot = Vector{UInt8}(undef, n2)
+    @inbounds for i in 1:n1
+        b1 = cu1[i] == UInt8('.') ? UInt8(0) : _tm_code(cu1[i])
+        b1 == 0 && cu1[i] != UInt8('.') && _tm_bad_char(cu1[i])
+        b2 = cu2[i] == UInt8('.') ? UInt8(0) : _tm_code(cu2[i])
+        b2 == 0 && cu2[i] != UInt8('.') && _tm_bad_char(cu2[i])
+        (b1 == 0 && b2 == 0) &&
+            throw(ArgumentError("A gap column cannot have '.' in both sequences"))
+        top[i] = b1
+        bot[i] = b2
+    end
+    return top, bot
+end
+
+function _tm_overhang_layout(top::Vector{UInt8}, bot::Vector{UInt8}, lo::Int, hi::Int;
+                             strict::Bool=false)
+    p = 0
+    q = 0
+    @inbounds for k in lo:hi
+        if top[k] != 0 && bot[k] != 0
+            p == 0 && (p = k)
+            q = k
+        end
+    end
+    if p == 0
+        strict && throw(ArgumentError("No base pairs in aligned duplex"))
+        return nothing
+    end
+    core_len = q - p + 1
+    if core_len < 2
+        strict && throw(ArgumentError("Paired duplex region must be at least 2bp"))
+        return nothing
+    end
+    @inbounds for k in p:q
+        if top[k] == 0 || bot[k] == 0
+            strict && throw(ArgumentError("Gaps are only allowed at terminal overhang positions"))
+            return nothing
+        end
+    end
+    left_strand = 0
+    if p > lo
+        @inbounds for k in lo:(p - 1)
+            t = top[k]; b = bot[k]
+            if (t != 0) == (b != 0)
+                strict && throw(ArgumentError("Invalid terminal overhang alignment"))
+                return nothing
+            end
+            s = t != 0 ? 1 : 2
+            if left_strand == 0
+                left_strand = s
+            elseif left_strand != s
+                strict && throw(ArgumentError("Only one strand may have a terminal overhang at each end"))
+                return nothing
+            end
+        end
+    end
+    right_strand = 0
+    if q < hi
+        @inbounds for k in (q + 1):hi
+            t = top[k]; b = bot[k]
+            if (t != 0) == (b != 0)
+                strict && throw(ArgumentError("Invalid terminal overhang alignment"))
+                return nothing
+            end
+            s = t != 0 ? 1 : 2
+            if right_strand == 0
+                right_strand = s
+            elseif right_strand != s
+                strict && throw(ArgumentError("Only one strand may have a terminal overhang at each end"))
+                return nothing
+            end
+        end
+    end
+    return (p, q, core_len)
+end
+
+function _tm_overhang_thermo(top::Vector{UInt8}, bot::Vector{UInt8},
+                             p::Int, q::Int, core_len::Int, lo::Int, hi::Int)
+    dh, ds = _TM_DNA_INIT
+    c_first = @inbounds top[p]
+    c_last = @inbounds top[q]
+    init_at = Int(c_first == 0x01 || c_first == 0x04) +
+              Int(c_last == 0x01 || c_last == 0x04)
+    init_gc = 2 - init_at
+    dh += init_at * _TM_DNA_INIT_AT[1] + init_gc * _TM_DNA_INIT_GC[1]
+    ds += init_at * _TM_DNA_INIT_AT[2] + init_gc * _TM_DNA_INIT_GC[2]
+    dh, ds = _tm_add_pairs_codes(dh, ds, top, bot, p, core_len)
+
+    if p > lo
+        @inbounds if top[p - 1] != 0
+            idx = _bp_index(Int(top[p - 1]), Int(top[p]), 0, Int(bot[p]))
+        else
+            idx = _bp_index(0, Int(top[p]), Int(bot[p - 1]), Int(bot[p]))
+        end
+        h, s = _tm_dangle_value(idx)
+        dh += h; ds += s
+    end
+    if q < hi
+        @inbounds if top[q + 1] != 0
+            idx = _bp_index(Int(top[q]), Int(top[q + 1]), Int(bot[q]), 0)
+        else
+            idx = _bp_index(Int(top[q]), 0, Int(bot[q]), Int(bot[q + 1]))
+        end
+        h, s = _tm_dangle_value(idx)
+        dh += h; ds += s
+    end
+
+    sc = true
+    @inbounds for k in 1:core_len
+        if top[p + core_len - k] != bot[p + k - 1]
+            sc = false
+            break
+        end
+    end
+    if sc
+        dh += _TM_DNA_SYM[1]
+        ds += _TM_DNA_SYM[2]
+    end
+
+    gc_count = 0
+    @inbounds for k in p:q
+        b = top[k]
+        if b == 0x02 || b == 0x03
+            gc_count += 1
+        end
+    end
+    return dh, ds, gc_count / core_len, core_len, sc
+end
+
+function _tm_overhang_with_conditions(seq1::AbstractString, seq2::AbstractString,
+                                      cache::TmConditionsCache)
+    top, bot = _tm_gapped_codes(seq1, seq2)
+    p, q, core_len = _tm_overhang_layout(top, bot, 1, length(top); strict=true)
+    dh, ds, gc, n, sc = _tm_overhang_thermo(top, bot, p, q, core_len, 1, length(top))
+    return _calc_tm_cached(dh, ds, gc, n, cache; selfcomp=sc)
+end
+
+function _tm_cache_overhang(seq1::AbstractString, seq2::AbstractString, cond::MeltingConditions)
+    top, bot = _tm_gapped_codes(seq1, seq2)
+    _tm_overhang_layout(top, bot, 1, length(top); strict=true)
+    n = length(top)
+    cache = fill(NaN64, n, n)
+    cond_cache = _prepare_tm_conditions(cond)
+    @inbounds for L in 2:n
+        for i in 1:(n - L + 1)
+            j = i + L - 1
+            layout = _tm_overhang_layout(top, bot, i, j; strict=false)
+            layout === nothing && continue
+            p, q, core_len = layout
+            dh, ds, gc, clen, sc = _tm_overhang_thermo(top, bot, p, q, core_len, i, j)
+            cache[i, j] = _calc_tm_cached(dh, ds, gc, clen, cond_cache; selfcomp=sc)
+        end
+    end
+    return cache
+end
+
 function _parse_tm_seq(seq::AbstractString; count_gc::Bool=true)
     n = length(seq)
     n < 2 && throw(ArgumentError("Sequences lengths have to be at least 2bp"))
@@ -226,14 +427,24 @@ function _parse_tm_single(seq::AbstractString)
 end
 
 """
-    tm(seq1, seq2; conditions=:pcr, kwargs...) -> Float64
+    tm(seq1, seq2; conditions=:pcr, overhangs=false, kwargs...) -> Float64
     tm(seq; conditions=:pcr, kwargs...)  -> Float64
 
 Calculate melting temperature (Tm °C) for DNA duplex formation using nearest-neighbor thermodynamics.
 
 # Arguments
-- `seq1::AbstractString`: DNA sequence;
-- `seq2::AbstractString`: Another DNA sequence, must be the same length as `seq1`;
+- `seq1::AbstractString`: DNA sequence (top strand, 5′→3′);
+- `seq2::AbstractString`: Another DNA sequence, aligned with `seq1` (bottom strand,
+  same index alignment; for a perfectly paired duplex this is the same-order
+  complement of `seq1`);
+- `overhangs::Bool=false`: opt-in terminal dangling-end support for Bommarito
+  et al. (2000). With `overhangs=true`, `seq1` and `seq2` must still have equal
+  string length, with `.` used only as a terminal gap in one strand (for
+  example `tm("AAAGC", ".TTCG"; overhangs=true)` is a top 5′ dangling `A`).
+  Only the dangling nucleotide adjacent to the terminal base pair contributes;
+  extra overhang bases are ignored and both-end terms are additive. Default
+  `overhangs=false` keeps the strict equal-length contract and
+  `DimensionMismatch` for unequal inputs;
 - `seq::AbstractString`: Single DNA sequence to be matched with its exact complement;
 - `conditions`: Buffer conditions specification (see below);
 - `kwargs...`: Additional parameters to override preset conditions in place.
@@ -282,10 +493,12 @@ self-complementary sequences are instead treated as ordinary mismatch duplexes.
 # See also
 [`MeltingConditions`](@ref)
 """
-function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, kwargs...)
+function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, overhangs::Bool=false, kwargs...)
     base_cond = MeltingConditions(conditions)
     cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
-    return _tm_with_conditions(seq1, seq2, _prepare_tm_conditions(cond))
+    cache = _prepare_tm_conditions(cond)
+    return overhangs ? _tm_overhang_with_conditions(seq1, seq2, cache) :
+                       _tm_with_conditions(seq1, seq2, cache)
 end
 
 function _tm_with_conditions(seq1::AbstractString, seq2::AbstractString, cond::MeltingConditions)
@@ -352,14 +565,19 @@ end
 
 
 """
-    SeqFold.tm_cache(seq1, seq2; conditions=:pcr, kwargs...) -> Matrix{Float64}
+    SeqFold.tm_cache(seq1, seq2; conditions=:pcr, overhangs=false, kwargs...) -> Matrix{Float64}
     SeqFold.tm_cache(seq; conditions=:pcr, kwargs...) -> Matrix{Float64}
 
 Compute a matrix of melting temperatures for all possible subsequences of a DNA sequence pair.
 
 # Arguments
-- `seq1::AbstractString`: DNA sequence;
-- `seq2::AbstractString`: Another DNA sequence, must be the same length as `seq1`;
+- `seq1::AbstractString`: DNA sequence (top strand, 5′→3′);
+- `seq2::AbstractString`: Another DNA sequence aligned with `seq1`; same length
+  requirement and alignment convention as `tm`. With `overhangs=true`, terminal
+  `.` gaps are accepted and matrix entries are computed for every valid aligned
+  subsequence; invalid slices remain `NaN`;
+- `overhangs::Bool=false`: opt-in terminal dangling-end support
+  (Bommarito et al., 2000), same semantics as [`tm`](@ref);
 - `seq::AbstractString`: Single DNA sequence to be matched with its exact complement;
 - `conditions`: Buffer conditions specification (see `tm` docstrings);
 - `kwargs...`: Additional parameters to override preset conditions in place.
@@ -401,9 +619,10 @@ This approach avoids redundant calculations when multiple Tm values for differen
 # See also
 [`tm`](@ref), [`SeqFold.gc_cache`](@ref), [`SeqFold.dg_cache`](@ref)
 """
-function tm_cache(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, kwargs...)::Matrix{Float64}
+function tm_cache(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, overhangs::Bool=false, kwargs...)::Matrix{Float64}
     base_cond = MeltingConditions(conditions)
     cond = isempty(kwargs) ? base_cond : MeltingConditions(base_cond; kwargs...)
+    overhangs && return _tm_cache_overhang(seq1, seq2, cond)
     seq1, seq2, n, _ = _parse_input(seq1, seq2)
 
     # selfcomp[i, j]: subsequence seq1[i:j] == reverse(seq2[i:j]); DP over length,

@@ -55,6 +55,32 @@ uses `seq1_conc` only. A single mismatch breaks the symmetry, so nearly
 self-complementary sequences are treated as ordinary mismatch duplexes.
 `tm_cache` applies the same detection to every subsequence.
 
+## Dangling ends / overhangs
+
+For DNA duplexes with terminal overhangs, `tm(seq1, seq2; overhangs=true)` and
+`tm_cache(seq1, seq2; overhangs=true)` use the nearest-neighbour dangling-end
+parameters of Bommarito, Peyret & SantaLucia (2000). `seq1` is the top strand
+written 5′→3′ and `seq2` is aligned to it as in the equal-length API; terminal
+unpaired bases are represented by `'.'` gaps in the shorter strand. Examples:
+
+```julia
+julia> tm("AAAGC", ".TTCG"; conditions=:std, overhangs=true)  # top 5' dangling A
+-52.6
+
+julia> tm("AAGCA", "TTCG."; conditions=:std, overhangs=true)  # top 3' dangling A
+-38.2
+```
+
+Only the dangling nucleotide adjacent to the terminal base pair contributes;
+extra overhang bases are ignored, both-end contributions are additive, and the
+paired core supplies initiation, symmetry and GC/length terms. The default
+`overhangs=false` preserves the existing strict equal-length API and
+`DimensionMismatch` error. Gaps are allowed only at terminal overhang positions;
+internal gaps, gap-gap columns, mixed terminal strands and cores shorter than
+2 bp throw `ArgumentError`. For T-less DNA pass the aligned complement explicitly
+(as usual for `tm` pair input). See `docs/notes/tm_dangling_ends_spec.md` for
+the model, orientation mapping and limitations.
+
 ## Exported names
 ```@docs
 tm
@@ -116,3 +142,7 @@ The salt-correction-only check reproduces the paper's reported 0.5 °C average
     - SantaLucia (1998) open PNAS has no raw Tm table, and its salt formula is
       superseded in `tm.jl`.
     - No RNA/DNA hybrid or RNA duplex Tm dataset is currently included.
+    - Dangling-end support is validated against the 32 Bommarito (2000) /
+      SantaLucia & Hicks (2004) Table 3 entries in the Layer-1 gold check and
+      the worked examples in `docs/notes/tm_dangling_ends_spec.md`; the repository
+      does not contain a separate experimental Tm table for overhang duplexes.

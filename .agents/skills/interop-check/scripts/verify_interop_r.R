@@ -57,6 +57,8 @@ check_eq("dot_bracket(seq, fold(seq))",
                     julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC")),
          julia_eval('dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'))
 check_true("fold returns FoldElement", julia_eval('fold("ACGTACGTACGT")[1] isa SeqFold.FoldElement'))
+check_eq("tm overhangs", julia_call("tm", "AAAGC", ".TTCG", conditions = "std", overhangs = TRUE), -52.6)
+check_true("tm_cache overhang full", julia_eval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
 # Public non-exported helpers and caches (SeqFold. prefix)
 check_eq("SeqFold.complement", julia_call("SeqFold.complement", "ACGT"), "TGCA")
@@ -70,6 +72,7 @@ check_true("SeqFold.dg_cache size", julia_eval('size(SeqFold.dg_cache("ACGTACGT"
 check_raises("dg protein error", julia_call("dg", "GCGCGCGCGCG", molecule = "protein"))
 check_raises("dg rna on T error", julia_call("dg", "ACGTACGTACGT", molecule = "rna"))
 check_raises("dg dna on U error", julia_call("dg", "ACGUACGUACGU", molecule = "dna"))
+check_raises("tm overhang internal gap", julia_call("tm", "AAG.C", "TTCG", overhangs = TRUE))
 check_raises("dg salt range error", julia_call("dg", "GCGCGCGCGCG", molecule = "dna", salt = 40))
 check_raises("dg salt RNA error", julia_call("dg", "GCGCGCGCGCG", molecule = "rna", salt = 115))
 check_raises("MeltingConditions bad string", julia_call("MeltingConditions", "foo"))
