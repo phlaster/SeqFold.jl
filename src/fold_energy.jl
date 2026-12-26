@@ -189,6 +189,24 @@ function _stack(seq::AbstractString, i, i1, j, j1, temp, emap)::Float64
     return _stack(sd, i, i1, j, j1, temp, emap)
 end
 
+@inline function _terminal_mm_energy(seq::SeqData, idx::Int, temp::Float64, emap::Energies)::Float64
+    ctx = seq.ctx
+    if emap === ctx.emap && temp == ctx.temp
+        return @inbounds ctx.tmm_e[idx]
+    end
+    lut = emap === RNA_ENERGIES ? RNA_TMM_LUT : DNA_TMM_LUT
+    h = @inbounds lut.dh[idx]
+    isnan(h) && return NaN
+    return _d_g(h, @inbounds(lut.ds[idx]), temp)
+end
+
+@inline function _all_c_code(code, lo, hi)
+    @inbounds for k in lo:hi
+        code[k] == 2 || return false
+    end
+    return true
+end
+
 """
 Calculate the free energy of a hairpin.
 
@@ -202,26 +220,30 @@ Args:
 Returns:
     Float64: The free energy increment from the hairpin structure.
 """
-function _hairpin(seq, i, j, temp, emap)::Float64
+function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
     # --- Length Check ---
     if j - i < 4
         return Inf
     end
 
-    hairpin = SubString(seq, i, j)
-    hairpin_len = length(hairpin) - 2
-    pair = _pair(seq, i, i + 1, j, j - 1)
+    code = seq.code
+    bi = Int(@inbounds code[i])
+    bj = Int(@inbounds code[j])
+    hairpin_len = j - i - 1
 
     # --- Terminal Pair Check ---
-    if emap.COMPLEMENT[first(hairpin)] != last(hairpin)
+    if @inbounds(_comp_code(bi)) != bj
         # not known terminal pair, nothing to close "hairpin"
         throw(ErrorException("Hairpin terminal pair does not match complement rules."))
     end
 
     # --- Special tabulated hairpin loop (total loop stability) ---
-    if !isempty(emap.SPECIAL_HAIRPIN_LOOPS) && haskey(emap.SPECIAL_HAIRPIN_LOOPS, hairpin)
-        d_h, d_s = emap.SPECIAL_HAIRPIN_LOOPS[hairpin]
-        return _d_g(d_h, d_s, temp)
+    if emap === DNA_ENERGIES
+        found, d_h, d_s = _lookup_hairpin(DNA_SPECIAL_HAIRPIN_LUT, code, i, j)
+        found && return _d_g(d_h, d_s, temp)
+    elseif emap === RNA_ENERGIES
+        found, d_h, d_s = _lookup_hairpin(RNA_SPECIAL_HAIRPIN_LUT, code, i, j)
+        found && return _d_g(d_h, d_s, temp)
     end
 
     is_rna = emap === RNA_ENERGIES
@@ -229,10 +251,12 @@ function _hairpin(seq, i, j, temp, emap)::Float64
     # --- Initialize Energy ---
     d_g::Float64 = 0.0
 
-    if !isempty(emap.TRI_TETRA_LOOPS) && haskey(emap.TRI_TETRA_LOOPS, hairpin)
-        # it's a pre-known hairpin with known value (DNA additive correction)
-        d_h, d_s = emap.TRI_TETRA_LOOPS[hairpin]
-        d_g = _d_g(d_h, d_s, temp)
+    if emap === DNA_ENERGIES
+        found, d_h, d_s = _lookup_hairpin(DNA_TRI_TETRA_LUT, code, i, j)
+        found && (d_g = _d_g(d_h, d_s, temp))
+    elseif emap === RNA_ENERGIES
+        found, d_h, d_s = _lookup_hairpin(RNA_TRI_TETRA_LUT, code, i, j)
+        found && (d_g = _d_g(d_h, d_s, temp))
     end
 
     # --- Size-Based Penalty ---
@@ -247,47 +271,45 @@ function _hairpin(seq, i, j, temp, emap)::Float64
     end
 
     # Add penalty if loop is long enough (> 3 unpaired bases) and pair exists
-    if hairpin_len > 3 && haskey(emap.TERMINAL_MM, pair)
-         d_h, d_s = emap.TERMINAL_MM[pair]
-         d_g += _d_g(d_h, d_s, temp)
+    if hairpin_len > 3
+        pair_idx = _bp_index(bi, Int(@inbounds code[i + 1]), bj, Int(@inbounds code[j - 1]))
+        tmm = _terminal_mm_energy(seq, pair_idx, temp, emap)
+        if !isnan(tmm)
+            d_g += tmm
+        end
     end
 
     if is_rna
-        first_base = first(hairpin)
-        last_base = last(hairpin)
-        loop_seq = SubString(hairpin, 2, length(hairpin) - 1)
-
         # AU/GU closing-pair end penalty (NNDB per AU/GU end: +0.45 kcal/mol)
-        closes_au_gu = (first_base == 'A' && last_base == 'U') ||
-                       (first_base == 'U' && last_base == 'A') ||
-                       (first_base == 'G' && last_base == 'U') ||
-                       (first_base == 'U' && last_base == 'G')
+        closes_au_gu = (bi == 1 && bj == 4) || (bi == 4 && bj == 1) ||
+                       (bi == 3 && bj == 4) || (bi == 4 && bj == 3)
         if closes_au_gu
             d_h, d_s = RNA_HAIRPIN_AU_GU_END_PENALTY
             d_g += _d_g(d_h, d_s, temp)
         end
 
         if hairpin_len == 3
-            if all(==('C'), loop_seq)
+            if _all_c_code(code, i + 1, j - 1)
                 d_h, d_s = RNA_HAIRPIN_C3_PENALTY
                 d_g += _d_g(d_h, d_s, temp)
             end
         elseif hairpin_len > 3
-            first_mismatch = string(hairpin[2], hairpin[end - 1])
-            if first_mismatch == "UU" || first_mismatch == "GA"
+            mi = Int(@inbounds code[i + 1])
+            mj = Int(@inbounds code[j - 1])
+            if (mi == 4 && mj == 4) || (mi == 3 && mj == 1)
                 d_h, d_s = RNA_HAIRPIN_MISMATCH_UU_GA
                 d_g += _d_g(d_h, d_s, temp)
-            elseif first_mismatch == "GG"
+            elseif mi == 3 && mj == 3
                 d_h, d_s = RNA_HAIRPIN_MISMATCH_GG
                 d_g += _d_g(d_h, d_s, temp)
             end
 
-            if first_base == 'G' && last_base == 'U' && first_mismatch == "GG"
+            if bi == 3 && bj == 4 && mi == 3 && mj == 3
                 d_h, d_s = RNA_HAIRPIN_SPECIAL_GU_CLOSURE
                 d_g += _d_g(d_h, d_s, temp)
             end
 
-            if all(==('C'), loop_seq)
+            if _all_c_code(code, i + 1, j - 1)
                 na, sa = RNA_HAIRPIN_ALL_C_A
                 nb, sb = RNA_HAIRPIN_ALL_C_B
                 d_h = na * hairpin_len + nb
@@ -298,12 +320,17 @@ function _hairpin(seq, i, j, temp, emap)::Float64
     else
         # --- Special AT Closing Penalty (SantaLucia 2004, DNA) ---
         # Add penalty if loop length is exactly 3 and closing pair involves 'A'
-        if hairpin_len == 3 && (first(hairpin) == 'A' || last(hairpin) == 'A')
+        if hairpin_len == 3 && (bi == 1 || bj == 1)
             d_g += 0.5 # kcal/mol
         end
     end
 
     return d_g
+end
+
+function _hairpin(seq::AbstractString, i, j, temp, emap)::Float64
+    sd = _seqdata(seq, _thermo_context(temp, emap))
+    return _hairpin(sd, i, j, temp, emap)
 end
 
 """
@@ -345,8 +372,6 @@ function _bulge(seq, i, i1, j, j1, temp, emap)::Float64
 
     if loop_len == 1
         # if len 1, include the delta G of intervening NN (SantaLucia 2004)
-        pair = _pair(seq, i, i1, j, j1)
-        @assert pair in keys(emap.NN)
         d_g += _stack(seq, i, i1, j, j1, temp, emap)
         if is_rna
             if i1 > i + 1
@@ -623,16 +648,22 @@ function _internal_loop(seq, i, i1, j, j1, temp, emap)::Float64
 
     # --- Terminal Mismatch Penalties ---
     # Apply penalty based on the mismatching pairs on either side of the loop
+    sd = seq isa SeqData ? seq : _seqdata(seq, _thermo_context(temp, emap))
+    code = sd.code
 
     # Left side
-    pair_left_mm = _pair(seq, i, i + 1, j, j - 1)
-    d_h, d_s = emap.TERMINAL_MM[pair_left_mm]
-    d_g += _d_g(d_h, d_s, temp)
+    pair_left_idx = _bp_index(Int(@inbounds code[i]), Int(@inbounds code[i + 1]),
+                              Int(@inbounds code[j]), Int(@inbounds code[j - 1]))
+    e_left = _terminal_mm_energy(sd, pair_left_idx, temp, emap)
+    isnan(e_left) && error("missing terminal-mismatch energy entry")
+    d_g += e_left
 
     # Right side
-    pair_right_mm = _pair(seq, i1 - 1, i1, j1 + 1, j1)
-    d_h, d_s = emap.TERMINAL_MM[pair_right_mm]
-    d_g += _d_g(d_h, d_s, temp)
+    pair_right_idx = _bp_index(Int(@inbounds code[i1 - 1]), Int(@inbounds code[i1]),
+                               Int(@inbounds code[j1 + 1]), Int(@inbounds code[j1]))
+    e_right = _terminal_mm_energy(sd, pair_right_idx, temp, emap)
+    isnan(e_right) && error("missing terminal-mismatch energy entry")
+    d_g += e_right
 
     return d_g
 end

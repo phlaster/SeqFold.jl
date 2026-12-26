@@ -184,8 +184,7 @@ function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol
             if j - i < 4
                 cache[i, j] = Inf
             else
-                structs = _traceback(i, j, v_cache, w_cache)
-                ΔG = sum(s.energy for s in structs)
+                ΔG, _, _ = _traceback_energy_sum(i, j, v_cache, w_cache)
                 cache[i, j] = ΔG
             end
         end

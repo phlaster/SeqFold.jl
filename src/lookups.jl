@@ -50,3 +50,61 @@ const RNA_NN_LUT = _make_bp_lookup(RNA_ENERGIES.NN)
 const RNA_TMM_LUT = _make_bp_lookup(RNA_ENERGIES.TERMINAL_MM)
 const RNA_IMM_LUT = _make_bp_lookup(RNA_ENERGIES.INTERNAL_MM)
 const RNA_DE_LUT = _make_bp_lookup(RNA_ENERGIES.DE)
+
+# Encoded hairpin-loop tables.  Keys are short DNA/RNA strings; encoding them
+# into per-length dense arrays avoids SubString allocation and string hashing in
+# the hairpin hot path.
+struct HairpinLUT
+    dh::Vector{Vector{Float64}}
+    ds::Vector{Vector{Float64}}
+end
+
+function _make_hairpin_lookup(table::Dict{String,Tuple{Float64,Float64}})
+    maxlen = isempty(table) ? 0 : maximum(length(k) for k in keys(table))
+    dh = [Float64[] for _ in 0:maxlen]
+    ds = [Float64[] for _ in 0:maxlen]
+    for (k, v) in table
+        L = length(k)
+        L == 0 && continue
+        c = 0
+        valid = true
+        for ch in k
+            b = _base4(ch)
+            if b == 0
+                valid = false
+                break
+            end
+            c = (c << 2) | (b - 1)
+        end
+        valid || continue
+        if isempty(dh[L + 1])
+            dh[L + 1] = fill(NaN, 4^L)
+            ds[L + 1] = zeros(4^L)
+        end
+        dh[L + 1][c + 1] = v[1]
+        ds[L + 1][c + 1] = v[2]
+    end
+    return HairpinLUT(dh, ds)
+end
+
+@inline function _lookup_hairpin(lut::HairpinLUT, code, i, j)
+    L = j - i + 1
+    (L <= 0 || L > length(lut.dh) - 1) && return (false, 0.0, 0.0)
+    @inbounds dh = lut.dh[L + 1]
+    isempty(dh) && return (false, 0.0, 0.0)
+    idx = 0
+    @inbounds for k in i:j
+        b = Int(code[k]) - 1
+        (b < 0 || b > 3) && return (false, 0.0, 0.0)
+        idx = (idx << 2) | b
+    end
+    @inbounds h = dh[idx + 1]
+    isnan(h) && return (false, 0.0, 0.0)
+    @inbounds ds = lut.ds[L + 1][idx + 1]
+    return (true, h, ds)
+end
+
+const DNA_TRI_TETRA_LUT = _make_hairpin_lookup(DNA_ENERGIES.TRI_TETRA_LOOPS)
+const RNA_TRI_TETRA_LUT = _make_hairpin_lookup(RNA_ENERGIES.TRI_TETRA_LOOPS)
+const DNA_SPECIAL_HAIRPIN_LUT = _make_hairpin_lookup(DNA_ENERGIES.SPECIAL_HAIRPIN_LOOPS)
+const RNA_SPECIAL_HAIRPIN_LUT = _make_hairpin_lookup(RNA_ENERGIES.SPECIAL_HAIRPIN_LOOPS)

@@ -391,6 +391,36 @@ end
         @test_throws ArgumentError dg("ATCG", temp=1000.0)
     end
 
+    @testset "compact DP and dg_cache fast path" begin
+        cases = [
+            ("ACGTACGTACGTACGT", :dna),
+            ("GCGCGCGCGCG", :dna),
+            ("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT", :dna),
+            ("GCUCAGCUGGGAGAGC", :rna),
+            ("AATTACGTTAC", :dna),
+        ]
+        for (seq, mol) in cases
+            v, w = SeqFold._cache(seq, 37.0; molecule=mol)
+            @test all(row -> all(x -> x isa SeqFold.DPState, row), v)
+            @test all(row -> all(x -> x isa SeqFold.DPState, row), w)
+            @test all(row -> all(x -> !(x isa SeqFold.FoldElement), row), v)
+            @test all(row -> all(x -> !(x isa SeqFold.FoldElement), row), w)
+            n = length(seq)
+            for i in 1:n, j in (i + 4):n
+                esum, ri, rj = SeqFold._traceback_energy_sum(i, j, v, w)
+                st = SeqFold._traceback(i, j, v, w)
+                @test all(x -> x isa SeqFold.FoldElement, st)
+                @test esum == sum(x -> x.energy, st)
+                @test !isempty(st) && st[1].pairs[1] == (ri, rj)
+            end
+            cache = SeqFold.dg_cache(seq; molecule=mol)
+            for i in 1:n, j in (i + 1):n
+                want = j - i < 4 ? Inf : sum(x -> x.energy, SeqFold._traceback(i, j, v, w))
+                @test cache[i, j] == want
+            end
+        end
+    end
+
     @testset "dg_cache" begin
         @testset "Throws" begin
             @test_throws MethodError SeqFold.dg_cache()
@@ -724,8 +754,8 @@ end
         n16 = length(seq16)
         vc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
         wc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
-        vc16[2][3] = SeqFold.FoldElement(-1.0)
-        wc16[2][3] = SeqFold.FoldElement(-1.0)
+        vc16[2][3] = SeqFold.DPState(-1.0)
+        wc16[2][3] = SeqFold.DPState(-1.0)
         SeqFold._fill_range!(sd16, 1, 4, temp, vc16, wc16, SeqFold.RNA_ENERGIES)
         @test wc16[1][4] === SeqFold.STRUCT_NULL
         @test vc16[2][3].energy == -1.0

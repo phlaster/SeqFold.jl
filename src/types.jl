@@ -195,9 +195,36 @@ function Base.show(io::IO, st::FoldElement)
 end
 
 
-const STRUCT_DEFAULT = FoldElement(-Inf)
-const STRUCT_NULL = FoldElement(Inf)
-const Structs = Vector{Vector{FoldElement}}
+# Compact internal DP cell: energy plus transition metadata.  Pair lists are
+# materialized as FoldElement only during public traceback.
+struct DPState
+    energy::Float64
+    kind::FoldElementKind
+    detail::NTuple{2, Int}
+    next_i::Int32
+    next_j::Int32
+    branches::Union{Nothing, Vector{Tuple{Int, Int}}}
+end
+
+DPState(energy::Float64 = -Inf) = DPState(energy, ISOLATED, (0, 0), Int32(0), Int32(0), nothing)
+DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, Int}) =
+    DPState(energy, kind, detail, Int32(0), Int32(0), nothing)
+DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, Int}, i::Integer, j::Integer) =
+    DPState(energy, kind, detail, Int32(i), Int32(j), nothing)
+DPState(energy::Float64, kind::FoldElementKind, branches::Vector{Tuple{Int, Int}}, detail::NTuple{2, Int}) =
+    DPState(energy, kind, detail, Int32(0), Int32(0), branches)
+
+Base.:(==)(a::DPState, b::DPState) =
+    a.energy == b.energy && a.kind == b.kind && a.detail == b.detail &&
+    a.next_i == b.next_i && a.next_j == b.next_j && a.branches == b.branches
+Base.Bool(st::DPState) = !isinf(st.energy) && st.energy != -Inf
+
+@inline _dp_single(st::DPState) = st.branches === nothing && st.next_i != 0
+@inline _dp_empty(st::DPState) = st.branches === nothing && st.next_i == 0
+
+const STRUCT_DEFAULT = DPState(-Inf)
+const STRUCT_NULL = DPState(Inf)
+const Structs = Vector{Vector{DPState}}
 
 
 """
