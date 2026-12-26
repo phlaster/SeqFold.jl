@@ -403,10 +403,10 @@ end
         ]
         for (seq, mol) in cases
             v, w = SeqFold._cache(seq, 37.0; molecule=mol)
-            @test all(row -> all(x -> x isa SeqFold.DPState, row), v)
-            @test all(row -> all(x -> x isa SeqFold.DPState, row), w)
-            @test all(row -> all(x -> !(x isa SeqFold.FoldElement), row), v)
-            @test all(row -> all(x -> !(x isa SeqFold.FoldElement), row), w)
+            @test all(x -> x isa SeqFold.DPState, v.cells)
+            @test all(x -> x isa SeqFold.DPState, w.cells)
+            @test all(x -> !(x isa SeqFold.FoldElement), v.cells)
+            @test all(x -> !(x isa SeqFold.FoldElement), w.cells)
             n = length(seq)
             for i in 1:n, j in (i + 4):n
                 esum, ri, rj = SeqFold._traceback_energy_sum(i, j, v, w)
@@ -430,10 +430,8 @@ end
         # Isolated-pair sentinel state (1600.0 kcal/mol) remains compact DPState
         # and is materialized only when traceback reaches it.
         v_iso, w_iso = SeqFold._cache("AATTACGTTAC", 37.0; molecule=:dna)
-        @test any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED,
-                  Iterators.flatten(w_iso)) ||
-              any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED,
-                  Iterators.flatten(v_iso))
+        @test any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED, w_iso.cells) ||
+              any(x -> x.energy == 1600.0 && x.kind === SeqFold.ISOLATED, v_iso.cells)
 
         # Equal-energy ties keep the first candidate (strict `<` in _min_struct).
         a = SeqFold.DPState(-1.0, SeqFold.STACK, (0, 0), 2, 3)
@@ -442,6 +440,21 @@ end
         @test SeqFold._min_struct(a, b) === a
         @test SeqFold._min_struct(b, a) === b
         @test SeqFold._min_struct(a, c) === c
+
+        # Packed DP cells are isbits and workspace scratch caches are reused/reset.
+        @test isbitstype(SeqFold.DPState)
+        @test sizeof(SeqFold.DPState) <= 32
+        @test SeqFold._thermo_context(310.15, SeqFold.RNA_ENERGIES) ===
+              SeqFold._thermo_context(310.15, SeqFold.RNA_ENERGIES)
+        scratch = SeqFold.FoldScratch(8)
+        vc1, wc1 = SeqFold._scratch_caches!(scratch, 8)
+        vc1[1][4] = SeqFold.DPState(-1.0)
+        push!(vc1.store.branches, (1, 8))
+        vc2, wc2 = SeqFold._scratch_caches!(scratch, 8)
+        @test vc1 === vc2 && wc1 === wc2
+        @test all(x -> x == SeqFold.STRUCT_DEFAULT, vc2.cells)
+        @test all(x -> x == SeqFold.STRUCT_DEFAULT, wc2.cells)
+        @test isempty(vc2.store.branches)
     end
 
     @testset "encoded hairpin/terminal-mismatch lookups" begin
@@ -687,8 +700,7 @@ end
             j = length(seq)
             temp = 37 + 273.15
             n = length(seq)
-            v_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
-            w_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+            v_cache, w_cache = SeqFold._new_caches(n)
             str = SeqFold._w!(seq, i, j, temp, v_cache, w_cache, SeqFold.RNA_ENERGIES)
             @test isapprox(str.energy, expected_e, atol=0.2)
         end
@@ -701,8 +713,7 @@ end
         ]
             n = length(seq)
             temp = 37 + 273.15
-            v_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
-            w_cache = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+            v_cache, w_cache = SeqFold._new_caches(n)
             str = SeqFold._w!(seq, 1, n, temp, v_cache, w_cache, emap)
             structs = fold(seq)
             @test isapprox(str.energy, sum(s.energy for s in structs); atol=0.2)
@@ -798,15 +809,13 @@ end
         # Boundary short W interval and partial cache energy restoration
         short = "GCUC"
         n = length(short)
-        vc = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
-        wc = [fill(SeqFold.STRUCT_DEFAULT, n) for _ in 1:n]
+        vc, wc = SeqFold._new_caches(n)
         @test SeqFold._w!(short, 1, 4, temp, vc, wc, SeqFold.RNA_ENERGIES) === SeqFold.STRUCT_NULL
 
         seq16 = "GCUCAGCUGGGAGAGC"
         sd16 = SeqFold._seqdata(seq16, SeqFold._thermo_context(temp, SeqFold.RNA_ENERGIES))
         n16 = length(seq16)
-        vc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
-        wc16 = [fill(SeqFold.STRUCT_DEFAULT, n16) for _ in 1:n16]
+        vc16, wc16 = SeqFold._new_caches(n16)
         vc16[2][3] = SeqFold.DPState(-1.0)
         wc16[2][3] = SeqFold.DPState(-1.0)
         SeqFold._fill_range!(sd16, 1, 4, temp, vc16, wc16, SeqFold.RNA_ENERGIES)

@@ -195,36 +195,79 @@ function Base.show(io::IO, st::FoldElement)
 end
 
 
-# Compact internal DP cell: energy plus transition metadata.  Pair lists are
-# materialized as FoldElement only during public traceback.
+# Compact isbits internal DP cell: energy plus transition metadata. Branch
+# pair lists live in a shared arena (`DPStore`) so every cell remains pointer-free.
 struct DPState
     energy::Float64
+    detail::NTuple{2, Int32}
+    a::Int32   # next_i for simple transitions, branch_off for BIFURCATION
+    b::Int32   # next_j for simple transitions, branch_len for BIFURCATION
     kind::FoldElementKind
-    detail::NTuple{2, Int}
-    next_i::Int32
-    next_j::Int32
-    branches::Union{Nothing, Vector{Tuple{Int, Int}}}
 end
 
-DPState(energy::Float64 = -Inf) = DPState(energy, ISOLATED, (0, 0), Int32(0), Int32(0), nothing)
-DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, Int}) =
-    DPState(energy, kind, detail, Int32(0), Int32(0), nothing)
-DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, Int}, i::Integer, j::Integer) =
-    DPState(energy, kind, detail, Int32(i), Int32(j), nothing)
-DPState(energy::Float64, kind::FoldElementKind, branches::Vector{Tuple{Int, Int}}, detail::NTuple{2, Int}) =
-    DPState(energy, kind, detail, Int32(0), Int32(0), branches)
+@inline _dp_detail(d::NTuple{2, <:Integer}) = (Int32(d[1]), Int32(d[2]))
+DPState(energy::Float64 = -Inf) =
+    DPState(energy, (Int32(0), Int32(0)), Int32(0), Int32(0), ISOLATED)
+DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, <:Integer}) =
+    DPState(energy, _dp_detail(detail), Int32(0), Int32(0), kind)
+DPState(energy::Float64, kind::FoldElementKind, detail::NTuple{2, <:Integer},
+        i::Integer, j::Integer) =
+    DPState(energy, _dp_detail(detail), Int32(i), Int32(j), kind)
+@inline _dp_branch_state(energy::Float64, kind::FoldElementKind,
+                         detail::NTuple{2, <:Integer}, off::Integer, len::Integer) =
+    DPState(energy, _dp_detail(detail), Int32(off), Int32(len), kind)
 
 Base.:(==)(a::DPState, b::DPState) =
     a.energy == b.energy && a.kind == b.kind && a.detail == b.detail &&
-    a.next_i == b.next_i && a.next_j == b.next_j && a.branches == b.branches
+    a.a == b.a && a.b == b.b
 Base.Bool(st::DPState) = !isinf(st.energy) && st.energy != -Inf
 
-@inline _dp_single(st::DPState) = st.branches === nothing && st.next_i != 0
-@inline _dp_empty(st::DPState) = st.branches === nothing && st.next_i == 0
+@inline _dp_single(st::DPState) = st.kind !== BIFURCATION && st.a != 0
+@inline _dp_empty(st::DPState) = st.kind !== BIFURCATION && st.a == 0
+@inline _dp_has_branches(st::DPState) = st.kind === BIFURCATION && st.b > 1
+
+mutable struct DPStore
+    branches::Vector{Tuple{Int, Int}}
+end
+DPStore() = DPStore(Tuple{Int, Int}[])
+
+struct DPCache
+    n::Int
+    cells::Vector{DPState}
+    store::DPStore
+end
+
+struct DPRow
+    cache::DPCache
+    i::Int
+end
+
+@inline function _tri_index(n::Int, i::Int, j::Int)::Int
+    return div((i - 1) * (2 * n - i + 2), 2) + (j - i + 1)
+end
+@inline Base.getindex(c::DPCache, i::Int) = DPRow(c, i)
+@inline Base.getindex(r::DPRow, j::Int) = @inbounds r.cache.cells[_tri_index(r.cache.n, r.i, j)]
+@inline function Base.setindex!(r::DPRow, v::DPState, j::Int)
+    @inbounds r.cache.cells[_tri_index(r.cache.n, r.i, j)] = v
+    return v
+end
+@inline Base.getindex(c::DPCache, i::Int, j::Int) = @inbounds c.cells[_tri_index(c.n, i, j)]
+@inline function Base.setindex!(c::DPCache, v::DPState, i::Int, j::Int)
+    @inbounds c.cells[_tri_index(c.n, i, j)] = v
+    return v
+end
+Base.size(c::DPCache) = (c.n, c.n)
 
 const STRUCT_DEFAULT = DPState(-Inf)
 const STRUCT_NULL = DPState(Inf)
 const Structs = Vector{Vector{DPState}}
+
+function _new_caches(n::Int)
+    store = DPStore()
+    len = div(n * (n + 1), 2)
+    return DPCache(n, fill(STRUCT_DEFAULT, len), store),
+           DPCache(n, fill(STRUCT_DEFAULT, len), store)
+end
 
 
 """

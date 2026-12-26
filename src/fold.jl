@@ -106,8 +106,13 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 [`fold`](@ref), [`SeqFold.dg_cache`](@ref)
 """
 function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto)::Float64
-    structs = fold(seq, temp=temp, molecule=molecule)
-    ΔG = sum(s.energy for s in structs)
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule)
+    n = length(seq)
+    if n < 5
+        structs = _traceback(1, n, v_cache, w_cache)
+        return round(sum(s.energy for s in structs), digits=2)
+    end
+    ΔG, _, _ = _traceback_energy_sum(1, n, v_cache, w_cache)
     return round(ΔG, digits=2)
 end
 

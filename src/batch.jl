@@ -168,8 +168,7 @@ function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace, scratch
     ctx = _get_context!(ws, detected::Bool)
     scratch.depth = 0
     sd = _seqdata(seq_norm, ctx, scratch)
-    v_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
-    w_cache = [fill(STRUCT_DEFAULT, n) for _ in 1:n]
+    v_cache, w_cache = _scratch_caches!(scratch, n)
     _fill_caches!(sd, n, ws.temp + 273.15, v_cache, w_cache, ctx.emap)
     return v_cache, w_cache, n
 end

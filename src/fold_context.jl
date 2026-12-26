@@ -31,9 +31,26 @@ end
 mutable struct FoldScratch
     depth::Int
     bufs::Vector{Vector{Tuple{Int,Int}}}
+    v_cache::Union{Nothing, DPCache}
+    w_cache::Union{Nothing, DPCache}
 end
 
-FoldScratch(n::Int) = FoldScratch(0, [Tuple{Int,Int}[] for _ in 1:(n + 4)])
+FoldScratch(n::Int) = FoldScratch(0, [Tuple{Int,Int}[]], nothing, nothing)
+
+function _scratch_caches!(scratch::FoldScratch, n::Int)
+    vc = scratch.v_cache
+    wc = scratch.w_cache
+    if vc === nothing || wc === nothing || vc.n != n
+        vc, wc = _new_caches(n)
+        scratch.v_cache = vc
+        scratch.w_cache = wc
+        return vc, wc
+    end
+    fill!(vc.cells, STRUCT_DEFAULT)
+    fill!(wc.cells, STRUCT_DEFAULT)
+    empty!(vc.store.branches)
+    return vc, wc
+end
 
 function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
     @inbounds for i in eachindex(dest)
@@ -43,7 +60,11 @@ function _fill_energy_lut!(dest::Vector{Float64}, lut::BpLookup, temp::Float64)
     return dest
 end
 
-function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
+const _THERMO_CONTEXT_LOCK = ReentrantLock()
+const _THERMO_CONTEXT_CACHE = Dict{Tuple{Bool, Float64}, FoldThermoContext}()
+const _THERMO_CONTEXT_CAP = 32
+
+function _build_thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
     mb_a = _d_g(RNA_MULTIBRANCH_A[1], RNA_MULTIBRANCH_A[2], temp)
     mb_b = _d_g(RNA_MULTIBRANCH_B[1], RNA_MULTIBRANCH_B[2], temp)
     mb_c = _d_g(RNA_MULTIBRANCH_C[1], RNA_MULTIBRANCH_C[2], temp)
@@ -104,6 +125,26 @@ function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
                              asym_e, closure_e, mm_ag_e, mm_ga_e, mm_gg_e, mm_uu_e,
                              mm23_ry_ag_e, mm23_yr_ag_e, mm23_ry_ga_e,
                              mm23_yr_ga_e, mm23_gg_e, mm23_uu_e)
+end
+
+function _thermo_context(temp::Float64, emap::Energies=RNA_ENERGIES)
+    if emap !== DNA_ENERGIES && emap !== RNA_ENERGIES
+        return _build_thermo_context(temp, emap)
+    end
+    key = (emap === DNA_ENERGIES, temp)
+    lock(_THERMO_CONTEXT_LOCK)
+    try
+        ctx = get(_THERMO_CONTEXT_CACHE, key, nothing)
+        ctx !== nothing && return ctx
+        ctx = _build_thermo_context(temp, emap)
+        if length(_THERMO_CONTEXT_CACHE) >= _THERMO_CONTEXT_CAP
+            empty!(_THERMO_CONTEXT_CACHE)
+        end
+        _THERMO_CONTEXT_CACHE[key] = ctx
+        return ctx
+    finally
+        unlock(_THERMO_CONTEXT_LOCK)
+    end
 end
 
 struct SeqData
