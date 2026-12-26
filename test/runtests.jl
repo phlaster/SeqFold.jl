@@ -514,8 +514,23 @@ end
         # 0.115 M Na+ shifts ΔG37 by about 1.233 kcal/mol.
         @test isapprox(5 * ctx_salt.salt_dg_step, -0.114 * 5 * log(0.115), atol=3e-3)
 
+        # Temperature scaling: the entropy correction itself is T-independent,
+        # so the free-energy step must scale linearly with temperature.
+        temp20 = 20.0 + 273.15
+        ctx_salt20 = SeqFold._thermo_context(temp20, SeqFold.DNA_ENERGIES; salt=115.0)
+        expected_step20 = -temp20 * 0.368 * log(0.115) / 1000.0
+        @test isapprox(ctx_salt20.salt_dg_step, expected_step20, atol=1e-12)
+        @test isapprox(ctx_salt20.salt_dg_step / ctx_salt.salt_dg_step,
+                       temp20 / temp, atol=1e-12)
+
         s = "GCGCGCGCGCG"
         @test fold(s; molecule=:dna) == fold(s; molecule=:dna, salt=1000)
+        @test dg(s; molecule="dna", salt=115) == dg(s; molecule=:dna, salt=115)
+        @test fold(s; molecule="dna", salt=115) == fold(s; molecule=:dna, salt=115)
+        d20_ref = dg(s; molecule=:dna, temp=20)
+        d20_salt = dg(s; molecule=:dna, temp=20, salt=115)
+        @test d20_salt > d20_ref
+        @test d20_salt != d20_ref
         d0 = dg(s; molecule=:dna)
         d1100 = dg(s; molecule=:dna, salt=1100)
         d1000 = dg(s; molecule=:dna, salt=1000)

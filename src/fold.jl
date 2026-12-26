@@ -78,7 +78,8 @@ nucleic acid sequence at a specified temperature.
 The function is a thin wrapper around the more general `fold` routine, which
 generates all energetically feasible secondary structures for the sequence.  
 Only the sum of the free-energy contributions of the returned structures is
-reported, rounded to two decimal places.
+reported, rounded to two decimal places. Sequences shorter than 5 nucleotides
+cannot form a hairpin and give `dg == -Inf`.
 
 # Arguments
 - `seq::AbstractString` – the nucleotide sequence to be folded;
@@ -90,8 +91,7 @@ reported, rounded to two decimal places.
   unless `salt` is supplied.
 - `salt` – `nothing` (default, reference) or total monovalent cation
   concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
-  not supported and throw `ArgumentError` (see [`fold`](@ref)). Sequences shorter than 5 nucleotides cannot form a
-  hairpin and give `dg == -Inf`;
+  not supported and throw `ArgumentError` (see [`fold`](@ref));
 - `structures::Vector{FoldElement}` – result of [`fold`](@ref) function.
 
 # Returns
