@@ -84,20 +84,13 @@ batch form rejects it with `ArgumentError`. See
 `docs/notes/tm_dangling_ends_spec.md` for the model, orientation mapping and
 limitations.
 
-## Exported names
+## Types and accessors
+
+`MeltingConditions` is the immutable buffer/strand-concentration type.
+Access its fields through the public getters:
+
 ```@docs
-tm
 MeltingConditions
-```
-
-## Public names
-
-`tm_cache` computes the full matrix of `Tm` values for all subsequences using
-one conditions cache; this is useful for scanning primer/probe subwindows.
-Condition accessors provide typed access to `MeltingConditions` fields:
-
-```@docs
-SeqFold.tm_cache
 ```
 
 ```@docs
@@ -108,6 +101,17 @@ SeqFold.get_k
 SeqFold.get_tris
 SeqFold.get_mg
 SeqFold.get_dntps
+```
+
+## Functions
+
+`tm` computes a duplex melting temperature. `tm_cache` computes the full matrix
+of `Tm` values for all subsequences using one conditions cache; this is useful
+for scanning primer/probe subwindows.
+
+```@docs
+tm
+SeqFold.tm_cache
 ```
 ## Validation against experimental Tm data
 

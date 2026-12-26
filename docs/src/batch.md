@@ -43,16 +43,7 @@ SeqFold.TmWorkspace
 SeqFold.FoldWorkspace
 ```
 
-## Batch functions
-
-```@docs
-SeqFold.batch!
-SeqFold.tm_batch
-SeqFold.dg_batch
-SeqFold.fold_batch
-```
-
-## Accessors
+## Workspace accessors
 
 Read workspace configuration through getters; mutable `FoldWorkspace`
 configuration is updated through validated setters:
@@ -66,4 +57,13 @@ SeqFold.get_salt
 SeqFold.set_temp!
 SeqFold.set_molecule!
 SeqFold.set_salt!
+```
+
+## Batch functions
+
+```@docs
+SeqFold.batch!
+SeqFold.tm_batch
+SeqFold.dg_batch
+SeqFold.fold_batch
 ```

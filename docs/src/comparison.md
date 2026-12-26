@@ -10,24 +10,23 @@ maintains an independent thermodynamic model, folding core and validation base.
 SeqFold.jl is validated against published primary sources, independently of
 `seqfold.py`/Biopython outputs:
 
-- NNDB Turner 2004 RNA tables and SantaLucia & Hicks (2004) DNA tables
-  (including the supplemental tables);
-- SantaLucia & Peyret (2001) DNA terminal mismatches (with the documented
-  `GG/CG` Table 1 correction);
-- experimental `Tm` datasets from Owczarzy et al. (2004, 2008) and Bommarito
-  et al. (2000) overhang/core duplexes;
-- ArchiveII structural benchmarks (Sloma & Mathews, 2016) at three scales.
+| Source | Gold data |
+|---|---|
+| NNDB Turner 2004; SantaLucia & Hicks 2004 | RNA/DNA nearest-neighbour and loop tables (including supplements) |
+| SantaLucia & Peyret 2001 | DNA terminal mismatches (with documented `GG/CG` Table 1 correction) |
+| Owczarzy et al. 2004, 2008; Bommarito et al. 2000 | experimental `Tm` datasets, including overhang/core duplexes |
+| Sloma & Mathews 2016 (ArchiveII) | structural benchmarks at three scales |
 
-The current datasets, metrics and regression floors are in
+Datasets, metrics and regression floors are in
 [`test/gold/BASELINE.md`](https://github.com/phlaster/SeqFold.jl/blob/master/test/gold/BASELINE.md)
-and [Validation and gold baseline](validation.md), including Tm gold accuracy
-and error distribution; details are on [Melting Temperature](tm.md) and
+and [Validation and gold baseline](validation.md), including Tm accuracy and
+error distributions; details are on [Melting Temperature](tm.md) and
 [Sequence Folding](fold.md).
 
 ## Structural accuracy (ArchiveII)
 
 Mean sensitivity / PPV / F1 on accepted reference structures; `seqfold`
-0.10.2 uses the same sequence subsets on the same machine.
+0.10.2 uses the same subsets on the same machine.
 
 | Subset | n | SeqFold.jl sens / PPV / F1 | seqfold 0.10.2 sens / PPV / F1 |
 |---|---:|---|---|
@@ -35,9 +34,9 @@ Mean sensitivity / PPV / F1 on accepted reference structures; `seqfold`
 | Heavy 125-RNA | 125 | **0.405 / 0.478 / 0.433** | 0.352 / 0.377 / 0.360 |
 | Extended 234-RNA | 234 | **0.327 / 0.388 / 0.352** | 0.268 / 0.285 / 0.275 |
 
-The routine 80-RNA subset has regression floors sensitivity/PPV/F1 ≥ 0.30; the
-extended subset floors are ≥ 0.28/0.28/0.25. Extended is a standalone
-regression benchmark, not part of `Pkg.test()`.
+Routine 80-RNA floors: sensitivity/PPV/F1 ≥ 0.30; extended floors:
+≥ 0.28/0.28/0.25. Extended is a standalone regression benchmark, not part of
+`Pkg.test()`.
 
 ## Runtime
 
@@ -50,31 +49,33 @@ single-machine order-of-magnitude measurements, not a reproducible benchmark):
 | Heavy 125-RNA | 2.74 s | 2.13 s |
 | Extended 234-RNA | 36.9 s | 23.7 s |
 
-SeqFold.jl is faster than `seqfold` 0.10.2 on the short subset and slower on
-the heavy/extended subsets. Exact values depend on CPU and Julia/Python
-versions; use this table as qualitative runtime context.
+SeqFold.jl is faster on the short subset and slower on heavy/extended; values
+depend on CPU and runtime versions.
 
 ## Per-call microbenchmark
 
 Per-call runtime on random DNA sequences (5–160 nt) measured with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl) on Julia 1.13.5:
-100 random sequences per length, 2 s sampling, median reported. The
-`SeqFold.jl` 0.4.0 baseline and 0.9.0 curve are plotted against `seqfold`
-0.9.0/0.10.2 on Python 3.12 (per-call wall-clock after warm-up).
-0.7.0 and 0.8.0 are omitted; the four plotted curves are 0.4.0, 0.9.0 and the
-two Python versions. Points are medians on log-log axes; mean/median/p90 data
-and the plot are in
+100 random sequences per length, 2 s sampling, median reported. The plot
+compares `SeqFold.jl` 0.9.0 and the pure-Julia 0.4.0 baseline with `seqfold`
+0.9.0/0.10.2 on Python 3.12 (per-call wall-clock after warm-up). Points are
+medians on log-log axes; mean/median/p90 data are in
 [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
 SeqFold.jl 0.9.0 is faster than both `seqfold` versions for `tm` at every
 measured length and for `fold` from 5 nt upward; 0.10.2 is the closest
-competitor. Against 0.4.0, 0.9.0 `fold` is ~19.1× faster at 80 nt
-(0.819 ms vs 15.60 ms) and ~28.1× faster at 160 nt (8.27 ms vs 232.74 ms);
-`tm` at 160 nt is ~20.4× faster (0.000360 ms vs 0.00734 ms). Benchmark
-protocols and optimization results are in `test/benchmarks/`; additional
-diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)
+competitor.
+
+| Comparison | Length | Result |
+|---|---:|---|
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 80 nt | 19.1× faster (0.819 ms vs 15.60 ms) |
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 160 nt | 28.1× faster (8.27 ms vs 232.74 ms) |
+| `SeqFold.jl` 0.9.0 vs 0.4.0 `tm` | 160 nt | 20.4× faster (0.000360 ms vs 0.00734 ms) |
+
+Benchmark protocols and optimization results are in `test/benchmarks/`;
+additional diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)
 and [batch scaling](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/batch_scaling.md).
 
 ## Implementation differences
@@ -82,9 +83,8 @@ and [batch scaling](https://github.com/phlaster/SeqFold.jl/blob/master/test/benc
 - Iterative Zuker-style DP with typed workspaces, compact `isbits` DP caches
   and encoded lookup tables.
 - Independent primary-source gold validation for constants, `Tm` and
-  ArchiveII structure (see the links above).
+  ArchiveII structure.
 - `tm` exposes Na⁺, K⁺, Tris, Mg²⁺, dNTP and strand-concentration controls;
   `fold`/`dg`/`dg_cache` provide opt-in DNA monovalent salt correction.
 - Batch entry points (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) reuse
-  workspaces; `DePPA.jl` builds downstream primer/IUPAC functionality on this
-  API.
+  workspaces; `DePPA.jl` builds downstream primer/IUPAC functionality on this API.

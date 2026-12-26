@@ -1,26 +1,28 @@
 # Calling from other languages
 
-SeqFold.jl exposes a small public surface that is usable from Python
-(`juliacall`) and R (`JuliaCall`):
+SeqFold.jl is usable from Python (`juliacall`) and R (`JuliaCall`). The same
+call patterns:
 
-- **Exported names**: `tm`, `MeltingConditions`, `dg`, `fold`, `dot_bracket`,
-  `tm_batch`, `dg_batch`, `fold_batch`.
-- **Public module-qualified names**: `SeqFold.FoldElement`,
-  `SeqFold.batch!`, `SeqFold.complement`, `SeqFold.revcomp`,
-  `SeqFold.gc_content`, `SeqFold.tm_cache`, `SeqFold.gc_cache`,
-  `SeqFold.dg_cache`, `SeqFold.AbstractBatchWorkspace`,
-  `SeqFold.TmWorkspace`, `SeqFold.FoldWorkspace`.
-
-Interop conventions:
-
-| Feature | Julia | Python (`juliacall`) | R (`JuliaCall`) |
+| Task | Julia | Python (`juliacall`) | R (`JuliaCall`) |
 |---|---|---|---|
-| Enum-like keywords | `molecule=:dna`, `conditions=:pcr`, `ntasks=:all` | strings or `jl.Symbol("dna")` | strings |
-| Batch input | vector of strings or one string | Python list or single string | `c("a", "b")` or one string (length-1 vector arrives as `String`) |
-| `ntasks` | `1`, integer, `:half`, `:all` | integer or `"half"`/`"all"` | integer or `"half"`/`"all"` |
-| Threads | `JULIA_NUM_THREADS=N` before Julia starts | same, set before importing `juliacall` (or `PYTHON_JULIACALL_THREADS=N`) | same, set before `julia_setup()` |
-| Workspaces | `TmWorkspace`/`FoldWorkspace`, even mixed DNA/RNA with `:auto` | mapped to the same module-qualified constructors | mapped to the same module-qualified constructors |
-| First call | JIT compilation takes longer | same | same |
+| `Tm`, single strand | `tm("GGGGGG")` | `jl.tm("GGGGGG")` | `julia_call("tm", "GGGGGG")` |
+| `Tm` with preset | `tm("GGGGGG"; conditions=:std)` | `jl.tm("GGGGGG", conditions="std")` | `julia_call("tm", "GGGGGG", conditions="std")` |
+| Custom conditions | `MeltingConditions(:std)` | `jl.MeltingConditions("std")` | `julia_call("MeltingConditions", "std")` |
+| Fold | `fold("ACGTACGTACGT")` | `jl.fold("ACGTACGTACGT")` | `julia_call("fold", "ACGTACGTACGT")` |
+| Free energy | `dg("GCGCGCGCGCG"; molecule=:dna)` | `jl.dg("GCGCGCGCGCG", molecule="dna")` | `julia_call("dg", "GCGCGCGCGCG", molecule="dna")` |
+| Dot-bracket | `dot_bracket(fold("ACGTACGTACGT"))` | `jl.dot_bracket(jl.fold("ACGTACGTACGT"))` | `julia_call("dot_bracket", julia_call("fold", "ACGTACGTACGT"))` |
+| `Tm` cache | `SeqFold.tm_cache("AAGC", "TTCG")` | `jl.SeqFold.tm_cache("AAGC", "TTCG")` | `julia_call("SeqFold.tm_cache", "AAGC", "TTCG")` |
+| Batch | `tm_batch(["GGGGGG", "ACGTACGT"])` | `jl.tm_batch(["GGGGGG", "ACGTACGT"])` | `julia_call("tm_batch", c("GGGGGG", "ACGTACGT"))` |
+| Batch workspace | `batch!(out, TmWorkspace(conditions=:pcr), seqs; ntasks=:all)` | `getattr(jl.SeqFold, "batch!")(out, jl.SeqFold.TmWorkspace(conditions="pcr"), seqs, ntasks="all")` | `julia_call("SeqFold.batch!", out, julia_call("SeqFold.TmWorkspace", conditions="pcr"), seqs, ntasks="all")` |
+
+Enum-like keywords accept plain strings from Python/R (`molecule="dna"`,
+`conditions="pcr"`, `ntasks="all"`); `ntasks` also accepts integers, `"half"`
+and `"all"`. Batch functions accept a sequence vector/list or a single string;
+in R a length-1 vector arrives as a single `String` and is accepted. Set
+`JULIA_NUM_THREADS=N` before Julia starts (from Python, before importing
+`juliacall`; from R, before `julia_setup()`). Workspaces are reusable but not
+safe for concurrent external use; `batch!` writes in place. First calls include
+JIT compilation time.
 
 ## Python (juliacall)
 

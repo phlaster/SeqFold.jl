@@ -54,10 +54,13 @@ in the Layer 1 TSV. Folding salt correction is opt-in DNA-only monovalent
 opt-in DNA support (`overhangs=true`, Bommarito et al. 2000). Default folding
 remains the 1 M NaCl reference and equal-length behavior.
 
-Future 1.x work includes newer DNA parameter sets, GC-rich accuracy, full NNDB
-coaxial/stacking configurations, RNA/RNA and DNA/RNA `Tm`; peak RSS and batch
-scaling diagnostics are documented under
-[`test/benchmarks/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/benchmarks).
+### Future work
+
+- Newer DNA parameter sets and GC-rich accuracy improvements.
+- Full NNDB coaxial/stacking configurations and other RNA model work.
+- RNA/RNA and DNA/RNA `Tm` parameterization and experimental validation.
+- Peak RSS and batch scaling diagnostics are tracked under
+  [`test/benchmarks/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/benchmarks).
 
 For PCR primer construction and degenerate IUPAC bases see
 [DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.

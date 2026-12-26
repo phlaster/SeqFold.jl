@@ -111,37 +111,39 @@ would resolve to RNA. The batch API mirrors this through
     33:415–440, Eqs. 4–5. See also the salt model notes in
     `docs/notes/salt_correction_spec.md`.
 
-## Exported names
-```@docs
-fold
-dot_bracket
-dg
-```
+## Types and accessors
 
-## Public names
+### FoldResult and FoldElement
 
-`dg_cache` computes the minimum free energy for every subinterval of a
-sequence in one DP fill; its docstring documents the full-sequence boundary
-convention and `dg_cache[1, end] == dg(seq)`.
-
-```@docs
-SeqFold.dg_cache
-```
-
-`FoldResult` wraps the folded sequence and its motif list; `FoldElement` is the
-element type and `FoldElementKind` its motif tag. Access data through the public
-getters rather than internal fields:
+`FoldResult` wraps the folded sequence and its motif list. `FoldElement` is the
+element type and `FoldElementKind` its motif tag. Use the public getters rather
+than internal fields:
 
 ```@docs
 SeqFold.FoldResult
 SeqFold.get_sequence
 SeqFold.get_elements
 SeqFold.FoldElement
-SeqFold.FoldElementKind
 SeqFold.get_energy
 SeqFold.get_kind
 SeqFold.get_pairs
 SeqFold.get_detail
+SeqFold.FoldElementKind
+```
+
+## Functions
+
+`fold` computes the optimal motif list wrapped in a `FoldResult`; `dot_bracket`
+renders its dot-bracket notation; `dg` sums the element energies. `dg_cache`
+computes the minimum free energy for every subinterval of a sequence in one DP
+fill; its docstring documents the full-sequence boundary convention and
+`dg_cache[1, end] == dg(seq)`.
+
+```@docs
+fold
+dot_bracket
+dg
+SeqFold.dg_cache
 ```
 ## Structural validation (ArchiveII)
 
