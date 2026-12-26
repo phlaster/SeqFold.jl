@@ -106,15 +106,14 @@ these tables as order-of-magnitude evidence rather than fixed benchmarks.
 
 The chart below compares per-call runtime on random DNA sequences of lengths
 5, 10, 20, 40, 80 and 160 nt, using the same sequences for all implementations.
-`SeqFold.jl` 0.9.0-pre and 0.4.0 were measured on Julia 1.13.5 with
+`SeqFold.jl` 0.9.0 and 0.4.0 were measured on Julia 1.13.5 with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl): each benchmark
 used 100 random sequences and collected samples for 2 seconds per benchmark.
 Both Julia curves cycle through the sequence set with fresh input per call and
-report the median per-call time; the 0.9.0-pre curve is the current pre-0.9
-branch. Python `seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python
-3.12 with per-call wall-clock timing after warm-up. The 0.9.0-pre curve is the
+report the median per-call time; the 0.9.0 curve is the current code. Python `seqfold` 0.10.2 and `seqfold` 0.9.0 were measured on Python
+3.12 with per-call wall-clock timing after warm-up. The 0.9.0 curve is the
 current code; 0.7.0 and 0.8.0 are omitted so the chart keeps four curves
-(0.4.0 baseline, 0.9.0-pre, and two seqfold versions).
+(0.4.0 baseline, 0.9.0, and two seqfold versions).
 Points show the median time per call on a log-log scale. The median is used
 instead of the mean because per-call times are right-skewed: a few unusually
 slow calls (for example GC pauses) pull the mean up even though most calls
@@ -123,16 +122,16 @@ are fast. The underlying mean/median/p90 data are available in
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-SeqFold.jl 0.9.0-pre is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm`
+SeqFold.jl 0.9.0 is faster than both `seqfold` 0.10.2 and 0.9.0 for `tm`
 at every measured length, and for `fold` from 5 nt upward; `seqfold` 0.10.2
 remains the closest competitor, while the advantage over `seqfold` 0.9.0 grows
 rapidly with length. Against SeqFold.jl 0.4.0 (light purple), the current
-0.9.0-pre `fold` curve is about 19.1× faster at 80 nt (0.819 ms vs 15.60 ms
+0.9.0 `fold` curve is about 19.1× faster at 80 nt (0.819 ms vs 15.60 ms
 per sequence) and about 28.1× faster at 160 nt (8.27 ms vs 232.74 ms). `tm`
 at 160 nt is about 20.4× faster than 0.4.0 (0.000360 ms vs 0.00734 ms),
-reflecting the pre-0.9 `tm` optimization.
+reflecting the 0.9 `tm` optimization.
 
-The pre-0.9 curve includes the `tm` optimization and the fold/dg core
+The 0.9 curve includes the `tm` optimization and the fold/dg core
 optimization: packed isbits `DPState` caches with a shared branch arena,
 reusable workspace caches, an energy-only `dg`/`dg_cache` fast path, and
 encoded hairpin/terminal-mismatch lookups. The dedicated fold/dg before/after
