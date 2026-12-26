@@ -84,6 +84,25 @@ absolute bias +1.03, MAE 1.66, RMS 2.18, max 6.3 °C; salt-only (measured
 Layer 2 gaps: SantaLucia 1998 open PNAS has no raw Tm table and its salt
 formula is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
 
+## Folding salt correction baseline
+
+- Added an opt-in DNA-only monovalent salt correction for `fold`, `dg` and
+  `dg_cache` (`salt` keyword, mM total monovalent cations, 50–1100 mM;
+  SantaLucia & Hicks 2004 Eqs. 4–5: per canonical stack
+  `ΔS += 0.368 ln([Mon+])` cal/K/mol). The default `salt=nothing` path remains
+  the exact 1 M NaCl reference and is byte-identical to the previous baseline.
+- All gold checks were rerun after the change with unchanged results:
+  Layer-1 constants 271/13/47 and NNDB 12413 entries; Layer-2 Tm metrics
+  (Owczarzy 2008 n=1270 bias +1.06, MAE 1.58, RMS 2.01, max 6.0 °C; Owczarzy
+  2004 n=460 bias +1.03, MAE 1.66, RMS 2.18, max 6.3 °C); ArchiveII structure
+  F1 0.506 (80), heavy-125 F1 0.433, extended-234 F1 0.352.
+- No salt-mode structural gold re-baseline is applicable: the ArchiveII sets
+  are RNA and explicit RNA salt conditions are rejected until a primary-source
+  RNA salt model/dataset is available; there is no DNA structural gold set.
+  Salt-mode validation is by primary-source reference tests (SantaLucia &
+  Hicks 2004 worked example and monotonic/temperature checks), not by tuning
+  gold data or regression floors.
+
 ## Implemented model improvements
 
 - RNA special hairpins (triloop/tetraloop/hexaloop total loop ΔG°37/ΔH°).
