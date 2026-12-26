@@ -1,5 +1,7 @@
 # Utility functions
 
+Small sequence helpers used alongside the main `tm`, `fold` and `dg` APIs.
+
 ## Public names
 
 ```@docs

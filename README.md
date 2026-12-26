@@ -35,7 +35,7 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
 # 80.4
 
 seq = "ACACGCAGCGGGTGTGGCTGTGGTGC"
-dot_bracket(seq, fold(seq))
+dot_bracket(fold(seq))
 # "((.((...)).))............."
 dg(seq)
 # -2.9

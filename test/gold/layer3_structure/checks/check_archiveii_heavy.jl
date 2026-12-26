@@ -39,7 +39,7 @@ function main()
         family = parts[2]
         seq = parts[4]
         ref_db = parts[5]
-        pred_db = dot_bracket(seq, fold(seq))
+        pred_db = dot_bracket(fold(seq))
         rp = base_pairs(ref_db)
         pp = base_pairs(pred_db)
         tp = length(intersect(rp, pp))

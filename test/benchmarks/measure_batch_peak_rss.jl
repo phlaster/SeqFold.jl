@@ -38,7 +38,7 @@ function main()
         ws = SeqFold.FoldWorkspace(temp=37.0, molecule=:auto)
         SeqFold.batch!(out, ws, seqs; ntasks=nt)
     elseif op == "fold_workspace_batch"
-        out = Vector{Vector{SeqFold.FoldElement}}(undef, length(seqs))
+        out = Vector{SeqFold.FoldResult}(undef, length(seqs))
         ws = SeqFold.FoldWorkspace(temp=37.0, molecule=:auto)
         SeqFold.batch!(out, ws, seqs; ntasks=nt)
     else

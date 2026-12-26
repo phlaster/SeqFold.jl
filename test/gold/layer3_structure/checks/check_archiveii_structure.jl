@@ -47,7 +47,7 @@ function check(; verbose::Bool = true)
         length(parts) == 5 || error("line $lineno: expected 5 columns")
         seq = parts[4]
         ref_db = parts[5]
-        pred_db = dot_bracket(seq, fold(seq))
+        pred_db = dot_bracket(fold(seq))
         ref_pairs = Set(base_pairs(ref_db))
         pred_pairs = Set(base_pairs(pred_db))
         tp = length(intersect(ref_pairs, pred_pairs))

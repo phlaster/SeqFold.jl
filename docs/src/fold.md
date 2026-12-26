@@ -10,7 +10,9 @@ julia> seq = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 julia> # Get the list of possible secondary structures for a sequence
 
 julia> folded = fold(seq) # calculated at 37°C by default, Julia uses 1-based indexing
-12-element Vector{SeqFold.FoldElement}:
+FoldResult("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT", 12 elements)
+
+julia> SeqFold.get_elements(folded) # 12-element Vector{SeqFold.FoldElement}
     3   40   -1.3  STACK:GA/CT    
     4   39   -1.4  STACK:AGG/TGC  
     6   37   -1.5  STACK:GT/CA    
@@ -24,17 +26,19 @@ julia> folded = fold(seq) # calculated at 37°C by default, Julia uses 1-based i
    19   26   -1.0  STACK:AA/TT    
    20   25    3.5  HAIRPIN:AC/TG 
 
-julia> dot_bracket(seq, folded) # get the dot-bracket notation
+julia> dot_bracket(folded) # get the dot-bracket notation
 "..((.((((.((...((.((....)).)).)).)))).)).........."
 
-julia> folded_hot = fold(seq, temp=80)
+julia> folded_hot = fold(seq, temp=80);
+
+julia> SeqFold.get_elements(folded_hot)
 4-element Vector{SeqFold.FoldElement}:
     7   19   -0.4  STACK:TC/AG    
     8   18   -0.5  STACK:CA/GT    
     9   17   -0.4  STACK:AG/TC    
    10   16    3.6  HAIRPIN:GC/CC 
 
-julia> dot_bracket(seq, folded_hot) # at a higher temperature number of secondary structures is decreased
+julia> dot_bracket(folded_hot) # at a higher temperature number of secondary structures is decreased
 "......((((.....))))..............................."
 
 julia> dg(folded) # get the total free energy of the predicted secondary structures
@@ -46,6 +50,20 @@ julia> dg(folded_hot)
 julia> dg(seq, temp=4) # this method calls the computationally intensive `fold` internally
 -16.2
 ```
+
+## Folding model
+
+SeqFold uses a Zuker-style dynamic programme with nearest-neighbour
+thermodynamics (SantaLucia & Hicks 2004 for DNA, Turner et al. 2009 for RNA).
+Hairpins, stacks, bulges, internal loops and multibranch loops are scored from
+the corresponding parameter tables; `fold` returns the optimal motif list, `dg`
+sums its energies and `dg_cache` fills all subinterval energies.
+
+An isolated base pair `(i,j)` — one where neither `(i-1,j+1)` nor `(i+1,j-1)`
+is complementary — is assigned a 1600.0 kcal/mol penalty to prune such
+unphysical pairs during the DP. This optimization applies to all sequence
+lengths. Sequences shorter than 5 nt cannot close a hairpin and return the
+placeholder `-Inf` structure.
 
 ## Molecule selection
 
@@ -66,12 +84,12 @@ For DNA, `fold`, `dg` and `dg_cache` accept an opt-in keyword
 reference and is unchanged. Explicit salt uses the monovalent correction of
 SantaLucia & Hicks (2004), Eqs. 4–5:
 
-```text
-ΔS°[Mon+] = ΔS°[1 M NaCl] + 0.368 × (N/2) × ln[Mon+]
+```math
+\Delta S^\circ[\mathrm{Mon}^+] = \Delta S^\circ[1\,\mathrm{M\ NaCl}] + 0.368 \frac{N}{2} \ln[\mathrm{Mon}^+]
 ```
 
-where `N` is the number of phosphates in a duplex and `N/2 = L − 1` for a
-contiguous helix of `L` base pairs. In SeqFold the correction is applied once
+where $N$ is the number of phosphates in a duplex and $N/2 = L - 1$ for a
+contiguous helix of $L$ base pairs. In SeqFold the correction is applied once
 per canonical stacked base-pair step (`STACK`/`STACK_DE`), with `ΔS` in
 cal/K/mol and `ΔH` held salt-independent; loops, bulges, hairpins,
 multibranch penalties and isolated pairs are not directly corrected. This
@@ -101,14 +119,29 @@ dg
 ```
 
 ## Public names
+
+`dg_cache` computes the minimum free energy for every subinterval of a
+sequence in one DP fill; its docstring documents the full-sequence boundary
+convention and `dg_cache[1, end] == dg(seq)`.
+
 ```@docs
+SeqFold.dg_cache
+```
+
+`FoldResult` wraps the folded sequence and its motif list; `FoldElement` is the
+element type and `FoldElementKind` its motif tag. Access data through the public
+getters rather than internal fields:
+
+```@docs
+SeqFold.FoldResult
+SeqFold.get_sequence
+SeqFold.get_elements
 SeqFold.FoldElement
 SeqFold.FoldElementKind
 SeqFold.get_energy
 SeqFold.get_kind
 SeqFold.get_pairs
 SeqFold.get_detail
-SeqFold.dg_cache
 ```
 ## Structural validation (ArchiveII)
 
@@ -170,7 +203,7 @@ Per-family F1:
   2×2 −1.1, 1×5 +5.1, 2×3 +1.3 reproduced within 0.01 kcal/mol).
 - Multibranch initiation per NNDB Turner 2004 (average asymmetry + strain;
   a=9.25, b=0.91, c=−0.63, strain=3.14).
-- Large-loop extrapolation (>30 nt) uses the `1.75 RT ln(n/30)` continuation
+- Large-loop extrapolation (>30 nt) uses the $1.75 RT \ln(n/30)$ continuation
   for RNA hairpins/bulges/internal loops — literature-correct, ArchiveII
   metrics unchanged.
 - Bulge model follows NNDB (special C bulge, state entropy, AU/GU end

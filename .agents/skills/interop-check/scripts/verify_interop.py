@@ -89,11 +89,12 @@ def main():
     check('fold(..., salt=115) via dg', jl.dg(jl.fold("GCGCGCGCGCG", molecule="dna", salt=115)), jl.dg("GCGCGCGCGCG", molecule="dna", salt=115))
     check("dg(fold(seq))", jl.dg(jl.fold("ACGTACGTACGT", molecule="dna")), jl.dg("ACGTACGTACGT", molecule="dna"))
     check(
-        'dot_bracket(seq, fold(seq))',
-        jl.dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC")),
-        jl.seval('dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'),
+        'dot_bracket(fold(seq))',
+        jl.dot_bracket(jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC")),
+        jl.seval('dot_bracket(fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'),
     )
-    check("fold returns FoldElements", jl.seval('fold("ACGTACGTACGT")[1] isa SeqFold.FoldElement'), True)
+    check("fold returns FoldResult", jl.seval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'), True)
+    check("fold elements", jl.seval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'), True)
     check('tm(..., conditions="std", overhangs=True)', jl.tm("AAAGC", ".TTCG", conditions="std", overhangs=True), -52.6)
     check_true("tm_cache overhang full", jl.seval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
@@ -152,7 +153,7 @@ def main():
     check("batch! FoldWorkspace dg", getattr(jl.SeqFold, "batch!")(out_dg, ws_f, ["GCGCGCGCGCG"]), [-1.6])
     check_true(
         "batch! FoldWorkspace fold",
-        jl.seval('begin out=Vector{Vector{SeqFold.FoldElement}}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(out[end]) == 4 end'),
+        jl.seval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(SeqFold.get_elements(out[end])) == 4 end'),
     )
     check_true("workspace show", jl.seval('occursin("TmWorkspace", sprint(show, SeqFold.TmWorkspace(conditions="pcr")))'))
 

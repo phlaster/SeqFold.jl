@@ -18,8 +18,7 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
   experimental validation against Owczarzy datasets.
 - [Sequence Folding](fold.md) — Zuker-style folding, dot-bracket output and
   ArchiveII structural validation.
-- [Other Functions](utils.md) — sequence utilities and public helpers.
-- [Scope and limitations](scope.md) — supported calculations and known model limits.
+- [Utility functions](utils.md) — sequence utilities and public helpers.
 - [Validation and gold baseline](validation.md) — independent primary-source
   gold data, Layer 1 constants and methodology.
 - [Comparison with `seqfold`](comparison.md) — accuracy/runtime comparison,
@@ -28,28 +27,37 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
   (JuliaCall).
 - [Citations and references](citations.md) — underlying literature.
 
-## API stability and compatibility
+## Scope and limitations
 
-Public API is the exported names plus the names marked `public` in
-[`src/SeqFold.jl`](https://github.com/phlaster/SeqFold.jl/blob/master/src/SeqFold.jl):
-result types and enum constants, workspaces, batch entry points, caches,
-sequence utilities and documented getters/setters. Other types and fields
-(for example DP caches and internal context/scratch structures) are
-implementation details. Function docstrings document argument units, return
-values and raised exception types; extended model limits are in
-[Scope and limitations](scope.md).
+`SeqFold.jl` covers DNA melting temperature (`tm`, `tm_cache`, batch/workspace
+APIs) and DNA/RNA secondary-structure folding (`fold`, `dg`, `dg_cache`,
+batch/workspace APIs). RNA/RNA and DNA/RNA hybrid `Tm` are outside the current
+scope.
 
-Before 1.0, minor releases may include API changes required for stabilization,
-documented in release notes. From 1.0 onward SemVer applies: breaking public API
-changes require a major release; backwards-compatible additions are minor,
-fixes/docs are patches. Deprecated public names are documented and kept for at
-least one minor release when practical. A public API or result-type change
-requires a downstream DePPA.jl compatibility review.
+Folding uses NNDB Turner 2004 RNA parameters (special hairpins, helix-end and
+loop penalties, internal-loop tables, multibranch initiation and 1.75 RT
+large-loop continuation) and SantaLucia & Hicks 2004 DNA parameters. Multibranch
+and exterior stacking still use a simplified legacy stacking approximation;
+full NNDB stacking configurations and coaxial stacking are not implemented.
+ArchiveII baseline F1 is 0.506 (80 RNA), 0.433 (heavy 125) and 0.352 (extended
+234); weak long/structured families (e.g. tmRNA 0.103, group I intron 0.210,
+long RNAs 0.239) are known limits. The routine 80-RNA gate runs in `Pkg.test()`;
+heavy/extended sets are standalone pre-release checks.
 
-`tm_cache`, `gc_cache` and `dg_cache` remain public utilities; their matrix
-shapes and `dg_cache` boundary caveat are documented in the function
-docstrings. `src/` intentionally stays a flat set of cohesive files before 1.0;
-internal file boundaries are not public API.
+DNA parameter policy: NN/loop/terminal-mismatch tables are checked against
+SantaLucia & Hicks (2004) and SantaLucia & Peyret (2001); terminal mismatch
+`GG/CG` uses the documented Table 1 reconstruction (ΔH = -6.9, ΔS = -19.2
+kcal/mol); `DNA_MULTIBRANCH_S2` is extracted for reference while the model uses
+a linear fit; DNA loop sizes outside Table 4 are extrapolated and not asserted
+in the Layer 1 TSV. Folding salt correction is opt-in DNA-only monovalent
+(50–1100 mM, SantaLucia & Hicks 2004 Eqs. 4–5); terminal dangling ends are
+opt-in DNA support (`overhangs=true`, Bommarito et al. 2000). Default folding
+remains the 1 M NaCl reference and equal-length behavior.
+
+Future 1.x work includes newer DNA parameter sets, GC-rich accuracy, full NNDB
+coaxial/stacking configurations, RNA/RNA and DNA/RNA `Tm`; peak RSS and batch
+scaling diagnostics are documented under
+[`test/benchmarks/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/benchmarks).
 
 For PCR primer construction and degenerate IUPAC bases see
 [DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.

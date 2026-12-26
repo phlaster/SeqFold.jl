@@ -46,7 +46,7 @@ function main()
         emit(io, "fold", "scalar", length(seqs), "1", () -> [fold(s; molecule=:auto) for s in seqs])
         ws_f = SeqFold.FoldWorkspace(temp=37.0, molecule=:auto)
         out_dg = Vector{Float64}(undef, length(seqs))
-        out_fold = Vector{Vector{SeqFold.FoldElement}}(undef, length(seqs))
+        out_fold = Vector{SeqFold.FoldResult}(undef, length(seqs))
         for nt in nt_values
             nt_label = nt === :all ? "all" : string(nt)
             emit(io, "dg", "batch", length(seqs), nt_label,

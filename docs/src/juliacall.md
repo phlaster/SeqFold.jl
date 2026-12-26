@@ -13,23 +13,14 @@ SeqFold.jl exposes a small public surface that is usable from Python
 
 Interop conventions:
 
-- Enum-like keywords accept plain strings as well as Julia `Symbol`s:
-  `molecule="dna"`, `conditions="pcr"`, `ntasks="all"` (in Python
-  `jl.Symbol("dna")` also works).
-- Batch functions accept a vector/list of sequences, or a single string for a
-  one-sequence batch. Python lists work directly in `juliacall`; in R,
-  `c("seq1", "seq2")` works, while a length-1 R vector arrives as a single
-  `String` (also accepted).
-- `ntasks` defaults to `1`; integers up to `Threads.nthreads()` (integer-valued
-  numeric values from R are accepted), or `"half"`/`"all"` (also `:half`/`:all`).
-  To use multiple Julia threads from Python, set `JULIA_NUM_THREADS=2` or
-  `PYTHON_JULIACALL_THREADS=2` **before importing `juliacall`**; from R set
-  `JULIA_NUM_THREADS=2` before `julia_setup()`. Verify with
-  `Threads.nthreads()`. The thread count is fixed when Julia starts.
-- `TmWorkspace` and `FoldWorkspace` accept keyword or positional configuration;
-  `batch!` is the mutating primary entry point (`out` is written in place and
-  the workspace cache is reused).
-- The first call to a Julia function takes longer because of JIT compilation.
+| Feature | Julia | Python (`juliacall`) | R (`JuliaCall`) |
+|---|---|---|---|
+| Enum-like keywords | `molecule=:dna`, `conditions=:pcr`, `ntasks=:all` | strings or `jl.Symbol("dna")` | strings |
+| Batch input | vector of strings or one string | Python list or single string | `c("a", "b")` or one string (length-1 vector arrives as `String`) |
+| `ntasks` | `1`, integer, `:half`, `:all` | integer or `"half"`/`"all"` | integer or `"half"`/`"all"` |
+| Threads | `JULIA_NUM_THREADS=N` before Julia starts | same, set before importing `juliacall` (or `PYTHON_JULIACALL_THREADS=N`) | same, set before `julia_setup()` |
+| Workspaces | `TmWorkspace`/`FoldWorkspace`, even mixed DNA/RNA with `:auto` | mapped to the same module-qualified constructors | mapped to the same module-qualified constructors |
+| First call | JIT compilation takes longer | same | same |
 
 ## Python (juliacall)
 
@@ -69,8 +60,7 @@ jl.fold("ACGTACGTACGT", molecule="dna")
 jl.dg("GCGCGCGCGCG", molecule="dna")
 # -1.6
 jl.dg(jl.fold("ACGTACGTACGT", molecule="dna"))
-jl.dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC",
-               jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))
+jl.dot_bracket(jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))
 # "((.((...)).))............."
 ```
 
@@ -130,7 +120,7 @@ folded structures; construct the typed output vector with `jl.seval`:
 ```python
 jl.seval('''
 begin
-    out = Vector{Vector{SeqFold.FoldElement}}(undef, 1)
+    out = Vector{SeqFold.FoldResult}(undef, 1)
     ws = SeqFold.FoldWorkspace(temp=37.0, molecule="dna")
     SeqFold.batch!(out, ws, ["ACGTACGTACGT"])
     out
@@ -244,7 +234,7 @@ For `FoldWorkspace` folding (typed `FoldElement` output), use `julia_eval`:
 
 ```r
 julia_eval('begin
-    out = Vector{Vector{SeqFold.FoldElement}}(undef, 1)
+    out = Vector{SeqFold.FoldResult}(undef, 1)
     ws = SeqFold.FoldWorkspace(temp=37.0, molecule="dna")
     SeqFold.batch!(out, ws, ["ACGTACGTACGT"])
     length(out)

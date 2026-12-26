@@ -1,31 +1,22 @@
 """
-    fold(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Vector{FoldElement}
+    fold(seq; temp = 37.0, molecule = :auto, salt = nothing) -> FoldResult
 
 Predict the minimum free energy secondary structure of a nucleic acid sequence using a
 dynamic programming algorithm based on the [Zuker and Stiegler (1981) approach](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC326673/pdf/nar00394-0137.pdf).
 
-Implements the core of the nucleic acid folding algorithm. It calculates the
-thermodynamically most stable secondary structure for a given single-stranded
-DNA or RNA sequence. The result is a vector of  [`SeqFold.FoldElement`](@ref) objects, each element representing a
-distinct secondary structure (e.g., hairpin loop, stacked pair, bulge, interior loop, multibranch loop)
-that contributes to the overall folded structure.
+Predict the minimum free energy secondary structure of a single-stranded DNA or
+RNA sequence. The result is a vector of [`SeqFold.FoldElement`](@ref) objects,
+one per structural motif (stack, hairpin, bulge, internal loop or multibranch
+loop).
 
-    An optimization is applied where "isolated" base pairs (those not adjacent to other base pairs)
-    are penalized with a high energy cost (1600.0 kcal/mol) to speed up computation. A base pair `(i,j)`
-    is considered isolated if neither the pair `(i-1, j+1)` nor the pair `(i+1, j-1)` are complementary
-    according to the sequence's complementarity rules. This optimization is applied regardless of
-    sequence length.
+Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004
+for DNA, Turner et al. 2009 for RNA). For DNA, an opt-in monovalent salt
+correction is available through `salt` (`50`–`1100` mM); see
+[Sequence Folding](fold.md) for the model, isolated-pair optimization and salt
+details. RNA salt is rejected with `ArgumentError`.
 
-    Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004 for DNA,
-    Turner et al. 2009 for RNA). By default no salt correction is applied. For DNA,
-    an opt-in monovalent salt correction is available via `salt` (mM total
-    monovalent cations, `50 ≤ salt ≤ 1100`), using SantaLucia & Hicks (2004)
-    Eqs. 4–5 per canonical helix stack (`ΔS += 0.368 ln[Mon+]` cal/K/mol).
-    Explicit salt conditions are not supported for RNA folding and throw an
-    `ArgumentError`; Mg²⁺/dNTP terms are not included.
-    Sequences shorter than 5 nucleotides cannot form a hairpin (two closing pairs plus a
-    minimum 3-nt loop); `fold` then returns a single placeholder structure with energy `-Inf`
-    and `dg` returns `-Inf`.
+Sequences shorter than 5 nucleotides cannot form a hairpin; `fold` returns a
+single placeholder structure with energy `-Inf` and `dg` returns `-Inf`.
 
 # Arguments
 - `seq::AbstractString`: DNA/RNA sequence
@@ -40,9 +31,8 @@ that contributes to the overall folded structure.
   monovalent cation concentration in mM (`50`–`1100`) for DNA. Explicit salt on
   RNA throws `ArgumentError`; unsupported values throw `ArgumentError`.
 
-The salt correction is applied per canonical stacked base-pair step; loops,
-bulges, hairpins and multibranch penalties are not directly corrected. See
-`docs/src/fold.md` for the model and limitations.
+The salt correction is applied per canonical stacked base-pair step; see
+[Sequence Folding](fold.md) for the model and limitations.
 
 # Throws
 - `ArgumentError`: invalid or too-short sequence, `temp` outside `[-50, 150]` °C,
@@ -52,13 +42,9 @@ bulges, hairpins and multibranch penalties are not directly corrected. See
 # Examples
 ```jldoctest
 julia> fold("CCAACCGGTTGG")
-4-element Vector{SeqFold.FoldElement}:
-    1   12   -1.8  STACK:CC/GG    
-    2   11   -1.5  STACK:CA/GT    
-    3   10   -1.0  STACK:AA/TT    
-    4    9    3.5  HAIRPIN:AC/TG  
+FoldResult("CCAACCGGTTGG", 4 elements)
 
-julia> fold("CCAACCGGTTGG", temp=70)
+julia> SeqFold.get_elements(fold("CCAACCGGTTGG", temp=70))
 2-element Vector{SeqFold.FoldElement}:
     5   12   -1.6  STACK_DE:CC/GG 
     6   11    3.2  HAIRPIN:CG/GT  
@@ -67,15 +53,14 @@ julia> fold("CCAACCGGTTGG", temp=70)
 # See also
 [`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.FoldElement`](@ref)
 """
-function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Vector{FoldElement}
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
-    n = length(seq)
-    return _traceback(1, n, v_cache, w_cache)
+function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::FoldResult
+    v_cache, w_cache, seq_norm, n = _cache_with_sequence(seq, temp; molecule=molecule, salt=salt)
+    return FoldResult(seq_norm, _traceback(1, n, v_cache, w_cache))
 end
 
 """
     dg(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Float64
-    dg(structures) -> Float64
+    dg(result::FoldResult) -> Float64
 
 Compute the minimum free energy (`ΔG`, kcal/mol⁻¹) of a single-stranded
 nucleic acid sequence at a specified temperature.
@@ -97,7 +82,7 @@ cannot form a hairpin and give `dg == -Inf`.
 - `salt` – `nothing` (default, reference) or total monovalent cation
   concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
   not supported and throw `ArgumentError` (see [`fold`](@ref));
-- `structures::AbstractVector{<:FoldElement}` – result of [`fold`](@ref) function.
+- `result::FoldResult` – result of [`fold`](@ref) function.
 
 # Returns
 - `ΔG::Float64` – the total free energy of the predicted structure,
@@ -117,9 +102,9 @@ julia> dg(seq)
 julia> dg(seq, temp=20)
 -4.9
 
-julia> structures = fold(seq);
+julia> result = fold(seq);
 
-julia> dg(structures)
+julia> dg(result)
 -3.0
 
 julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
@@ -140,8 +125,8 @@ function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, Abst
     return round(ΔG, digits=2)
 end
 
-function dg(structures::AbstractVector{<:FoldElement})::Float64
-    ΔG = sum(get_energy(s) for s in structures)
+function dg(result::FoldResult)::Float64
+    ΔG = sum(get_energy(s) for s in get_elements(result))
     return round(ΔG, digits=2)
 end
 
@@ -231,43 +216,29 @@ end
 
 
 """
-    dot_bracket(seq, structs) -> String
+    dot_bracket(folded::FoldResult) -> String
 
 Generate the dot-bracket notation representation of a predicted nucleic acid secondary structure.
 
 # Arguments
-- `seq::AbstractString`: The original nucleotide sequence that was folded.
-- `structs::Vector{FoldElement}`: A vector of `FoldElement` objects describing the folded structure,
-  typically obtained from the [`fold`](@ref) function.
+- `folded::FoldResult`: Result of [`fold`](@ref), containing the normalized
+  sequence and its `FoldElement` list.
 
 # Examples
 ```jldoctest
-julia> s = "AATTACGTTAC";
+julia> folded = fold("AATTACGTTAC");
 
-julia> dot_bracket(s, fold(s))
+julia> dot_bracket(folded)
 "((.....)).."
 
 julia> seq2 = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 
-julia> structs2 = fold(seq2)
-12-element Vector{SeqFold.FoldElement}:
-    3   40   -1.3  STACK:GA/CT    
-    4   39   -1.4  STACK:AGG/TGC  
-    6   37   -1.5  STACK:GT/CA    
-    7   36   -1.3  STACK:TC/AG    
-    8   35   -1.5  STACK:CA/GT    
-    9   34   -2.0  STACK:AGC/TTG  
-   11   32   -1.5  STACK:CA/GT    
-   12   31    2.8  INTERIOR_LOOP:4/2
-   16   29   -1.3  STACK:CT/GA    
-   17   28   -0.1  STACK:TGA/AGT  
-   19   26   -1.0  STACK:AA/TT    
-   20   25    3.5  HAIRPIN:AC/TG   
+julia> folded2 = fold(seq2);
 
-julia> dbn = dot_bracket(seq2, structs2)
+julia> dbn = dot_bracket(folded2)
 "..((.((((.((...((.((....)).)).)).)))).)).........."
 
-julia> length(dbn) == length(seq2)
+julia> length(dbn) == length(SeqFold.get_sequence(folded2))
 true
 
 julia> count(==('('), dbn)  # Count base pairs
@@ -275,18 +246,17 @@ julia> count(==('('), dbn)  # Count base pairs
 ```
 
 # Notes
-- The function only considers the base pairs returned by `get_pairs(st)` for each `FoldElement`.
-- It does not validate that the input structures are consistent or represent a physically possible configuration.
-- Pseudoknots (non-nested base pairs) are not handled by this simple representation and will not be correctly shown
-  if present in the input structures.
+- The function uses `get_sequence(folded)` and the pairs returned by `get_pairs(st)`.
+- It does not validate that the structures are consistent or physically possible.
+- Pseudoknots (non-nested base pairs) are not represented correctly.
 
 # See also
 [`fold`](@ref), [`SeqFold.FoldElement`](@ref)
 """
-function dot_bracket(seq::AbstractString, structs::Vector{FoldElement})
-    n = length(seq)
+function dot_bracket(folded::FoldResult)
+    n = length(get_sequence(folded))
     result = fill('.', n)
-    for s in structs
+    for s in get_elements(folded)
         pairs_list = get_pairs(s)
         if length(pairs_list) == 1
             i, j = only(pairs_list)

@@ -62,7 +62,7 @@ for (ln,line) in enumerate(lines)
     ln == 1 && continue
     parts = split(line, ',')
     family = parts[2]; len = parse(Int, parts[3]); seq = parts[4]; refdb = parts[5]
-    preddb = dot_bracket(seq, fold(seq))
+    preddb = dot_bracket(fold(seq))
     rp = parse_pairs(refdb); pp = parse_pairs(preddb)
     rs = Set(rp); ps = Set(pp)
     tp = length(intersect(rs, ps))

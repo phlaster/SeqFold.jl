@@ -53,7 +53,7 @@ function _normalize_salt(salt, is_dna::Bool)
     return s
 end
 
-function _cache(seq, temp; molecule=:auto, salt=nothing)
+function _cache_with_sequence(seq, temp; molecule=:auto, salt=nothing)
     if !(-50 ≤ temp ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
@@ -78,6 +78,11 @@ function _cache(seq, temp; molecule=:auto, salt=nothing)
 
     _fill_caches!(sd, n, temp_K, v_cache, w_cache, emap)
 
+    return v_cache, w_cache, seq, n
+end
+
+function _cache(seq, temp; molecule=:auto, salt=nothing)
+    v_cache, w_cache, _, _ = _cache_with_sequence(seq, temp; molecule=molecule, salt=salt)
     return v_cache, w_cache
 end
 

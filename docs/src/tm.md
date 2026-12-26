@@ -91,8 +91,16 @@ MeltingConditions
 ```
 
 ## Public names
+
+`tm_cache` computes the full matrix of `Tm` values for all subsequences using
+one conditions cache; this is useful for scanning primer/probe subwindows.
+Condition accessors provide typed access to `MeltingConditions` fields:
+
 ```@docs
 SeqFold.tm_cache
+```
+
+```@docs
 SeqFold.get_seq1_conc
 SeqFold.get_seq2_conc
 SeqFold.get_na

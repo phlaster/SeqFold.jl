@@ -147,6 +147,34 @@ Base.isvalid(st::FoldElement) = isfinite(get_energy(st))
 @inline with_pairs(st::FoldElement, pairs::Vector{Tuple{Int, Int}}) =
     FoldElement(get_energy(st), get_kind(st), pairs, get_detail(st))
 
+"""
+    FoldResult
+
+Result of [`fold`](@ref): the normalized `sequence` and its optimal
+`elements`. Use `get_sequence(result)` and `get_elements(result)`; the result
+also supports `length`, indexing and iteration over elements.
+"""
+struct FoldResult
+    sequence::String
+    elements::Vector{FoldElement}
+end
+
+"""`get_sequence(r::FoldResult) -> String`: normalized sequence that was folded."""
+@inline get_sequence(r::FoldResult) = getfield(r, :sequence)
+"""`get_elements(r::FoldResult) -> Vector{FoldElement}`: predicted structural motifs."""
+@inline get_elements(r::FoldResult) = getfield(r, :elements)
+Base.:(==)(a::FoldResult, b::FoldResult) =
+    get_sequence(a) == get_sequence(b) && get_elements(a) == get_elements(b)
+Base.length(r::FoldResult) = length(get_elements(r))
+Base.getindex(r::FoldResult, i::Integer) = get_elements(r)[i]
+Base.iterate(r::FoldResult, state...) = iterate(get_elements(r), state...)
+Base.firstindex(r::FoldResult) = firstindex(get_elements(r))
+Base.lastindex(r::FoldResult) = lastindex(get_elements(r))
+
+function Base.show(io::IO, r::FoldResult)
+    print(io, "FoldResult(", repr(get_sequence(r)), ", ", length(get_elements(r)), " elements)")
+end
+
 const _PACKED_BASES = ('?', 'A', 'C', 'G', 'T', 'U')
 
 @inline function _packed_base(c::AbstractChar)::Int

@@ -445,7 +445,9 @@ end
         @test_throws ArgumentError dg("ATGCATGACGATUU")
         @test dg("ATGGATTTAGATAGAT") isa Float64
         structures = fold("AATTACGTTAC"; molecule=:dna)
-        @test dg(view(structures, 1:length(structures))) == dg(structures)
+        @test structures isa SeqFold.FoldResult
+        @test SeqFold.get_sequence(structures) == "AATTACGTTAC"
+        @test dg(structures) == dg("AATTACGTTAC"; molecule=:dna)
 
         @test_throws ArgumentError fold("A")
         @test_throws ArgumentError fold("TTTUUU")
@@ -480,7 +482,10 @@ end
                 @test !isempty(st) && SeqFold.get_pairs(st[1])[1] == (ri, rj)
             end
             st_full = SeqFold._traceback(1, n, v, w)
-            @test st_full == fold(seq; molecule=mol)
+            folded = fold(seq; molecule=mol)
+            @test folded isa SeqFold.FoldResult
+            @test SeqFold.get_sequence(folded) == uppercase(seq)
+            @test st_full == SeqFold.get_elements(folded)
             if occursin("GTCGTTACATCT", seq) || occursin("CAUAGCUCAGC", seq)
                 @test any(x -> SeqFold.get_kind(x) === SeqFold.BIFURCATION, st_full)
             end
@@ -602,7 +607,7 @@ end
         d50 = dg(s; molecule=:dna, salt=50)
         @test d0 == d1000
         @test d50 >= d115 >= d1000 >= d1100
-        @test fold(s; molecule=:dna, salt=50) isa Vector{SeqFold.FoldElement}
+        @test fold(s; molecule=:dna, salt=50) isa SeqFold.FoldResult
 
         c0 = SeqFold.dg_cache(s; molecule=:dna)
         c115 = SeqFold.dg_cache(s; molecule=:dna, salt=115)
@@ -751,11 +756,11 @@ end
         seq = "GGGAGGTCGTTACATCTGGGTAACACCGGTACTGATCCGGTGACCTCCC"
         structs = fold(seq)
 
-        @test dot_bracket(seq, structs) == "((((((((.((((......))))..((((.......)))).))))))))"
+        @test dot_bracket(structs) == "((((((((.((((......))))..((((.......)))).))))))))"
 
         seq = "ACGCTCACCGTGCCCAGTGAGCGA"
         structs = fold(seq)
-        @test length(seq) == length(dot_bracket(seq, structs))
+        @test length(seq) == length(dot_bracket(structs))
     end
 
     @testset "_multibranch" begin
@@ -1161,7 +1166,7 @@ end
 
         folded = fold_batch(seqs; molecule = :auto)
         @test folded == [fold(s; molecule = :auto) for s in seqs]
-        @test folded isa Vector{Vector{SeqFold.FoldElement}}
+        @test folded isa Vector{SeqFold.FoldResult}
         @test fold_batch(["ACGT"]) == [fold("ACGT")]
         @test isempty(fold_batch(String[]))
         @test_throws ArgumentError fold_batch(["ACGU"]; molecule = :dna)
@@ -1176,7 +1181,7 @@ end
         @test_throws DimensionMismatch SeqFold.batch!(zeros(2), ws_d, seqs)
 
         ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
-        out_f = Vector{Vector{SeqFold.FoldElement}}(undef, length(seqs[1:2]))
+        out_f = Vector{SeqFold.FoldResult}(undef, length(seqs[1:2]))
         @test SeqFold.batch!(out_f, ws_f, seqs[1:2]) === out_f
         @test out_f == [fold(s; molecule = :dna) for s in seqs[1:2]]
         @test SeqFold._fold_ctx_dna(ws_f) !== nothing && SeqFold._fold_ctx_rna(ws_f) === nothing
@@ -1265,8 +1270,8 @@ end
 @testset "API contracts" begin
     @testset "fold/dg/tm boundary values" begin
         # Temperature endpoints are inclusive; just outside is rejected.
-        @test fold("ACGTACGT"; molecule=:dna, temp=-50) isa Vector{SeqFold.FoldElement}
-        @test fold("ACGTACGT"; molecule=:dna, temp=150) isa Vector{SeqFold.FoldElement}
+        @test fold("ACGTACGT"; molecule=:dna, temp=-50) isa SeqFold.FoldResult
+        @test fold("ACGTACGT"; molecule=:dna, temp=150) isa SeqFold.FoldResult
         @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=-51)
         @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=151)
         @test_throws ArgumentError dg("ACGTACGT"; molecule=:dna, temp=-51)
@@ -1392,15 +1397,17 @@ end
     @testset "public return types and internals" begin
         s = "GCGCGCGCGCG"
         st = fold(s; molecule=:dna)
-        @test st isa Vector{SeqFold.FoldElement}
-        @test all(x -> x isa SeqFold.FoldElement, st)
-        @test !any(x -> x isa SeqFold.DPState, st)
+        @test st isa SeqFold.FoldResult
+        elements = SeqFold.get_elements(st)
+        @test SeqFold.get_sequence(st) == s
+        @test all(x -> x isa SeqFold.FoldElement, elements)
+        @test !any(x -> x isa SeqFold.DPState, elements)
         @test dg(s; molecule=:dna) isa Float64
         @test SeqFold.dg_cache(s; molecule=:dna) isa Matrix{Float64}
         @test tm(s) isa Float64
         @test SeqFold.tm_cache(s) isa Matrix{Float64}
         @test SeqFold.TmWorkspace(conditions=:pcr) isa SeqFold.AbstractBatchWorkspace
         @test SeqFold.FoldWorkspace(temp=37.0, molecule=:dna) isa SeqFold.AbstractBatchWorkspace
-        @test dg(view(st, 1:length(st))) == dg(st)
+        @test dg(st) == dg(s; molecule=:dna)
     end
 end

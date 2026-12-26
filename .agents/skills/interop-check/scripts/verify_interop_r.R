@@ -52,11 +52,11 @@ check_eq("fold salt via dg", julia_call("dg", julia_call("fold", "GCGCGCGCGCG", 
          julia_call("dg", "GCGCGCGCGCG", molecule = "dna", salt = 115))
 check_eq("dg(fold(seq))", julia_call("dg", julia_call("fold", "ACGTACGTACGT", molecule = "dna")),
          julia_call("dg", "ACGTACGTACGT", molecule = "dna"))
-check_eq("dot_bracket(seq, fold(seq))",
-         julia_call("dot_bracket", "ACACGCAGCGGGTGTGGCTGTGGTGC",
-                    julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC")),
-         julia_eval('dot_bracket("ACACGCAGCGGGTGTGGCTGTGGTGC", fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'))
-check_true("fold returns FoldElement", julia_eval('fold("ACGTACGTACGT")[1] isa SeqFold.FoldElement'))
+check_eq("dot_bracket(fold(seq))",
+         julia_call("dot_bracket", julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC")),
+         julia_eval('dot_bracket(fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'))
+check_true("fold returns FoldResult", julia_eval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'))
+check_true("fold elements", julia_eval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'))
 check_eq("tm overhangs", julia_call("tm", "AAAGC", ".TTCG", conditions = "std", overhangs = TRUE), -52.6)
 check_true("tm_cache overhang full", julia_eval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
@@ -114,7 +114,7 @@ out_dg <- julia_eval('Vector{Float64}(undef, 2)')
 check_eq("batch! FoldWorkspace dg",
          julia_call("SeqFold.batch!", out_dg, ws_f, c("GCGCGCGCGCG", "ACGTACGT")), c(-1.6, 2.0))
 check_true("batch! FoldWorkspace fold",
-           julia_eval('begin out=Vector{Vector{SeqFold.FoldElement}}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(out[end]) == 4 end'))
+           julia_eval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(SeqFold.get_elements(out[end])) == 4 end'))
 check_true("workspace show", julia_eval('occursin("TmWorkspace", sprint(show, SeqFold.TmWorkspace(conditions="pcr")))'))
 
 if (length(failures) == 0) {

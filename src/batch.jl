@@ -255,7 +255,7 @@ function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace, scratch
     sd = _seqdata(seq_norm, ctx, scratch)
     v_cache, w_cache = _scratch_caches!(scratch, n)
     _fill_caches!(sd, n, get_temp(ws) + 273.15, v_cache, w_cache, ctx.emap)
-    return v_cache, w_cache, n
+    return v_cache, w_cache, seq_norm, n
 end
 
 function _batch_foreach_task(f, n::Int, ntasks::Int)
@@ -300,7 +300,7 @@ end
 Mutating batch entry point. `out` has the same length as `seqs` (or `seq1s`);
 for `TmWorkspace` it is an `AbstractVector{<:Real}`, for `FoldWorkspace` a
 numeric `out` computes `dg_batch` values while an
-`AbstractVector{<:AbstractVector{FoldElement}}` computes `fold_batch` results.
+`AbstractVector{<:FoldResult}` computes `fold_batch` results.
 `ntasks` defaults to 1; integer values must not exceed `Threads.nthreads()`,
 and `:half`/`:all` (or strings) select available workers.
 
@@ -352,14 +352,14 @@ function batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace,
     _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
         scratch = _fold_scratches(ws)[t]
-        v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
+        v_cache, w_cache, _, len = _fold_workspace_caches!(s, ws, scratch)
         structs = _traceback(1, len, v_cache, w_cache)
         out[i] = round(sum(el -> get_energy(el), structs), digits = 2)
     end
     return out
 end
 
-function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWorkspace,
+function batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace,
                 seqs::AbstractVector{<:AbstractString}; ntasks = 1)
     nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
@@ -368,8 +368,8 @@ function batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWork
     _batch_foreach_task(n, nworkers) do t, i
         s = seqs[i]::AbstractString
         scratch = _fold_scratches(ws)[t]
-        v_cache, w_cache, len = _fold_workspace_caches!(s, ws, scratch)
-        out[i] = _traceback(1, len, v_cache, w_cache)
+        v_cache, w_cache, seq_norm, len = _fold_workspace_caches!(s, ws, scratch)
+        out[i] = FoldResult(seq_norm, _traceback(1, len, v_cache, w_cache))
     end
     return out
 end
@@ -380,7 +380,7 @@ batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) =
     batch!(out, ws, _to_seqvector(seq1s), _to_seqvector(seq2s); ntasks = ntasks)
 batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace, seqs; ntasks = 1) =
     batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
-batch!(out::AbstractVector{<:AbstractVector{FoldElement}}, ws::FoldWorkspace, seqs; ntasks = 1) =
+batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace, seqs; ntasks = 1) =
     batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
 
 _to_seqvector(seq::AbstractString) = String[String(seq)]
@@ -445,7 +445,7 @@ function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, nta
 end
 
 """
-    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{Vector{FoldElement}}
+    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{FoldResult}
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Results preserve input order. `salt` has the same semantics as in [`fold`](@ref).
@@ -458,7 +458,7 @@ Results preserve input order. `salt` has the same semantics as in [`fold`](@ref)
 function fold_batch(seqs::AbstractVector{<:AbstractString};
                     temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
     ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
-    out = Vector{Vector{FoldElement}}(undef, length(seqs))
+    out = Vector{FoldResult}(undef, length(seqs))
     return batch!(out, ws, seqs; ntasks = ntasks)
 end
 
