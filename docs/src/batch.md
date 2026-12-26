@@ -21,6 +21,20 @@ workspace internally; they return plain vectors (`Vector{Float64}` or
 conditions-dependent salt/concentration terms and reuses them across the
 batch; `FoldWorkspace` caches `FoldThermoContext` LUTs and reusable scratch.
 
+Batch options mirror the scalar APIs:
+
+- `FoldWorkspace(temp = ..., molecule = ..., salt = nothing)`, `dg_batch(...; salt = ...)`
+  and `fold_batch(...; salt = ...)` forward the opt-in DNA monovalent salt
+  concentration in mM (`50`–`1100`); explicit salt on RNA throws
+  `ArgumentError`.
+- `TmWorkspace(conditions = ..., overhangs = false)` and pair-form
+  `tm_batch(seq1s, seq2s; overhangs = ...)` support terminal dangling-end
+  alignment (`.` gaps) exactly like `tm(seq1, seq2; overhangs = true)`.
+  Single-sequence `tm_batch(seqs; overhangs = true)` is rejected with
+  `ArgumentError`.
+- `batch!` uses the options stored in the workspace; `TmWorkspace` pair calls
+  use its `overhangs` flag, and `FoldWorkspace` uses its `salt` value.
+
 ## Workspaces
 
 ```@docs

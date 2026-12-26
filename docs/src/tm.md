@@ -78,8 +78,11 @@ paired core supplies initiation, symmetry and GC/length terms. The default
 `DimensionMismatch` error. Gaps are allowed only at terminal overhang positions;
 internal gaps, gap-gap columns, mixed terminal strands and cores shorter than
 2 bp throw `ArgumentError`. For T-less DNA pass the aligned complement explicitly
-(as usual for `tm` pair input). See `docs/notes/tm_dangling_ends_spec.md` for
-the model, orientation mapping and limitations.
+(as usual for `tm` pair input). Pair-form `tm_batch(seq1s, seq2s; overhangs=true)`
+and `TmWorkspace(...; overhangs=true)` support the same mode; the single-sequence
+batch form rejects it with `ArgumentError`. See
+`docs/notes/tm_dangling_ends_spec.md` for the model, orientation mapping and
+limitations.
 
 ## Exported names
 ```@docs

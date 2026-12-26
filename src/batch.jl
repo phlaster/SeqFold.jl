@@ -9,21 +9,23 @@ Abstract supertype of reusable batch workspaces ([`TmWorkspace`](@ref) and
 abstract type AbstractBatchWorkspace end
 
 """
-    TmWorkspace(; conditions = :pcr, kwargs...)
-    TmWorkspace(conditions; kwargs...)
+    TmWorkspace(; conditions = :pcr, overhangs = false, kwargs...)
+    TmWorkspace(conditions; overhangs = false, kwargs...)
 
 Reusable workspace for [`tm_batch`](@ref) and [`batch!`](@ref) melting-temperature
-calculations. It stores the validated [`MeltingConditions`](@ref) and the
+calculations. It stores the validated [`MeltingConditions`](@ref), the
 conditions-dependent salt/concentration cache built once from `conditions` and
-optional override `kwargs...`; the workspace is not thread-safe for concurrent
-external calls.
+optional override `kwargs...`, and whether paired calls use terminal dangling-end
+parameters (`overhangs = true`, see [`tm`](@ref)). The workspace is not
+thread-safe for concurrent external calls.
 """
 struct TmWorkspace <: AbstractBatchWorkspace
     conditions::MeltingConditions
     cache::TmConditionsCache
+    overhangs::Bool
 
-    function TmWorkspace(conditions::MeltingConditions)
-        return new(conditions, _prepare_tm_conditions(conditions))
+    function TmWorkspace(conditions::MeltingConditions, overhangs::Bool = false)
+        return new(conditions, _prepare_tm_conditions(conditions), overhangs)
     end
 end
 
@@ -32,36 +34,45 @@ function _tm_workspace_conditions(conditions, kwargs)
     return isempty(kwargs) ? base : MeltingConditions(base; kwargs...)
 end
 
-TmWorkspace(conditions; kwargs...) = TmWorkspace(_tm_workspace_conditions(conditions, kwargs))
-TmWorkspace(; conditions = :pcr, kwargs...) = TmWorkspace(_tm_workspace_conditions(conditions, kwargs))
+TmWorkspace(conditions; overhangs::Bool = false, kwargs...) =
+    TmWorkspace(_tm_workspace_conditions(conditions, kwargs), overhangs)
+TmWorkspace(; conditions = :pcr, overhangs::Bool = false, kwargs...) =
+    TmWorkspace(_tm_workspace_conditions(conditions, kwargs), overhangs)
 
 """
-    FoldWorkspace(; temp = 37.0, molecule = :auto)
-    FoldWorkspace(temp, molecule = :auto)
+    FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing)
+    FoldWorkspace(temp, molecule = :auto, salt = nothing)
 
 Reusable workspace for [`dg_batch`](@ref), [`fold_batch`](@ref) and [`batch!`](@ref)
 folding calculations. It caches `FoldThermoContext` LUTs per molecule type
 (lazily for `molecule = :auto`) and a reusable `FoldScratch` buffer pool.
 `temp` is in °C and `molecule` accepts `:auto`, `:dna`, `:rna` (or strings).
-The workspace is not thread-safe for concurrent external calls.
+`salt` is the same opt-in DNA monovalent salt concentration in mM accepted by
+[`fold`](@ref)/[`dg`](@ref) (`50`–`1100`, or `nothing` for the 1 M NaCl
+reference); explicit salt with `molecule = :rna` throws `ArgumentError`. The
+workspace is not thread-safe for concurrent external calls.
 """
 mutable struct FoldWorkspace <: AbstractBatchWorkspace
     temp::Float64
     molecule::Symbol
+    salt::Union{Nothing, Float64}
     ctx_rna::Union{Nothing, FoldThermoContext}
     ctx_dna::Union{Nothing, FoldThermoContext}
     scratches::Vector{FoldScratch}
 end
 
-function FoldWorkspace(; temp::Real = 37.0, molecule = :auto)
+function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing)
     t = Float64(temp)
     if !(-50 ≤ t ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
-    return FoldWorkspace(t, _normalize_molecule(molecule), nothing, nothing, [FoldScratch(0)])
+    mol = _normalize_molecule(molecule)
+    salt_mM = _normalize_salt(salt, mol !== :rna)
+    return FoldWorkspace(t, mol, salt_mM, nothing, nothing, [FoldScratch(0)])
 end
 
-FoldWorkspace(temp::Real, molecule = :auto) = FoldWorkspace(; temp = temp, molecule = molecule)
+FoldWorkspace(temp::Real, molecule = :auto, salt = nothing) =
+    FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
 
 function _print_block_indented(io::IO, x; prefix = "  ")
     buf = IOBuffer()
@@ -78,18 +89,21 @@ end
 function Base.show(io::IO, ws::TmWorkspace)
     printstyled(io, "TmWorkspace"; bold = true)
     if ws.conditions == PCR_CONDITIONS
-        print(io, "(:pcr)")
+        print(io, "(:pcr")
     elseif ws.conditions == STD_CONDITIONS
-        print(io, "(:std)")
+        print(io, "(:std")
     else
-        print(io, "(custom)")
+        print(io, "(custom")
     end
+    ws.overhangs && print(io, ", overhangs=true")
+    print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", ws::TmWorkspace)
     printstyled(io, "TmWorkspace"; bold = true)
     print(io, "\n  conditions:\n")
     _print_block_indented(io, ws.conditions; prefix = "    ")
+    ws.overhangs && print(io, "\n  overhangs: true")
 end
 
 function _cached_contexts_label(ws::FoldWorkspace)::String
@@ -103,13 +117,16 @@ end
 
 function Base.show(io::IO, ws::FoldWorkspace)
     printstyled(io, "FoldWorkspace"; bold = true)
-    print(io, "(temp=", ws.temp, ", molecule=:", ws.molecule, ")")
+    print(io, "(temp=", ws.temp, ", molecule=:", ws.molecule)
+    ws.salt !== nothing && print(io, ", salt=", ws.salt)
+    print(io, ")")
 end
 
 function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
     printstyled(io, "FoldWorkspace"; bold = true)
     print(io, "\n  temperature: ", ws.temp, " °C")
     print(io, "\n  molecule: :", ws.molecule)
+    print(io, "\n  salt: ", ws.salt === nothing ? "nothing (1 M NaCl reference)" : string(ws.salt, " mM"))
     print(io, "\n  cached contexts: ", _cached_contexts_label(ws))
     print(io, "\n  scratch buffers: ", length(ws.scratches))
 end
@@ -133,10 +150,12 @@ end
 function _get_context!(ws::FoldWorkspace, is_dna::Bool)
     if is_dna
         if ws.ctx_dna === nothing
-            ws.ctx_dna = _thermo_context(ws.temp + 273.15, DNA_ENERGIES)
+            ws.ctx_dna = _thermo_context(ws.temp + 273.15, DNA_ENERGIES; salt=ws.salt)
         end
         return ws.ctx_dna::FoldThermoContext
     else
+        ws.salt === nothing ||
+            throw(ArgumentError("salt correction is not supported for RNA folding"))
         if ws.ctx_rna === nothing
             ws.ctx_rna = _thermo_context(ws.temp + 273.15, RNA_ENERGIES)
         end
@@ -157,7 +176,7 @@ function _prepare_workspace_threads!(ws::FoldWorkspace, nworkers::Int)
         return nothing
     end
     ws.molecule in (:auto, :dna) && _get_context!(ws, true)
-    ws.molecule in (:auto, :rna) && _get_context!(ws, false)
+    ws.salt === nothing && ws.molecule in (:auto, :rna) && _get_context!(ws, false)
     _workspace_scratch!(ws, nworkers)
     return nothing
 end
@@ -224,6 +243,8 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
     nworkers = _resolve_ntasks(ntasks)
     n = length(seqs)
     _batch_out_length(out, n)
+    ws.overhangs &&
+        throw(ArgumentError("overhangs=true requires paired sequences (tm_batch(seq1s, seq2s))"))
     _batch_foreach_task(n, nworkers) do _, i
         s = seqs[i]::AbstractString
         out[i] = _tm_with_conditions_single(s, ws.cache)
@@ -242,7 +263,8 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
     _batch_foreach_task(n, nworkers) do _, i
         s1 = seq1s[i]::AbstractString
         s2 = seq2s[i]::AbstractString
-        out[i] = _tm_with_conditions(s1, s2, ws.cache)
+        out[i] = ws.overhangs ? _tm_overhang_with_conditions(s1, s2, ws.cache) :
+                                _tm_with_conditions(s1, s2, ws.cache)
     end
     return out
 end
@@ -300,66 +322,69 @@ function _to_seqvector(seqs)
 end
 
 """
-    tm_batch(seqs; conditions = :pcr, ntasks = 1, kwargs...) -> Vector{Float64}
-    tm_batch(seq1s, seq2s; conditions = :pcr, ntasks = 1, kwargs...) -> Vector{Float64}
+    tm_batch(seqs; conditions = :pcr, overhangs = false, ntasks = 1, kwargs...) -> Vector{Float64}
+    tm_batch(seq1s, seq2s; conditions = :pcr, overhangs = false, ntasks = 1, kwargs...) -> Vector{Float64}
 
 Compute `tm` for each sequence (or pairwise for equal-length `seq1s`/`seq2s`)
 using one temporary [`TmWorkspace`](@ref). Results preserve input order.
+`overhangs = true` enables terminal dangling-end parameters for the paired form
+(see [`tm`](@ref)); the single-sequence form rejects it with `ArgumentError`.
 """
 function tm_batch(seqs::AbstractVector{<:AbstractString};
-                  conditions = :pcr, ntasks = 1, kwargs...)
-    ws = TmWorkspace(; conditions = conditions, kwargs...)
+                  conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+    ws = TmWorkspace(; conditions = conditions, overhangs = overhangs, kwargs...)
     out = Vector{Float64}(undef, length(seqs))
     return batch!(out, ws, seqs; ntasks = ntasks)
 end
 
 function tm_batch(seq1s::AbstractVector{<:AbstractString},
                   seq2s::AbstractVector{<:AbstractString};
-                  conditions = :pcr, ntasks = 1, kwargs...)
-    ws = TmWorkspace(; conditions = conditions, kwargs...)
+                  conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+    ws = TmWorkspace(; conditions = conditions, overhangs = overhangs, kwargs...)
     out = Vector{Float64}(undef, length(seq1s))
     return batch!(out, ws, seq1s, seq2s; ntasks = ntasks)
 end
 
 """
-    dg_batch(seqs; temp = 37.0, molecule = :auto, ntasks = 1) -> Vector{Float64}
+    dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{Float64}
 
 Compute `dg` for each sequence using one temporary [`FoldWorkspace`](@ref).
-Results preserve input order.
+Results preserve input order. `salt` has the same semantics as in [`dg`](@ref).
 """
 function dg_batch(seqs::AbstractVector{<:AbstractString};
-                  temp::Real = 37.0, molecule = :auto, ntasks = 1)
-    ws = FoldWorkspace(; temp = temp, molecule = molecule)
+                  temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
     out = Vector{Float64}(undef, length(seqs))
     return batch!(out, ws, seqs; ntasks = ntasks)
 end
 
-function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, ntasks = 1)
-    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, ntasks = ntasks)
+function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, ntasks = ntasks)
 end
 
 """
-    fold_batch(seqs; temp = 37.0, molecule = :auto, ntasks = 1) -> Vector{Vector{FoldElement}}
+    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{Vector{FoldElement}}
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
-Results preserve input order.
+Results preserve input order. `salt` has the same semantics as in [`fold`](@ref).
 """
 function fold_batch(seqs::AbstractVector{<:AbstractString};
-                    temp::Real = 37.0, molecule = :auto, ntasks = 1)
-    ws = FoldWorkspace(; temp = temp, molecule = molecule)
+                    temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
     out = Vector{Vector{FoldElement}}(undef, length(seqs))
     return batch!(out, ws, seqs; ntasks = ntasks)
 end
 
-function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, ntasks = 1)
-    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, ntasks = ntasks)
+function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, ntasks = ntasks)
 end
 
-function tm_batch(seqs; conditions = :pcr, ntasks = 1, kwargs...)
-    return tm_batch(_to_seqvector(seqs); conditions = conditions, ntasks = ntasks, kwargs...)
+function tm_batch(seqs; conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+    return tm_batch(_to_seqvector(seqs); conditions = conditions, overhangs = overhangs,
+                    ntasks = ntasks, kwargs...)
 end
 
-function tm_batch(seq1s, seq2s; conditions = :pcr, ntasks = 1, kwargs...)
+function tm_batch(seq1s, seq2s; conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
     return tm_batch(_to_seqvector(seq1s), _to_seqvector(seq2s);
-                    conditions = conditions, ntasks = ntasks, kwargs...)
+                    conditions = conditions, overhangs = overhangs, ntasks = ntasks, kwargs...)
 end

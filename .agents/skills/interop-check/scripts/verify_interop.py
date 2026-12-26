@@ -126,6 +126,11 @@ def main():
     check("dg_batch", jl.dg_batch(["GCGCGCGCGCG"], molecule="dna"), [-1.6])
     check("dg_batch single", jl.dg_batch("GCGCGCGCGCG", molecule="dna"), [-1.6])
     check("fold_batch len", len(jl.fold_batch(["ACGTACGTACGT"], molecule="dna")), 1)
+    check('dg_batch salt=115', jl.dg_batch(["GCGCGCGCGCG"], molecule="dna", salt=115), [-1.2])
+    check('fold_batch salt=115', jl.dg(jl.fold_batch(["GCGCGCGCGCG"], molecule="dna", salt=115)[0]),
+          jl.dg("GCGCGCGCGCG", molecule="dna", salt=115))
+    check('tm_batch overhangs pair', jl.tm_batch(["AAAGC"], [".TTCG"], conditions="std", overhangs=True), [-52.6])
+    check_raises('tm_batch overhangs single', lambda: jl.tm_batch(["AAAGC"], overhangs=True))
     check_raises("tm_batch dimension mismatch", lambda: jl.tm_batch(["GGGGGG"], ["CCCCCC", "AAAAAA"]))
 
     # Workspace constructors and dispatch

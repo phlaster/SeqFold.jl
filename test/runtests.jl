@@ -443,6 +443,8 @@ end
         @test_throws ArgumentError dg("bad sequence")
         @test_throws ArgumentError dg("ATGCATGACGATUU")
         @test dg("ATGGATTTAGATAGAT") isa Float64
+        structures = fold("AATTACGTTAC"; molecule=:dna)
+        @test dg(view(structures, 1:length(structures))) == dg(structures)
 
         @test_throws ArgumentError fold("A")
         @test_throws ArgumentError fold("TTTUUU")
@@ -995,13 +997,20 @@ end
         @test ws_tm.conditions == MeltingConditions(:pcr)
         @test SeqFold.TmWorkspace(:std).conditions == MeltingConditions(:std)
         @test SeqFold.TmWorkspace(; conditions = "std", Na = 100).conditions == MeltingConditions(:std; Na = 100)
+        @test SeqFold.TmWorkspace(conditions = :std, overhangs = true).overhangs
+        @test !SeqFold.TmWorkspace(conditions = :std).overhangs
+        @test SeqFold.TmWorkspace(:std; overhangs = true).overhangs
         @test_throws MethodError SeqFold.TmWorkspace(conditions = :bogus)
         @test_throws ArgumentError SeqFold.TmWorkspace(:std; bogus = 1)
 
         ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
         @test ws_f isa SeqFold.AbstractBatchWorkspace
-        @test (ws_f.temp, ws_f.molecule) == (37.0, :dna)
+        @test (ws_f.temp, ws_f.molecule, ws_f.salt) == (37.0, :dna, nothing)
         @test SeqFold.FoldWorkspace(20.0, "rna").molecule === :rna
+        @test SeqFold.FoldWorkspace(37.0, :dna, 115).salt == 115.0
+        @test SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto, salt = 115).salt == 115.0
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :rna, salt = 115)
+        @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :dna, salt = 40)
         @test_throws ArgumentError SeqFold.FoldWorkspace(temp = 200.0)
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :protein)
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = 1)
@@ -1018,6 +1027,10 @@ end
         @test sprint(show, ws_tm) == "TmWorkspace(:pcr)"
         @test sprint(show, SeqFold.TmWorkspace(conditions = :std)) == "TmWorkspace(:std)"
         @test sprint(show, SeqFold.TmWorkspace(conditions = :pcr; Mg = 3.0)) == "TmWorkspace(custom)"
+        @test sprint(show, SeqFold.TmWorkspace(conditions = :std, overhangs = true)) ==
+              "TmWorkspace(:std, overhangs=true)"
+        @test occursin("overhangs: true",
+                       sprint(show, MIME"text/plain"(), SeqFold.TmWorkspace(conditions = :std, overhangs = true)))
         rich_tm = sprint(show, MIME"text/plain"(), ws_tm)
         @test occursin("TmWorkspace", rich_tm)
         @test occursin("conditions:", rich_tm)
@@ -1026,7 +1039,11 @@ end
 
         ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto)
         @test sprint(show, ws_f) == "FoldWorkspace(temp=37.0, molecule=:auto)"
+        ws_salt = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna, salt = 115)
+        @test sprint(show, ws_salt) == "FoldWorkspace(temp=37.0, molecule=:dna, salt=115.0)"
+        @test occursin("salt: 115.0 mM", sprint(show, MIME"text/plain"(), ws_salt))
         rich_f = sprint(show, MIME"text/plain"(), ws_f)
+        @test occursin("salt: nothing (1 M NaCl reference)", rich_f)
         @test occursin("temperature: 37.0 °C", rich_f)
         @test occursin("molecule: :auto", rich_f)
         @test occursin("cached contexts: none", rich_f)
@@ -1093,6 +1110,12 @@ end
         @test tm_batch(seq1s, seq2s) == [tm(a, b) for (a, b) in zip(seq1s, seq2s)]
         @test tm_batch(seq1s, seq2s; conditions = :std) ==
               [tm(a, b; conditions = :std) for (a, b) in zip(seq1s, seq2s)]
+        @test tm_batch(["AAAGC", "AAGCA"], [".TTCG", "TTCG."]; conditions = :std, overhangs = true) ==
+              [tm("AAAGC", ".TTCG"; conditions = :std, overhangs = true),
+               tm("AAGCA", "TTCG."; conditions = :std, overhangs = true)]
+        @test tm_batch(("AAAGC",), (".TTCG",); conditions = :std, overhangs = true) == [-52.6]
+        @test_throws ArgumentError tm_batch(["AAAGC"]; overhangs = true)
+        @test_throws DimensionMismatch tm_batch(["AAAGC"], ["TTCG"]; overhangs = true)
         @test tm_batch(String[], String[]) == Float64[]
         @test_throws DimensionMismatch tm_batch(["ACGT"], ["ACGT", "ACGT"])
         @test_throws DimensionMismatch tm_batch(["ACGT"], ["ACG"])
@@ -1110,6 +1133,11 @@ end
         @test SeqFold.batch!(zeros(1), ws, "GGGGGG") == [tm("GGGGGG")]
         @test SeqFold.batch!(zeros(1), ws, ("GGGGGG",), ("CCCCCC",)) == [tm("GGGGGG", "CCCCCC")]
         @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws, seq1s, ["ACGT"])
+        ws_ov = SeqFold.TmWorkspace(conditions = :std, overhangs = true)
+        ov_out = Vector{Float64}(undef, 1)
+        @test SeqFold.batch!(ov_out, ws_ov, ["AAAGC"], [".TTCG"]) === ov_out
+        @test ov_out == [tm("AAAGC", ".TTCG"; conditions = :std, overhangs = true)]
+        @test_throws ArgumentError SeqFold.batch!(zeros(1), ws_ov, ["AAAGC"])
     end
 
     @testset "dg_batch / fold_batch" begin
@@ -1122,6 +1150,13 @@ end
         @test_throws ArgumentError dg_batch(["ACGT"]; molecule = :dna2)
         @test_throws ArgumentError dg_batch(["ACGT"]; molecule = :rna)
         @test_throws ArgumentError dg_batch(["ACGT"]; temp = 200.0)
+        @test dg_batch(["GCGCGCGCGCG"]; molecule = :dna, salt = 115) ==
+              [dg("GCGCGCGCGCG"; molecule = :dna, salt = 115)]
+        @test fold_batch(["GCGCGCGCGCG"]; molecule = :dna, salt = 115) ==
+              [fold("GCGCGCGCGCG"; molecule = :dna, salt = 115)]
+        @test_throws ArgumentError dg_batch(["GCGCGCGCGCG"]; molecule = :rna, salt = 115)
+        @test_throws ArgumentError dg_batch(["GCUCAGG"]; molecule = :auto, salt = 115)
+        @test_throws ArgumentError dg_batch(["GCGCGCGCGCG"]; molecule = :dna, salt = 40)
 
         folded = fold_batch(seqs; molecule = :auto)
         @test folded == [fold(s; molecule = :auto) for s in seqs]
@@ -1159,6 +1194,13 @@ end
             @test dg_batch(seqs; molecule = :auto, ntasks = 2) == [dg(s; molecule = :auto) for s in seqs]
             @test fold_batch(seqs; molecule = :auto, ntasks = "half") == [fold(s; molecule = :auto) for s in seqs]
             @test_throws ArgumentError fold_batch(["ACGT", "ACGU"]; molecule = :dna, ntasks = 2)
+            @test dg_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, ntasks = 2) ==
+                  [dg(s; molecule = :dna, salt = 115) for s in ["GCGCGCGCGCG", "ACGTACGT"]]
+            @test fold_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, ntasks = 2) ==
+                  [fold(s; molecule = :dna, salt = 115) for s in ["GCGCGCGCGCG", "ACGTACGT"]]
+            @test tm_batch(["AAAGC", "AAGCA"], [".TTCG", "TTCG."]; conditions = :std, overhangs = true, ntasks = 2) ==
+                  [tm("AAAGC", ".TTCG"; conditions = :std, overhangs = true),
+                   tm("AAGCA", "TTCG."; conditions = :std, overhangs = true)]
         end
     end
 end

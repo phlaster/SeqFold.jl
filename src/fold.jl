@@ -92,7 +92,7 @@ cannot form a hairpin and give `dg == -Inf`.
 - `salt` – `nothing` (default, reference) or total monovalent cation
   concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
   not supported and throw `ArgumentError` (see [`fold`](@ref));
-- `structures::Vector{FoldElement}` – result of [`fold`](@ref) function.
+- `structures::AbstractVector{<:FoldElement}` – result of [`fold`](@ref) function.
 
 # Returns
 - `ΔG::Float64` – the total free energy of the predicted structure,
@@ -131,7 +131,7 @@ function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, Abst
     return round(ΔG, digits=2)
 end
 
-function dg(structures::Vector{SeqFold.FoldElement})::Float64
+function dg(structures::AbstractVector{<:FoldElement})::Float64
     ΔG = sum(s.energy for s in structures)
     return round(ΔG, digits=2)
 end

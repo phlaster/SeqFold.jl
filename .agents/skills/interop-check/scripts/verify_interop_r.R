@@ -89,6 +89,9 @@ check_eq("tm_batch ntasks int", julia_call("tm_batch", c("GGGGGG"), ntasks = 1),
 check_eq("dg_batch", julia_call("dg_batch", c("GCGCGCGCGCG"), molecule = "dna"), c(-1.6))
 check_eq("dg_batch single", julia_call("dg_batch", "GCGCGCGCGCG", molecule = "dna"), c(-1.6))
 check_eq("fold_batch len", length(julia_call("fold_batch", c("ACGTACGTACGT"), molecule = "dna")), 1)
+check_eq("dg_batch salt", julia_call("dg_batch", c("GCGCGCGCGCG"), molecule = "dna", salt = 115), c(-1.2))
+check_eq("tm_batch overhangs pair", julia_call("tm_batch", c("AAAGC"), c(".TTCG"), conditions = "std", overhangs = TRUE), c(-52.6))
+check_raises("tm_batch overhangs single", julia_call("tm_batch", c("AAAGC"), overhangs = TRUE))
 check_raises("tm_batch dimension mismatch", julia_call("tm_batch", c("GGGGGG"), c("CCCCCC", "AAAAAA")))
 
 # Workspace constructors and dispatch

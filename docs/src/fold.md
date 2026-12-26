@@ -84,7 +84,9 @@ cations only, 0.05–1.1 M; Mg²⁺/dNTP terms are not modeled for folding. Expl
 model/dataset is available; default RNA folding is unchanged. Values outside the
 range, non-finite values and non-`Real` values also throw `ArgumentError`.
 For `T`-less DNA pass `molecule=:dna` together with `salt`, because `:auto`
-would resolve to RNA.
+would resolve to RNA. The batch API mirrors this through
+`FoldWorkspace(...; salt=...)`, `dg_batch(...; salt=...)` and
+`fold_batch(...; salt=...)`.
 
 !!! note "Reference"
     SantaLucia & Hicks (2004), *Annu. Rev. Biophys. Biomol. Struct.*
