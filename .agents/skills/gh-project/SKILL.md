@@ -23,10 +23,12 @@ runs leave the board consistent.
 
 ## Board model
 
-- Standard fields include `Title`, `Status` (`Todo`, `In Progress`, `Done`) and
-  `Phase` (single select: `0.8`, `0.9`, `1.0`, `1.x`).
-- Item titles use the prefix `"<Phase> · <short outcome>"`, e.g.
-  `0.8 · Batch API: tm_batch / dg_batch / fold_batch + reusable workspace`.
+- Work is tracked with `Title` and `Status` (`Todo`, `In Progress`, `Done`).
+- Do not encode release versions (`0.x`, `1.0`, `1.x`) in item titles or assign
+  the `Phase` field automatically: the maintainer decides the next release
+  version and what ships in it. Leave `Phase` empty unless explicitly asked.
+- Item titles are short outcomes without a version prefix, e.g.
+  `Batch API: tm_batch / dg_batch / fold_batch + reusable workspace`.
 - Descriptions state the outcome/acceptance criteria briefly (no logs, no huge
   prose). One item = one shippable work package.
 - Do not hardcode field/option node IDs in new notes: discover them on every
