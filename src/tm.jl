@@ -609,7 +609,9 @@ function _calc_tm(
         end
     end
     
-    # two strands are one species, so only seq1_conc enters (Biopython
+    # For self-complementary duplexes both strands are one species, so only
+    # seq1_conc enters the concentration term (Biopython `selfcomp` convention;
+    # fall back to seq2_conc if seq1_conc is zero).
     k = if selfcomp
         (cond.seq1_conc > 0.0 ? cond.seq1_conc : cond.seq2_conc) * 1e-9 + 1e-15
     else
