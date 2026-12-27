@@ -1,6 +1,6 @@
 # SeqFold.jl gold baseline
 
-Pre-1.0 development baseline. Gold data and checks are built from published
+1.0 development baseline. Gold data and checks are built from published
 primary sources, independently of `seqfold.py`/Biopython. This file is the
 reference for gold datasets, metrics, thresholds and known gaps.
 

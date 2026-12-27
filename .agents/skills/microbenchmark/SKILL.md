@@ -38,7 +38,7 @@ uv venv /tmp/sf-bench --python 3.12 -q
 julia --startup-file=no --project=/tmp/sf-bench -e 'using Pkg; Pkg.develop(PackageSpec(path=pwd())); Pkg.add("Chairmarks")'
 julia --startup-file=no --project=/tmp/sf-bench \
     .agents/skills/microbenchmark/scripts/bench_chairmarks.jl \
-    "SeqFold.jl 0.10.0" /tmp/bench_julia.csv
+    "SeqFold.jl 1.0.0" /tmp/bench_julia.csv
 ```
 
 `bench_chairmarks.jl` prints one info line per (length, operation) and writes
