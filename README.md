@@ -33,12 +33,13 @@ Requires Julia 1.11 or later.
 using SeqFold
 
 tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
-# 80.4
+# 79.8
 
 seq = "ACACGCAGCGGGTGTGGCTGTGGTGC"
-dot_bracket(fold(seq))
+folded = fold(seq)
+dot_bracket(folded)
 # "((.((...)).))............."
-dg(seq)
+dg(folded)
 # -2.9
 ```
 
