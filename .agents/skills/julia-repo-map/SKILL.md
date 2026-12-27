@@ -24,8 +24,7 @@ writes a file**.
 - Files: counts and line totals per `src`/`ext`/`test`/`docs/src`
 - Public surface: `export` and `public` names, grouped by declaring file
 - Extensions: `[extensions]` mapped to their weak dependency
-- Tests: testsets from `test/runtests.jl` (top level, plus children when a single
-  root wraps them)
+- Tests: top-level testsets collected from `test/*.jl`
 - Docs hygiene: doctest blocks per source file (omit with `--short`)
 - Undocumented public symbols, heuristic (omit with `--short`)
 
@@ -50,4 +49,5 @@ git ls-files 'src/**' 'ext/**' 'test/**' 'docs/src/**'
 grep -hE '^(export|public) ' -r src/ | sed 's/^ *//'
 grep -n 'include(' src/<Entry>.jl
 grep -c 'jldoctest' src/*.jl
+grep -R -hE '^@testset' test/*.jl
 ```

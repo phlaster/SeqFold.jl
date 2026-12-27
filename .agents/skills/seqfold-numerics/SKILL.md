@@ -29,9 +29,9 @@ The numbers are the product, so treat them as a contract.
 
 1. Never adjust a table entry, coefficient or recurrence to make a test pass.
    Find the reference value or derive the correction, then justify it.
-2. Never silently relax a tolerance in `test/runtests.jl`. If a tolerance must
-   change, state the old and new numbers, the affected sequences and why the new
-   bound is correct.
+2. Never silently relax a tolerance in the test suite (`test/*.jl`). If a
+   tolerance must change, state the old and new numbers, the affected sequences
+   and why the new bound is correct.
 3. Keep existing reference sets intact: the `tm` test cases (Owczarzy/Biopython
    values per Mg concentration), the UNAFold `ΔG` sets for DNA and RNA with their
    documented percentage allowances, and the structure/dot-bracket expectations.
@@ -57,8 +57,8 @@ The numbers are the product, so treat them as a contract.
 
 ```bash
 julia --startup-file=no --project=. -e 'using Pkg; Pkg.test()'
+bash test/gold/pre_release_check.sh   # full release gate incl. Heavy/Extended + all Tm gold
 julia --startup-file=no --project=. test/gold/<layer>/checks/<check>.jl
-# heavy standalone benchmark only when hot paths changed (see microbenchmark skill)
 ```
 
 Report: which reference sets were exercised, observed vs expected values, and

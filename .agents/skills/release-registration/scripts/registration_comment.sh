@@ -151,6 +151,6 @@ Version: v$version, commit $sha, tag v$version not created locally
 2. Wait for the JuliaRegistrator General-registry PR and the TagBot-created
    v$version tag/GitHub release (~15 minutes).
 3. Do not tag or edit the registry manually when the standard flow applies.
-4. Record the commit SHA, tag/release URL, registry PR link and any DePPA
-   compat follow-up in the final report.
+4. Record the commit SHA, tag/release URL, registry PR link and any downstream
+   compatibility notes in the final report.
 EOF

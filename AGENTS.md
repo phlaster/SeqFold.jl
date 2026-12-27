@@ -2,15 +2,15 @@
 
 ## Scope
 
-- Work only inside this repository. Never edit a sibling checkout of `DePPA.jl`;
-  the two packages are independent repositories with separate releases.
+- Work only inside this repository. Do not edit sibling checkouts or other
+  repositories; separate projects have their own releases.
 - Do not push, tag, register a release, or change `[compat]`, dependencies or CI
   without explicit user approval.
 - Check `git status` before editing; do not touch unrelated untracked files.
 - SeqFold is dependency-free: only the Julia standard library (verify against
-  `[deps]` in `Project.toml`). Never add `DePPA`, an alignment tool or any
-  third-party package to `[deps]`. Downstream integration belongs to DePPA's
-  extension, not here.
+  `[deps]` in `Project.toml`). Never add third-party packages to `[deps]`.
+  Primer/IUPAC and other downstream concerns belong to separate projects, not
+  here.
 
 ## Module roles
 
@@ -22,8 +22,8 @@ without Julia: `git ls-files 'src/**' 'test/**'` plus
 
 Module roles (the part that names alone do not tell you):
 
-- `src/types.jl` — core types (`Energies`, `FoldElement`, `MeltingConditions`),
-  presets, and their `Base.show` methods.
+- `src/types.jl` — core types (`Energies`, `FoldResult`, `FoldElement`,
+  `FoldElementKind`, `MeltingConditions`), presets, and their `Base.show` methods.
 - `src/tm.jl` — melting temperature, salt correction and Tm condition cache.
 - `src/fold_context.jl` — shared `FoldThermoContext` (temperature-scaled energy
   LUTs), per-sequence `FoldScratch`/`SeqData` and sequence metadata.
@@ -34,9 +34,10 @@ Module roles (the part that names alone do not tell you):
 - `src/fold.jl` — public folding API: `fold`/`dg`/`dot_bracket`.
 - `src/dna.jl`, `src/rna.jl` — nearest-neighbour energy tables and lookup helpers.
 - `src/utils.jl` — input parsing/validation, complement/revcomp/GC helpers.
-- `test/` — Aqua, JET and the numerical/structural suites wired in
-  `runtests.jl`. The heavy standalone benchmark is not a routine check; see the
-  microbenchmark skill.
+- `test/` — Aqua, JET and the numerical/structural suites; `test/runtests.jl`
+  orchestrates separate files such as `types.jl`, `tm.jl`, `fold.jl`, `batch.jl`,
+  `utils.jl` and `api_contracts.jl`. The heavy standalone benchmark is not a
+  routine check; see the microbenchmark skill.
 - `docs/` — Documenter pages; `docs/make.jl` defines modules and `checkdocs`.
 
 If a path or role here disagrees with the code, the code wins: rely on the
@@ -45,7 +46,8 @@ repository and fix this file in the same commit.
 ## Architectural invariants
 
 - SeqFold is the independent thermodynamic engine. Degenerate-oligo aggregation
-  lives in DePPA's `SeqFoldExt`; do not import that concern back into SeqFold.
+  and primer construction belong to separate downstream projects; do not import
+  those concerns back into SeqFold.
 - Energy tables, salt formulas and recurrence logic are a scientific contract.
   Never tune code to make a test pass and never silently change expected values.
   Justify changes against the cited literature, the Python `seqfold` reference or
@@ -121,7 +123,7 @@ change before writing code.
 
 The roadmap is tracked on the SeqFold.jl GitHub Project; follow
 `.agents/skills/gh-project/SKILL.md` for authentication, read/write commands and
-Status/Phase hygiene. Keep items and their statuses aligned with actual work.
+Status hygiene. Keep items and their statuses aligned with actual work.
 
 ## Release and branches
 
@@ -143,8 +145,8 @@ Status/Phase hygiene. Keep items and their statuses aligned with actual work.
 - **Before proposing to merge a feature branch into `dev`**: run
   `.agents/skills/merge-decision/SKILL.md`. Its verdict is advisory; if it
   recommends hold/revise, do not propose the merge.
-- A public API change can require a DePPA compat update. Report it; do not edit
-  the DePPA repository from here.
+- A public API change can affect downstream consumers. Report compatibility
+  implications; do not edit other repositories from here.
 
 ## Delegation
 

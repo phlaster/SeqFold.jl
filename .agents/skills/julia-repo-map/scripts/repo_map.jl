@@ -153,26 +153,19 @@ end
 
 "Testset names: top-level ones, plus children when a single root wraps everything."
 function testset_names(root)
-    p = joinpath(root, "test", "runtests.jl")
-    isfile(p) || return String[]
+    dir = joinpath(root, "test")
+    isdir(dir) || return String[]
     found = Tuple{Int,String}[]
-    for line in split(readtext(p), '\n')
-        m = match(r"^(\s*)@testset\b[^\"']*\"([^\"]+)\"", line)
-        m === nothing && continue
-        push!(found, (length(m.captures[1]), m.captures[2]))
+    for p in sort(filter(f -> endswith(f, ".jl"), readdir(dir; join=true)))
+        for line in split(readtext(p), '\n')
+            m = match(r"^(\s*)@testset\b[^\"']*\"([^\"]+)\"", line)
+            m === nothing && continue
+            push!(found, (length(m.captures[1]), m.captures[2]))
+        end
     end
     isempty(found) && return String[]
     minind = minimum(first, found)
-    roots = unique([n for (ind, n) in found if ind == minind])
-    if length(roots) == 1
-        rest = [(ind, n) for (ind, n) in found if ind > minind]
-        if !isempty(rest)
-            nextind = minimum(first, rest)
-            children = unique([n for (ind, n) in rest if ind == nextind])
-            return vcat(roots, children)
-        end
-    end
-    return roots
+    return unique([n for (ind, n) in found if ind == minind])
 end
 
 "Public symbols with no docstring detected above any of their definitions."
@@ -285,7 +278,7 @@ function emit(root::AbstractString, short::Bool)
     println()
     println("## Tests")
     println()
-    isempty(ts) ? println("- no `test/runtests.jl` testsets found") :
+    isempty(ts) ? println("- no top-level testsets found under `test/`") :
         println("- suites: ", join(["\"$t\"" for t in ts], ", "))
 
     if !short

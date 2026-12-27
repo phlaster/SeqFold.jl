@@ -44,8 +44,8 @@ None in the public API. <or describe behaviour/model changes that may alter resu
 
 Use only the sections that apply; keep the standard order (`Breaking changes`
 first). Say explicitly when there are no model/code changes in the release,
-and mention whether public API changes require a downstream DePPA compat
-update. Section content is user-facing prose, not a commit dump.
+and note breaking public API changes for downstream consumers. Section content
+is user-facing prose, not a commit dump.
 
 ## Preconditions
 
@@ -97,4 +97,4 @@ post it on their behalf.
 3. Do not create the tag or edit the registry manually when the standard
    flow applies; only fall back to manual tagging if the user explicitly asks.
 4. Report: commit SHA, version, tag/release URL, registry PR link, and any
-   DePPA compat follow-up.
+   downstream compatibility notes.

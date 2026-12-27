@@ -88,8 +88,8 @@ gh project item-edit 5 --owner phlaster \
    - `Done` — merged/verified (tests/docs gates passed); do not mark Done for
      unmerged changes or unverified checks.
    - When starting an existing roadmap item, set its Status to `In Progress`.
-   - When a phase is reprioritized, move it by changing `Phase` or the item
-     body rather than creating a duplicate.
+   - When an item is reprioritized, update its title/body or Status rather than
+     creating a duplicate.
 5. **Delete/cleanup**: deleting a project item is a mutation. For DraftIssue it
    permanently deletes the draft; for issues/PRs it only removes them from the
    project. Delete only when the user explicitly asked to tidy/clean the board
@@ -105,13 +105,13 @@ gh project item-edit 5 --owner phlaster \
    ```
 
 6. **Add an existing issue/PR** with `gh project item-add 5 --owner phlaster
-   --url <issue-or-pr-url>`, then set its `Phase`/`Status` as above.
+   --url <issue-or-pr-url>`, then set its `Status` as above.
 7. **Board hygiene**: keep the board clean — old Done items may be removed when
-   the user asks for cleanup; new items belong under the correct Phase; titles
-   stay short and consistent.
+   the user asks for cleanup; new items use short outcome titles and a clear
+   Status.
 
 ## Reporting
 
-When a board change is part of a task, report the exact item titles, statuses
-and phases changed (plus the project URL). Mention if a mutation was skipped
-because it needed explicit user consent.
+When a board change is part of a task, report the exact item titles and statuses
+changed (plus the project URL), and mention Phase only if explicitly set.
+Mention if a mutation was skipped because it needed explicit user consent.
