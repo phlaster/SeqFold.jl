@@ -34,7 +34,7 @@ for ax, key in zip(axes, order, strict=True):
     median = sorted(vals)[n // 2] if n % 2 else 0.5 * (sorted(vals)[n // 2 - 1] + sorted(vals)[n // 2])
     ax.hist(vals, bins=bins, color=colors[key], edgecolor="white", linewidth=0.5)
     ax.axvline(0.0, color="black", linestyle="--", linewidth=1, label="zero error")
-    ax.axvline(median, color=colors[key], linestyle=":", linewidth=1.8,
+    ax.axvline(median, color="red", linestyle=":", linewidth=1.8,
                label=f"median {median:+.2f} °C")
     ax.set_title(labels[key], fontsize=10)
     ax.set_xlabel("pred - experimental (°C)")
