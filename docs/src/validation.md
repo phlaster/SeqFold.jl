@@ -71,10 +71,12 @@ and regression bounds are in `test/gold/BASELINE.md`):
 | Bommarito 2000 overhang/core | 38 | -0.97 | 1.41 | 1.91 | 4.10 |
 
 `seqfold` 0.10.2 exposes only a `pcr` boolean for `Tm` and has no buffer
-condition controls, so it cannot be evaluated under the Owczarzy/Bommarito
-conditions; no `seqfold` accuracy series is overlaid on these ground-truth
-histograms. Histograms show SeqFold prediction error (`pred - experimental`)
-with vertical median lines and per-panel bias/MAE/RMSE:
+condition controls, so the overlaid gray bars on the Owczarzy 2008 and 2004
+panels show seqfold 0.10.2 evaluated with its default `pcr=True` settings, not
+the experimental ion conditions. They are a rough visual reference, not a fair
+accuracy comparison. Bommarito 2000 is not overlaid (it has dangling ends and
+different ion conditions). Colored bars show SeqFold prediction error
+(`pred - experimental`) with red median lines and per-panel bias/MAE/RMSE:
 
 ![Tm prediction error distribution](assets/tm_error_histogram.png)
 

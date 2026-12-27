@@ -13,6 +13,11 @@ with open(root / "tm_error_residuals.tsv") as f:
 by = defaultdict(list)
 for r in rows:
     by[r["dataset"]].append(float(r["err"]))
+with open(root / "tm_error_seqfold_residuals.tsv") as f:
+    sf_rows = list(csv.DictReader(f, delimiter="\t"))
+by_seqfold = defaultdict(list)
+for r in sf_rows:
+    by_seqfold[r["dataset"]].append(float(r["err"]))
 
 order = ["Owczarzy2008", "Owczarzy2004", "Bommarito2000"]
 labels = {
@@ -24,7 +29,7 @@ colors = {"Owczarzy2008": "#4C78A8", "Owczarzy2004": "#F58518", "Bommarito2000":
 bins = [x / 2.0 for x in range(-14, 15)]
 
 fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), sharex=True)
-fig.suptitle("SeqFold Tm prediction error vs experimental ground truth", fontsize=13)
+fig.suptitle("SeqFold vs seqfold Tm prediction error vs experimental ground truth", fontsize=13)
 for ax, key in zip(axes, order, strict=True):
     vals = by[key]
     n = len(vals)
@@ -33,6 +38,11 @@ for ax, key in zip(axes, order, strict=True):
     rms = math.sqrt(sum(v * v for v in vals) / n)
     median = sorted(vals)[n // 2] if n % 2 else 0.5 * (sorted(vals)[n // 2 - 1] + sorted(vals)[n // 2])
     ax.hist(vals, bins=bins, color=colors[key], edgecolor="white", linewidth=0.5)
+    if key in by_seqfold:
+        sf_vals = by_seqfold[key]
+        sf_mae = sum(abs(v) for v in sf_vals) / len(sf_vals)
+        ax.hist(sf_vals, bins=bins, color="gray", alpha=0.35, edgecolor="none",
+                label=f"seqfold 0.10.2 default (MAE {sf_mae:.2f} °C)")
     ax.axvline(0.0, color="black", linestyle="--", linewidth=1, label="zero error")
     ax.axvline(median, color="red", linestyle=":", linewidth=1.8,
                label=f"median {median:+.2f} °C")
