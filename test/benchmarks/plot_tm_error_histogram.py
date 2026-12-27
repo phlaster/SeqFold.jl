@@ -41,7 +41,8 @@ for ax, key in zip(axes, order, strict=True):
     if key in by_seqfold:
         sf_vals = by_seqfold[key]
         sf_mae = sum(abs(v) for v in sf_vals) / len(sf_vals)
-        ax.hist(sf_vals, bins=bins, color="gray", alpha=0.35, edgecolor="none",
+        ax.hist(sf_vals, bins=bins, color="gray", alpha=0.5,
+                edgecolor="black", linewidth=0.5,
                 label=f"seqfold 0.10.2 default (MAE {sf_mae:.2f} °C)")
     ax.axvline(0.0, color="black", linestyle="--", linewidth=1, label="zero error")
     ax.axvline(median, color="red", linestyle=":", linewidth=1.8,
