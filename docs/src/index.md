@@ -9,7 +9,7 @@ SantaLucia & Hicks 2004 for DNA).
 using SeqFold
 
 tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
-# 80.4
+# 79.8
 ```
 
 For PCR primer construction and degenerate IUPAC bases, see the separate
