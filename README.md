@@ -47,7 +47,7 @@ dg(folded)
 
 - Secondary-structure folding for DNA and RNA (`fold`, `dot_bracket`, `dg`),
   with per-element free-energy decomposition.
-- DNA melting temperature (`tm`) with Na⁺, K⁺, Mg²⁺, Tris and dNTP control,
+- DNA melting temperature (`tm`) with Na⁺, K⁺, Mg²⁺, Tris and dNTPs control,
   plus standard and custom `MeltingConditions`.
 - Batch API (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) with reusable
   `TmWorkspace`/`FoldWorkspace` and optional parallel `nthreads` execution.
@@ -55,8 +55,9 @@ dg(folded)
   inputs; `complement`/`revcomp` return uppercase).
 - `molecule = :auto` treats `T` as DNA, `U` as RNA, and `A/C/G`-only sequences
   as RNA; pass `molecule = :dna` explicitly for T-less DNA sequences.
-- Thermodynamic parameters checked against an independent gold base built from
-  primary literature (NNDB Turner 2004, SantaLucia 2004, Owczarzy 2004/2008).
+- Thermodynamic parameters and experimental `Tm`/ArchiveII benchmarks validated
+  against an independent gold base built from primary literature (NNDB Turner
+  2004, SantaLucia & Hicks 2004, Owczarzy 2004/2008).
 - Pure Julia (standard library only); `tm`, `fold`, `dg` and batch APIs are
   callable from Python and R.
 
