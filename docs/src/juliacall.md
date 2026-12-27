@@ -112,7 +112,7 @@ getattr(jl.SeqFold, "batch!")(out_dg, ws_fold, ["GCGCGCGCGCG"])
 # [-1.6]
 ```
 
-`batch!` with a `FoldWorkspace` and an output vector of `FoldElement` computes
+`batch!` with a `FoldWorkspace` and an output vector of `FoldResult` computes
 folded structures; construct the typed output vector with `jl.seval`:
 
 ```python
@@ -178,8 +178,7 @@ julia_call("MeltingConditions", seq1_conc = 10, seq2_conc = 0, Na = 0,
 julia_call("dg", "GCGCGCGCGCG", molecule = "dna")
 # [1] -1.6
 julia_call("dg", julia_call("fold", "ACGTACGTACGT", molecule = "dna"))
-julia_call("dot_bracket", "ACACGCAGCGGGTGTGGCTGTGGTGC",
-           julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC"))
+julia_call("dot_bracket", julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC"))
 ```
 
 Public non-exported helpers use the `SeqFold.` prefix in the function name:
@@ -225,7 +224,7 @@ julia_call("SeqFold.batch!", out_dg, ws_fold, c("GCGCGCGCGCG", "ACGTACGT"))
 # [1] -1.6 2.0
 ```
 
-For `FoldWorkspace` folding (typed `FoldElement` output), use `julia_eval`:
+For `FoldWorkspace` folding (typed `FoldResult` output), use `julia_eval`:
 
 ```r
 julia_eval('begin

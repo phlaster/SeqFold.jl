@@ -34,6 +34,13 @@ Batch options mirror the scalar APIs:
   `ArgumentError`.
 - `batch!` uses the options stored in the workspace; `TmWorkspace` pair calls
   use its `overhangs` flag, and `FoldWorkspace` uses its `salt` value.
+- `nthreads` controls parallel worker tasks: default `1`, an integer up to
+  `Threads.nthreads()`, or `:half`/`:all` (strings and `Symbol`s accepted).
+  Set `JULIA_NUM_THREADS` before Julia starts; results preserve input order.
+- A numeric output vector for `FoldWorkspace` computes `dg` values; a
+  `Vector{FoldResult}` computes folded structures. The non-mutating
+  `tm_batch`/`dg_batch`/`fold_batch` wrappers allocate their workspace and
+  output internally.
 
 ## Workspaces
 

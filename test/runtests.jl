@@ -1094,7 +1094,7 @@ end
     @testset "complement" begin
         @test isempty(SeqFold.complement(""))
 
-        @test_throws ErrorException SeqFold.complement("Σωμϵ υνικωδε ħℯρ€")
+        @test_throws ArgumentError SeqFold.complement("Σωμϵ υνικωδε ħℯρ€")
 
         seq1 = "AaGgtTCCc"
         seq1c = "TTCCAAGGG"
@@ -1115,7 +1115,7 @@ end
 
     @testset "revcomp" begin
         @test isempty(SeqFold.revcomp(""))
-        @test_throws ErrorException SeqFold.revcomp("Σωμϵ υνικωδε ħℯρ€")
+        @test_throws ArgumentError SeqFold.revcomp("Σωμϵ υνικωδε ħℯρ€")
 
         seq1 = "AaGgtTCCc"
         seq1rc = "GGGAACCTT"
@@ -1209,14 +1209,16 @@ end
         @test isempty(fold_batch(String[]))
         @test SeqFold.complement("XYZ") == "NNN"
         @test SeqFold.revcomp("XYZ") == "NNN"
-        @test_throws ErrorException SeqFold.complement("Σ")
-        @test_throws ErrorException SeqFold.revcomp("Σ")
+        @test_throws ArgumentError SeqFold.complement("Σ")
+        @test_throws ArgumentError SeqFold.revcomp("Σ")
         @test isnan(SeqFold.gc_content(""))
         @test SeqFold.gc_content("AAAA") == 0.0
+        @test_throws ArgumentError SeqFold.gc_content("Σ")
         # Case-insensitive inputs; string utilities return uppercase.
         @test SeqFold.complement("acgt") == "TGCA"
         @test SeqFold.complement("AcGtN") == "TGCAN"
         @test SeqFold.complement('a') == 'T'
+        @test_throws ArgumentError SeqFold.complement('Σ')
         @test SeqFold.revcomp("acgt") == "ACGT"
         @test SeqFold.revcomp("AcGt") == "ACGT"
         @test SeqFold.revcomp('a') == 'T'

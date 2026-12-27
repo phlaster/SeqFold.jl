@@ -47,17 +47,21 @@ dg(seq)
   with per-element free-energy decomposition.
 - DNA melting temperature (`tm`) with Na⁺, K⁺, Mg²⁺, Tris and dNTP control,
   plus standard and custom `MeltingConditions`.
-- Sequence helpers: `complement`, `revcomp`, `gc_content`.
+- Batch API (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) with reusable
+  `TmWorkspace`/`FoldWorkspace` and optional parallel `nthreads` execution.
+- Sequence helpers: `complement`, `revcomp`, `gc_content` (case-insensitive
+  inputs; `complement`/`revcomp` return uppercase).
 - Thermodynamic parameters checked against an independent gold base built from
   primary literature (NNDB Turner 2004, SantaLucia 2004, Owczarzy 2004/2008).
-- Pure Julia (standard library only); `tm`, `fold` and `dg` are callable from
-  Python and R.
+- Pure Julia (standard library only); `tm`, `fold`, `dg` and batch APIs are
+  callable from Python and R.
 
 ## Documentation
 
 - [Documentation home](https://phlaster.github.io/SeqFold.jl/stable/)
 - [Melting temperature calculation](https://phlaster.github.io/SeqFold.jl/stable/tm/)
 - [Sequence folding](https://phlaster.github.io/SeqFold.jl/stable/fold/)
+- [Batch API](https://phlaster.github.io/SeqFold.jl/stable/batch/)
 - [Utility functions](https://phlaster.github.io/SeqFold.jl/stable/utils/)
 - [Validation and gold baseline](https://phlaster.github.io/SeqFold.jl/stable/validation/)
 - [Comparison with `seqfold`](https://phlaster.github.io/SeqFold.jl/stable/comparison/)

@@ -80,6 +80,7 @@ function _complement_bytes(seq::AbstractVector{UInt8}, table)
 end
 
 function complement(nucleotide::AbstractChar; table=DNA_COMP_TABLE)
+    codepoint(nucleotide) <= 0x7f || throw(ArgumentError("ASCII characters only"))
     Char(_complement_bytes(UInt8(nucleotide), table))
 end
 
@@ -111,17 +112,14 @@ julia> SeqFold.complement('C')
 ```
 
 # Throws
-- `ErrorException`: input contains characters occupying more than one code unit
-  (non-ASCII).
+- `ArgumentError`: input contains non-ASCII characters.
 
 # See also
 [`SeqFold.revcomp`](@ref)
 """
 function complement(seq::AbstractString; table=DNA_COMP_TABLE)
     cu = codeunits(seq)
-    if length(cu) != length(seq)
-        throw(ErrorException("Some characters in $seq occupy >1 codeunits. ASCII characters only!"))
-    end
+    length(cu) == length(seq) || throw(ArgumentError("Sequence must contain ASCII characters only"))
     out_bytes = _complement_bytes(cu, table)
     return String(out_bytes)
 end
@@ -173,17 +171,14 @@ julia> SeqFold.revcomp('C')
 ```
 
 # Throws
-- `ErrorException`: input contains characters occupying more than one code unit
-  (non-ASCII).
+- `ArgumentError`: input contains non-ASCII characters.
 
 # See also
 [`SeqFold.complement`](@ref)
 """
 function revcomp(seq::AbstractString; table=DNA_COMP_TABLE)
     cu = codeunits(seq)
-    if length(cu) != length(seq)
-        throw(ErrorException("Some characters in $seq occupy >1 codeunits. ASCII characters only!"))
-    end
+    length(cu) == length(seq) || throw(ArgumentError("Sequence must contain ASCII characters only"))
     out_bytes = _revcomp_bytes(cu, table)
     return String(out_bytes)
 end
@@ -193,8 +188,9 @@ end
     SeqFold.gc_content(::AbstractString) -> Float64
 
 Compute the GC-content of a DNA(/RNA) sequence.
-The comparison is case-insensitive (`G`/`C`/`g`/`c`). Does not validate character
-correctness; an empty sequence returns `NaN`.
+The comparison is case-insensitive (`G`/`C`/`g`/`c`). Non-ASCII input throws
+`ArgumentError`; other ASCII characters count as non-GC. An empty sequence
+returns `NaN`.
 
 # Examples
 ```jldoctest
@@ -216,6 +212,7 @@ function gc_content(seq::AbstractString)
     if isempty(seq)
         return NaN
     end
+    ncodeunits(seq) == length(seq) || throw(ArgumentError("Sequence must contain ASCII characters only"))
 
     counter = 0
     @simd for c in seq
