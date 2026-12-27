@@ -109,4 +109,4 @@ calls (scripts:
 - `tm` exposes Na⁺, K⁺, Tris, Mg²⁺, dNTP and strand-concentration controls;
   `fold`/`dg` provide opt-in DNA monovalent salt correction.
 - Batch entry points (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) reuse
-  workspaces; `DePPA.jl` builds downstream primer/IUPAC functionality on this API.
+  workspaces.

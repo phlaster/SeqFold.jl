@@ -14,8 +14,9 @@ dynamic programming with nearest-neighbour thermodynamics — Turner 2004 for RN
 and SantaLucia & Hicks 2004 for DNA — with explicit control over ionic
 conditions for $T_m$.
 
-> For PCR primer construction and degenerate IUPAC bases see
-> [DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.
+> For PCR primer construction and degenerate IUPAC bases, see the separate
+> [DePPA.jl](https://github.com/phlaster/DePPA.jl) project. SeqFold.jl does not
+> depend on it.
 
 ## Installation
 

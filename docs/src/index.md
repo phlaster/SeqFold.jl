@@ -12,6 +12,10 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
 # 80.4
 ```
 
+For PCR primer construction and degenerate IUPAC bases, see the separate
+[DePPA.jl](https://github.com/phlaster/DePPA.jl) project. SeqFold.jl does not
+depend on it.
+
 ## Documentation guide
 
 - [Melting Temperature](tm.md) — $T_m$ presets, custom buffer conditions and
@@ -61,9 +65,6 @@ remains the 1 M NaCl reference and equal-length behavior.
 - RNA/RNA and DNA/RNA `Tm` parameterization and experimental validation.
 - Peak RSS and batch scaling diagnostics are tracked under
   [`test/benchmarks/`](https://github.com/phlaster/SeqFold.jl/tree/master/test/benchmarks).
-
-For PCR primer construction and degenerate IUPAC bases see
-[DePPA.jl](https://github.com/phlaster/DePPA.jl), built on SeqFold.jl.
 
 ```@docs
 SeqFold
