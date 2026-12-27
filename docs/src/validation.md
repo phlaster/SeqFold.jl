@@ -73,12 +73,15 @@ and regression bounds are in `test/gold/BASELINE.md`):
 `seqfold` 0.10.2 exposes only a `pcr` boolean for `Tm` and has no buffer
 condition controls, so the overlaid gray bars on the Owczarzy 2008 and 2004
 panels show seqfold 0.10.2 evaluated with its default `pcr=True` settings, not
-the experimental ion conditions. They are a rough visual reference, not a fair
-accuracy comparison. Bommarito 2000 is not overlaid (it has dangling ends and
-different ion conditions). Colored bars show SeqFold prediction error
+the experimental ion conditions. **These seqfold results are provided for
+reference only** and are not part of the validated accuracy comparison. Bommarito 2000 is not overlaid (it has dangling ends and different
+ion conditions). Colored bars show SeqFold prediction error
 (`pred - experimental`) with red median lines and per-panel bias/MAE/RMSE:
 
 ![Tm prediction error distribution](assets/tm_error_histogram.png)
+
+*Gray `seqfold` bars are shown for reference only; they use default conditions,
+not the experimental buffer conditions.*
 
 
 ## Reproducing the checks
