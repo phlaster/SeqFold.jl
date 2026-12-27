@@ -193,8 +193,8 @@ end
     SeqFold.gc_content(::AbstractString) -> Float64
 
 Compute the GC-content of a DNA(/RNA) sequence.
-Does not validate character correctness.
-For emplty sequence returns `NaN`.
+The comparison is case-insensitive (`G`/`C`/`g`/`c`). Does not validate character
+correctness; an empty sequence returns `NaN`.
 
 # Examples
 ```jldoctest

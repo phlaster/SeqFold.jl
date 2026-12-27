@@ -72,7 +72,8 @@ With `:auto` the molecule is detected from the alphabet: a sequence containing `
 uses DNA parameters (SantaLucia & Hicks 2004), one containing `U` uses RNA
 parameters (Turner et al. 2009), and a sequence of only `A`, `C` and `G` is treated
 as RNA. Pass `molecule=:dna` explicitly for T-less DNA sequences (e.g. GC-rich
-primers), where auto-detection would silently apply RNA parameters. By default,
+primers), where auto-detection would silently apply RNA parameters; this
+`molecule=:auto` rule is part of the 1.0 API contract. By default,
 energy parameters are 1 M NaCl reference values and no salt correction is
 applied to folding energies.
 
@@ -114,8 +115,8 @@ would resolve to RNA. The batch API mirrors this through
 ## Types
 
 `FoldResult` wraps `sequence` and `elements`. `FoldElement` exposes `energy`,
-`kind`, `pairs` and `detail`; `FoldElementKind` is its motif tag. Access these
-fields directly.
+`kind`, `pairs` and `_detail` (implementation metadata);
+`FoldElementKind` is its motif tag. Access these fields directly.
 
 ```@docs
 SeqFold.FoldResult

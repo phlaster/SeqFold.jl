@@ -12,10 +12,10 @@ call patterns:
 | Free energy | `dg("GCGCGCGCGCG"; molecule=:dna)` | `jl.dg("GCGCGCGCGCG", molecule="dna")` | `julia_call("dg", "GCGCGCGCGCG", molecule="dna")` |
 | Dot-bracket | `dot_bracket(fold("ACGTACGTACGT"))` | `jl.dot_bracket(jl.fold("ACGTACGTACGT"))` | `julia_call("dot_bracket", julia_call("fold", "ACGTACGTACGT"))` |
 | Batch | `tm_batch(["GGGGGG", "ACGTACGT"])` | `jl.tm_batch(["GGGGGG", "ACGTACGT"])` | `julia_call("tm_batch", c("GGGGGG", "ACGTACGT"))` |
-| Batch workspace | `batch!(out, TmWorkspace(conditions=:pcr), seqs; ntasks=:all)` | `getattr(jl.SeqFold, "batch!")(out, jl.SeqFold.TmWorkspace(conditions="pcr"), seqs, ntasks="all")` | `julia_call("SeqFold.batch!", out, julia_call("SeqFold.TmWorkspace", conditions="pcr"), seqs, ntasks="all")` |
+| Batch workspace | `batch!(out, TmWorkspace(conditions=:pcr), seqs; nthreads=:all)` | `getattr(jl.SeqFold, "batch!")(out, jl.SeqFold.TmWorkspace(conditions="pcr"), seqs, nthreads="all")` | `julia_call("SeqFold.batch!", out, julia_call("SeqFold.TmWorkspace", conditions="pcr"), seqs, nthreads="all")` |
 
 Enum-like keywords accept plain strings from Python/R (`molecule="dna"`,
-`conditions="pcr"`, `ntasks="all"`); `ntasks` also accepts integers, `"half"`
+`conditions="pcr"`, `nthreads="all"`); `nthreads` also accepts integers, `"half"`
 and `"all"`. Batch functions accept a sequence vector/list or a single string;
 in R a length-1 vector arrives as a single `String` and is accepted. Set
 `JULIA_NUM_THREADS=N` before Julia starts (from Python, before importing
@@ -102,7 +102,7 @@ jl.SeqFold.TmWorkspace(conditions="std", Na=100)
 
 out_tm = jl.Vector[jl.Float64]([0.0, 0.0])
 getattr(jl.SeqFold, "batch!")(out_tm, ws_tm,
-                               ["GGGGGG", "ACGTACGT"], ntasks="all")
+                               ["GGGGGG", "ACGTACGT"], nthreads="all")
 # [12.3, 20.5]
 
 ws_fold = jl.SeqFold.FoldWorkspace(temp=37.0, molecule="dna")
@@ -126,7 +126,7 @@ end
 ''')
 ```
 
-`ntasks` can be `1` (default), an integer up to `Threads.nthreads()`, or
+`nthreads` can be `1` (default), an integer up to `Threads.nthreads()`, or
 `"half"`/`"all"` (string or `jl.Symbol`). For multi-threaded batches, launch
 Python with threads set before importing juliacall:
 
@@ -138,9 +138,9 @@ JULIA_NUM_THREADS=2 python script.py
 ```python
 from juliacall import Main as jl
 jl.seval("Threads.nthreads()")          # 2
-jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all")
+jl.tm_batch(["GGGGGG", "ACGTACGT"], nthreads="all")
 # [12.3, 20.5]
-jl.dg_batch(["GCGCGCGCGCG", "ACGTACGT"], molecule="dna", ntasks=2)
+jl.dg_batch(["GCGCGCGCGCG", "ACGTACGT"], molecule="dna", nthreads=2)
 # [-1.6, 2.0]
 ```
 
@@ -215,7 +215,7 @@ julia_call("SeqFold.TmWorkspace", conditions = "std", Na = 100)
 
 out_tm <- julia_eval("Vector{Float64}(undef, 2)")
 julia_call("SeqFold.batch!", out_tm, ws_tm,
-           c("GGGGGG", "ACGTACGT"), ntasks = "all")
+           c("GGGGGG", "ACGTACGT"), nthreads = "all")
 # [1] 12.3 20.5
 
 ws_fold <- julia_call("SeqFold.FoldWorkspace", temp = 37.0, molecule = "dna")
@@ -248,9 +248,9 @@ JULIA_NUM_THREADS=2 Rscript script.R
 library(JuliaCall)
 julia_setup()
 julia_eval("Threads.nthreads()")  # [1] 2
-julia_call("tm_batch", c("GGGGGG", "ACGTACGT"), ntasks = "all")
+julia_call("tm_batch", c("GGGGGG", "ACGTACGT"), nthreads = "all")
 # [1] 12.3 20.5
-julia_call("dg_batch", c("GCGCGCGCGCG", "ACGTACGT"), molecule = "dna", ntasks = 2)
+julia_call("dg_batch", c("GCGCGCGCGCG", "ACGTACGT"), molecule = "dna", nthreads = 2)
 # [1] -1.6 2.0
 ```
 

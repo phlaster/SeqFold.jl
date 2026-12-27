@@ -62,13 +62,13 @@ Compact kind tag for a [`FoldElement`](@ref): `STACK`, `STACK_DE`, `HAIRPIN`,
 end
 
 """
-    FoldElement(energy, kind, pairs, detail)
+    FoldElement(energy, kind, pairs, _detail)
 
 Represents one structural element of a predicted nucleic acid secondary
 structure (hairpin, stack, bulge, interior loop or multibranch loop).
 
 A `FoldElement` is immutable and stores no display strings: `kind`, `pairs`,
-`detail` and, for stacked/hairpin elements, a packed code of the closing bases
+`_detail` and, for stacked/hairpin elements, a packed code of the closing bases
 are enough for `show` to render a human-readable description on demand.
 
 # Fields
@@ -79,7 +79,7 @@ are enough for `show` to render a human-readable description on demand.
   `HAIRPIN`, `BULGE`, `INTERIOR_LOOP`, `BIFURCATION`, `ISOLATED`).
 - `pairs::Vector{Tuple{Int,Int}}`: base-pair indices `(i, j)` involved in this
   element (one pair for simple motifs, several stems for a multibranch loop).
-- `detail::NTuple{2,Int}`: compact numeric details (packed closing bases for
+- `_detail::NTuple{2,Int}`: compact numeric details (implementation metadata: packed closing bases for
   stacks/hairpins, loop sizes for loops, unpaired+helices for bifurcations).
 
 # Examples
@@ -105,7 +105,7 @@ true
 ```
 
 # Notes
-Constructors do not validate pair indices or `detail`; inspect fields directly
+Constructors do not validate pair indices or `_detail`; inspect fields directly
 and use `isvalid(st)` to check validity.
 
 # See also
@@ -116,7 +116,7 @@ struct FoldElement
     energy::Float64
     kind::FoldElementKind
     pairs::Vector{Tuple{Int, Int}}
-    detail::NTuple{2, Int}
+    _detail::NTuple{2, Int}
 end
 
 FoldElement(energy::Float64 = -Inf) = FoldElement(energy, ISOLATED, Tuple{Int, Int}[], (0, 0))
@@ -125,7 +125,7 @@ FoldElement(energy::Float64, kind::FoldElementKind, pairs::Vector{Tuple{Int, Int
 
 Base.:(==)(a::FoldElement, b::FoldElement) =
     a.energy == b.energy && a.kind == b.kind &&
-    a.pairs == b.pairs && a.detail == b.detail
+    a.pairs == b.pairs && a._detail == b._detail
 
 """
     isvalid(st::FoldElement) -> Bool
@@ -136,7 +136,7 @@ Return `true` when `st` has a finite energy. Default `-Inf` elements, null
 Base.isvalid(st::FoldElement) = isfinite(st.energy)
 
 @inline with_pairs(st::FoldElement, pairs::Vector{Tuple{Int, Int}}) =
-    FoldElement(st.energy, st.kind, pairs, st.detail)
+    FoldElement(st.energy, st.kind, pairs, st._detail)
 
 """
     FoldResult
@@ -195,8 +195,8 @@ function _fold_element_description(st::FoldElement)::String
     kind = st.kind
     if kind === STACK || kind === STACK_DE || kind === HAIRPIN
         prefix = kind === STACK ? "STACK" : kind === STACK_DE ? "STACK_DE" : "HAIRPIN"
-        code = st.detail[1]
-        len = st.detail[2]
+        code = st._detail[1]
+        len = st._detail[2]
         if kind === STACK && len > 0
             left = String([_unpacked_base(code, 3 * k) for k in 0:(len - 1)])
             right = String([_unpacked_base(code, 3 * (len + k)) for k in 0:(len - 1)])
@@ -206,11 +206,11 @@ function _fold_element_description(st::FoldElement)::String
         return string(prefix, ':', _unpacked_base(code, 0), _unpacked_base(code, 3),
                       '/', _unpacked_base(code, 6), _unpacked_base(code, 9))
     elseif kind === BULGE
-        return string("BULGE:", st.detail[1])
+        return string("BULGE:", st._detail[1])
     elseif kind === INTERIOR_LOOP
-        return string("INTERIOR_LOOP:", st.detail[1], '/', st.detail[2])
+        return string("INTERIOR_LOOP:", st._detail[1], '/', st._detail[2])
     elseif kind === BIFURCATION
-        return string("BIFURCATION:", st.detail[1], 'n', '/', st.detail[2], 'h')
+        return string("BIFURCATION:", st._detail[1], 'n', '/', st._detail[2], 'h')
     else
         return kind === ISOLATED ? "" : string(kind)
     end

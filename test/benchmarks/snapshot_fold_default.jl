@@ -27,7 +27,7 @@ function main(out)
                 d = dg(s; molecule=mol)
                 print(io, s, "|", mol, "|dg=", repr(d), "|fold=")
                 for x in st
-                    print(io, x.energy, ",", Int(x.kind), ",", x.pairs, ",", x.detail, ";")
+                    print(io, x.energy, ",", Int(x.kind), ",", x.pairs, ",", x._detail, ";")
                 end
                 println(io)
             end

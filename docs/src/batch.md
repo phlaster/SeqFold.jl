@@ -9,10 +9,10 @@ ws_tm = SeqFold.TmWorkspace(conditions = :pcr)
 ws_fold = SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto)
 
 out_tm = Vector{Float64}(undef, length(seqs))
-SeqFold.batch!(out_tm, ws_tm, seqs; ntasks = :half)
+SeqFold.batch!(out_tm, ws_tm, seqs; nthreads = :half)
 
 out_fold = Vector{SeqFold.FoldResult}(undef, length(seqs))
-SeqFold.batch!(out_fold, ws_fold, seqs; ntasks = :all)
+SeqFold.batch!(out_fold, ws_fold, seqs; nthreads = :all)
 ```
 
 The non-mutating wrappers allocate the result container and a configured
@@ -47,8 +47,9 @@ SeqFold.FoldWorkspace
 
 Workspaces expose their configuration through fields: `TmWorkspace` has
 `conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule` and
-`salt`. To change settings, construct a new workspace; cached contexts and
-scratch buffers are implementation details.
+`salt`. To change settings, construct a new workspace. Internal cache fields
+(`TmWorkspace._cache`, `FoldWorkspace._ctx_rna`, `_ctx_dna`, `_scratches`) are
+implementation details and are not part of the public contract.
 
 ## Batch functions
 

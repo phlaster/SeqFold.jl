@@ -7,7 +7,7 @@ Environment: `JULIA_NUM_THREADS=4`, 24 DNA sequences for `tm` and 48 mixed
 DNA/RNA sequences (`molecule=:auto`) for `dg`/`fold`, lengths cycling
 20/40/80 nt, `MersenneTwister(20261226)`. Each row is the median from
 Chairmarks (`seconds=0.8`): scalar loop vs non-mutating `*_batch` vs
-`batch!` with a reusable workspace; `ntasks` column is the requested worker
+`batch!` with a reusable workspace; `nthreads` column is the requested worker
 count (`1`, `2` or `all` = current thread count 4).
 
 ```bash

@@ -1,5 +1,5 @@
 #!/usr/bin/env julia
-# Batch scaling diagnostics: scalar vs *_batch vs reusable batch! vs ntasks.
+# Batch scaling diagnostics: scalar vs *_batch vs reusable batch! vs nthreads.
 # Usage: JULIA_NUM_THREADS=4 julia --startup-file=no --project=<scratch-with-Chairmarks> test/benchmarks/measure_batch_scaling.jl OUT.csv
 using SeqFold, Chairmarks, Statistics, Random, Printf
 
@@ -32,15 +32,15 @@ function main()
     seqs = vcat(dna_seqs, rna_seqs)
     nt_values = (1, 2, :all)
     open(ARGS[1], "w") do io
-        println(io, "operation,scenario,nseqs,ntasks,median_ms,alloc_bytes")
+        println(io, "operation,scenario,nseqs,nthreads,median_ms,alloc_bytes")
         emit(io, "tm", "scalar", NSEQS, "1", () -> [tm(s) for s in dna_seqs])
         ws_tm = SeqFold.TmWorkspace(conditions=:pcr)
         out_tm = Vector{Float64}(undef, NSEQS)
         for nt in nt_values
             nt_label = nt === :all ? "all" : string(nt)
-            emit(io, "tm", "batch", NSEQS, nt_label, () -> tm_batch(dna_seqs; ntasks=nt))
+            emit(io, "tm", "batch", NSEQS, nt_label, () -> tm_batch(dna_seqs; nthreads=nt))
             emit(io, "tm", "workspace_batch", NSEQS, nt_label,
-                 () -> SeqFold.batch!(out_tm, ws_tm, dna_seqs; ntasks=nt))
+                 () -> SeqFold.batch!(out_tm, ws_tm, dna_seqs; nthreads=nt))
         end
         emit(io, "dg", "scalar", length(seqs), "1", () -> [dg(s; molecule=:auto) for s in seqs])
         emit(io, "fold", "scalar", length(seqs), "1", () -> [fold(s; molecule=:auto) for s in seqs])
@@ -50,13 +50,13 @@ function main()
         for nt in nt_values
             nt_label = nt === :all ? "all" : string(nt)
             emit(io, "dg", "batch", length(seqs), nt_label,
-                 () -> dg_batch(seqs; molecule=:auto, ntasks=nt))
+                 () -> dg_batch(seqs; molecule=:auto, nthreads=nt))
             emit(io, "fold", "batch", length(seqs), nt_label,
-                 () -> fold_batch(seqs; molecule=:auto, ntasks=nt))
+                 () -> fold_batch(seqs; molecule=:auto, nthreads=nt))
             emit(io, "dg", "workspace_batch", length(seqs), nt_label,
-                 () -> SeqFold.batch!(out_dg, ws_f, seqs; ntasks=nt))
+                 () -> SeqFold.batch!(out_dg, ws_f, seqs; nthreads=nt))
             emit(io, "fold", "workspace_batch", length(seqs), nt_label,
-                 () -> SeqFold.batch!(out_fold, ws_f, seqs; ntasks=nt))
+                 () -> SeqFold.batch!(out_fold, ws_f, seqs; nthreads=nt))
         end
     end
 end

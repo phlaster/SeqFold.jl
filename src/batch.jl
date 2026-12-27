@@ -24,7 +24,7 @@ thread-safe for concurrent external calls.
 """
 struct TmWorkspace <: AbstractBatchWorkspace
     conditions::MeltingConditions
-    cache::TmConditionsCache
+    _cache::TmConditionsCache
     overhangs::Bool
 
     function TmWorkspace(conditions::MeltingConditions, overhangs::Bool = false)
@@ -42,7 +42,7 @@ TmWorkspace(conditions; overhangs::Bool = false, kwargs...) =
 TmWorkspace(; conditions = :pcr, overhangs::Bool = false, kwargs...) =
     TmWorkspace(_tm_workspace_conditions(conditions, kwargs), overhangs)
 
-@inline _tm_conditions_cache(ws::TmWorkspace) = getfield(ws, :cache)
+@inline _tm_conditions_cache(ws::TmWorkspace) = getfield(ws, :_cache)
 
 """
     FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing)
@@ -65,9 +65,9 @@ mutable struct FoldWorkspace <: AbstractBatchWorkspace
     temp::Float64
     molecule::Symbol
     salt::Union{Nothing, Float64}
-    ctx_rna::Union{Nothing, FoldThermoContext}
-    ctx_dna::Union{Nothing, FoldThermoContext}
-    scratches::Vector{FoldScratch}
+    _ctx_rna::Union{Nothing, FoldThermoContext}
+    _ctx_dna::Union{Nothing, FoldThermoContext}
+    _scratches::Vector{FoldScratch}
 end
 
 function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing)
@@ -83,9 +83,9 @@ end
 FoldWorkspace(temp::Real, molecule = :auto, salt = nothing) =
     FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
 
-@inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws, :ctx_rna)
-@inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws, :ctx_dna)
-@inline _fold_scratches(ws::FoldWorkspace) = getfield(ws, :scratches)
+@inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws, :_ctx_rna)
+@inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws, :_ctx_dna)
+@inline _fold_scratches(ws::FoldWorkspace) = getfield(ws, :_scratches)
 
 function _print_block_indented(io::IO, x; prefix = "  ")
     buf = IOBuffer()
@@ -145,20 +145,20 @@ function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
     print(io, "\n  scratch buffers: ", length(_fold_scratches(ws)))
 end
 
-function _resolve_ntasks(ntasks)
-    if ntasks isa Real && isinteger(ntasks)
-        n = Int(ntasks)
-        n >= 1 || throw(ArgumentError("ntasks must be >= 1, got $n"))
+function _resolve_nthreads(nthreads)
+    if nthreads isa Real && isinteger(nthreads)
+        n = Int(nthreads)
+        n >= 1 || throw(ArgumentError("nthreads must be >= 1, got $n"))
         n <= Threads.nthreads() ||
-            throw(ArgumentError("ntasks=$n exceeds Threads.nthreads()=$(Threads.nthreads()); start Julia with --threads=N"))
+            throw(ArgumentError("nthreads=$n exceeds Threads.nthreads()=$(Threads.nthreads()); start Julia with --threads=N"))
         return n
-    elseif ntasks isa Symbol || ntasks isa AbstractString
-        s = ntasks isa Symbol ? ntasks : Symbol(ntasks)
+    elseif nthreads isa Symbol || nthreads isa AbstractString
+        s = nthreads isa Symbol ? nthreads : Symbol(nthreads)
         s === :half && return max(1, Threads.nthreads() ÷ 2)
         s === :all && return Threads.nthreads()
-        throw(ArgumentError("ntasks must be an integer >= 1, :half or :all, got $ntasks"))
+        throw(ArgumentError("nthreads must be an integer >= 1, :half or :all, got $nthreads"))
     end
-    throw(ArgumentError("ntasks must be an integer >= 1, :half or :all, got $ntasks"))
+    throw(ArgumentError("nthreads must be an integer >= 1, :half or :all, got $nthreads"))
 end
 
 function _get_context!(ws::FoldWorkspace, is_dna::Bool)
@@ -166,7 +166,7 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
         ctx = _fold_ctx_dna(ws)
         if ctx === nothing
             ctx = _thermo_context(ws.temp + 273.15, DNA_ENERGIES; salt=ws.salt)
-            setfield!(ws, :ctx_dna, ctx)
+            setfield!(ws, :_ctx_dna, ctx)
         end
         return ctx::FoldThermoContext
     else
@@ -175,7 +175,7 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
         ctx = _fold_ctx_rna(ws)
         if ctx === nothing
             ctx = _thermo_context(ws.temp + 273.15, RNA_ENERGIES)
-            setfield!(ws, :ctx_rna, ctx)
+            setfield!(ws, :_ctx_rna, ctx)
         end
         return ctx::FoldThermoContext
     end
@@ -213,15 +213,15 @@ function _fold_workspace_caches!(seq::AbstractString, ws::FoldWorkspace, scratch
     return v_cache, w_cache, seq_norm, n
 end
 
-function _batch_foreach_task(f, n::Int, ntasks::Int)
+function _batch_foreach_task(f, n::Int, nthreads::Int)
     n == 0 && return nothing
-    if ntasks <= 1
+    if nthreads <= 1
         for i in 1:n
             f(1, i)
         end
         return nothing
     end
-    m = min(ntasks, n)
+    m = min(nthreads, n)
     errors = Vector{Any}(undef, m)
     fill!(errors, nothing)
     @sync for t in 1:m
@@ -248,25 +248,25 @@ function _batch_out_length(out, n)
 end
 
 """
-    batch!(out, ws::TmWorkspace, seqs; ntasks = 1) -> out
-    batch!(out, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) -> out
-    batch!(out, ws::FoldWorkspace, seqs; ntasks = 1) -> out
+    batch!(out, ws::TmWorkspace, seqs; nthreads = 1) -> out
+    batch!(out, ws::TmWorkspace, seq1s, seq2s; nthreads = 1) -> out
+    batch!(out, ws::FoldWorkspace, seqs; nthreads = 1) -> out
 
 Mutating batch entry point. `out` has the same length as `seqs` (or `seq1s`);
 for `TmWorkspace` it is an `AbstractVector{<:Real}`, for `FoldWorkspace` a
 numeric `out` computes `dg_batch` values while an
 `AbstractVector{<:FoldResult}` computes `fold_batch` results.
-`ntasks` defaults to 1; integer values must not exceed `Threads.nthreads()`,
+`nthreads` defaults to 1; integer values must not exceed `Threads.nthreads()`,
 and `:half`/`:all` (or strings) select available workers.
 
 # Throws
-- `ArgumentError`: invalid `ntasks`, non-string batch element, invalid sequence/
+- `ArgumentError`: invalid `nthreads`, non-string batch element, invalid sequence/
   conditions, or `overhangs=true` with the single-sequence `TmWorkspace` call.
 - `DimensionMismatch`: output or paired input vector length mismatch.
 """
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
-                seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    nworkers = _resolve_ntasks(ntasks)
+                seqs::AbstractVector{<:AbstractString}; nthreads = 1)
+    nworkers = _resolve_nthreads(nthreads)
     n = length(seqs)
     _batch_out_length(out, n)
     ws.overhangs &&
@@ -281,8 +281,8 @@ end
 
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
                 seq1s::AbstractVector{<:AbstractString},
-                seq2s::AbstractVector{<:AbstractString}; ntasks = 1)
-    nworkers = _resolve_ntasks(ntasks)
+                seq2s::AbstractVector{<:AbstractString}; nthreads = 1)
+    nworkers = _resolve_nthreads(nthreads)
     length(seq1s) == length(seq2s) ||
         throw(DimensionMismatch("seq1s has length $(length(seq1s)), seq2s has length $(length(seq2s))"))
     n = length(seq1s)
@@ -299,8 +299,8 @@ function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
 end
 
 function batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace,
-                seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    nworkers = _resolve_ntasks(ntasks)
+                seqs::AbstractVector{<:AbstractString}; nthreads = 1)
+    nworkers = _resolve_nthreads(nthreads)
     n = length(seqs)
     _batch_out_length(out, n)
     _prepare_workspace_threads!(ws, nworkers)
@@ -315,8 +315,8 @@ function batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace,
 end
 
 function batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace,
-                seqs::AbstractVector{<:AbstractString}; ntasks = 1)
-    nworkers = _resolve_ntasks(ntasks)
+                seqs::AbstractVector{<:AbstractString}; nthreads = 1)
+    nworkers = _resolve_nthreads(nthreads)
     n = length(seqs)
     _batch_out_length(out, n)
     _prepare_workspace_threads!(ws, nworkers)
@@ -329,14 +329,14 @@ function batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace,
     return out
 end
 
-batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seqs; ntasks = 1) =
-    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
-batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seq1s, seq2s; ntasks = 1) =
-    batch!(out, ws, _to_seqvector(seq1s), _to_seqvector(seq2s); ntasks = ntasks)
-batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace, seqs; ntasks = 1) =
-    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
-batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace, seqs; ntasks = 1) =
-    batch!(out, ws, _to_seqvector(seqs); ntasks = ntasks)
+batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seqs; nthreads = 1) =
+    batch!(out, ws, _to_seqvector(seqs); nthreads = nthreads)
+batch!(out::AbstractVector{<:Real}, ws::TmWorkspace, seq1s, seq2s; nthreads = 1) =
+    batch!(out, ws, _to_seqvector(seq1s), _to_seqvector(seq2s); nthreads = nthreads)
+batch!(out::AbstractVector{<:Real}, ws::FoldWorkspace, seqs; nthreads = 1) =
+    batch!(out, ws, _to_seqvector(seqs); nthreads = nthreads)
+batch!(out::AbstractVector{<:FoldResult}, ws::FoldWorkspace, seqs; nthreads = 1) =
+    batch!(out, ws, _to_seqvector(seqs); nthreads = nthreads)
 
 _to_seqvector(seq::AbstractString) = String[String(seq)]
 
@@ -350,8 +350,8 @@ function _to_seqvector(seqs)
 end
 
 """
-    tm_batch(seqs; conditions = :pcr, overhangs = false, ntasks = 1, kwargs...) -> Vector{Float64}
-    tm_batch(seq1s, seq2s; conditions = :pcr, overhangs = false, ntasks = 1, kwargs...) -> Vector{Float64}
+    tm_batch(seqs; conditions = :pcr, overhangs = false, nthreads = 1, kwargs...) -> Vector{Float64}
+    tm_batch(seq1s, seq2s; conditions = :pcr, overhangs = false, nthreads = 1, kwargs...) -> Vector{Float64}
 
 Compute `tm` for each sequence (or pairwise for equal-length `seq1s`/`seq2s`)
 using one temporary [`TmWorkspace`](@ref). Results preserve input order.
@@ -360,73 +360,73 @@ using one temporary [`TmWorkspace`](@ref). Results preserve input order.
 
 # Throws
 - `ArgumentError`, `DimensionMismatch` for invalid sequences/condition overrides/
-  overhangs alignment/input lengths; `ArgumentError` for invalid `ntasks`.
+  overhangs alignment/input lengths; `ArgumentError` for invalid `nthreads`.
 """
 function tm_batch(seqs::AbstractVector{<:AbstractString};
-                  conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+                  conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)
     ws = TmWorkspace(; conditions = conditions, overhangs = overhangs, kwargs...)
     out = Vector{Float64}(undef, length(seqs))
-    return batch!(out, ws, seqs; ntasks = ntasks)
+    return batch!(out, ws, seqs; nthreads = nthreads)
 end
 
 function tm_batch(seq1s::AbstractVector{<:AbstractString},
                   seq2s::AbstractVector{<:AbstractString};
-                  conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+                  conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)
     ws = TmWorkspace(; conditions = conditions, overhangs = overhangs, kwargs...)
     out = Vector{Float64}(undef, length(seq1s))
-    return batch!(out, ws, seq1s, seq2s; ntasks = ntasks)
+    return batch!(out, ws, seq1s, seq2s; nthreads = nthreads)
 end
 
 """
-    dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{Float64}
+    dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{Float64}
 
 Compute `dg` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Results preserve input order. `salt` has the same semantics as in [`dg`](@ref).
 
 # Throws
 - `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
-  RNA salt), non-string elements or `ntasks`; `DimensionMismatch` for output
+  RNA salt), non-string elements or `nthreads`; `DimensionMismatch` for output
   length mismatch.
 """
 function dg_batch(seqs::AbstractVector{<:AbstractString};
-                  temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+                  temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
     ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
     out = Vector{Float64}(undef, length(seqs))
-    return batch!(out, ws, seqs; ntasks = ntasks)
+    return batch!(out, ws, seqs; nthreads = nthreads)
 end
 
-function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
-    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, ntasks = ntasks)
+function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
+    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, nthreads = nthreads)
 end
 
 """
-    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, ntasks = 1) -> Vector{FoldResult}
+    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{FoldResult}
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Results preserve input order. `salt` has the same semantics as in [`fold`](@ref).
 
 # Throws
 - `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
-  RNA salt), non-string elements or `ntasks`; `DimensionMismatch` for output
+  RNA salt), non-string elements or `nthreads`; `DimensionMismatch` for output
   length mismatch.
 """
 function fold_batch(seqs::AbstractVector{<:AbstractString};
-                    temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
+                    temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
     ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
     out = Vector{FoldResult}(undef, length(seqs))
-    return batch!(out, ws, seqs; ntasks = ntasks)
+    return batch!(out, ws, seqs; nthreads = nthreads)
 end
 
-function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, ntasks = 1)
-    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, ntasks = ntasks)
+function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
+    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, nthreads = nthreads)
 end
 
-function tm_batch(seqs; conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+function tm_batch(seqs; conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)
     return tm_batch(_to_seqvector(seqs); conditions = conditions, overhangs = overhangs,
-                    ntasks = ntasks, kwargs...)
+                    nthreads = nthreads, kwargs...)
 end
 
-function tm_batch(seq1s, seq2s; conditions = :pcr, overhangs::Bool = false, ntasks = 1, kwargs...)
+function tm_batch(seq1s, seq2s; conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)
     return tm_batch(_to_seqvector(seq1s), _to_seqvector(seq2s);
-                    conditions = conditions, overhangs = overhangs, ntasks = ntasks, kwargs...)
+                    conditions = conditions, overhangs = overhangs, nthreads = nthreads, kwargs...)
 end

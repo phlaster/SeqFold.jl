@@ -2,7 +2,7 @@
 """Verify SeqFold.jl public syntax from Python via juliacall.
 
 Covers scalar keyword string forms, MeltingConditions constructors,
-public non-exported helpers, batch functions, workspaces, `batch!`, and ntasks.
+public non-exported helpers, batch functions, workspaces, `batch!`, and nthreads.
 Run inside an environment with juliacall installed, e.g.:
   micromamba run -n sf-juliacall-verify python verify_interop.py [--repo PATH]
 """
@@ -112,14 +112,14 @@ def main():
     check_raises('MeltingConditions("foo")', lambda: jl.MeltingConditions("foo"))
     check_raises('tm_batch bad char', lambda: jl.tm_batch(["ACGTX"]))
 
-    # Batch wrappers: Python lists, scalar string, pair form, kwargs, ntasks
+    # Batch wrappers: Python lists, scalar string, pair form, kwargs, nthreads
     check("tm_batch list", jl.tm_batch(["GGGGGG", "ACGTACGT"]), [12.3, 20.5])
     check('tm_batch conditions="std"', jl.tm_batch(["GGGGGG"], conditions="std"), [2.6])
     check('tm_batch conditions="std", Na=100', jl.tm_batch(["GGGGGG"], conditions="std", Na=100), [5.1])
     check("tm_batch single", jl.tm_batch("GGGGGG"), [12.3])
     check("tm_batch pair", jl.tm_batch(["GGGGGG"], ["CCCCCC"]), [12.3])
-    check("tm_batch ntasks string", jl.tm_batch(["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
-    check("tm_batch ntasks int", jl.tm_batch(["GGGGGG"], ntasks=1), [12.3])
+    check("tm_batch nthreads string", jl.tm_batch(["GGGGGG", "ACGTACGT"], nthreads="all"), [12.3, 20.5])
+    check("tm_batch nthreads int", jl.tm_batch(["GGGGGG"], nthreads=1), [12.3])
     check("dg_batch", jl.dg_batch(["GCGCGCGCGCG"], molecule="dna"), [-1.6])
     check("dg_batch single", jl.dg_batch("GCGCGCGCGCG", molecule="dna"), [-1.6])
     check("fold_batch len", len(jl.fold_batch(["ACGTACGTACGT"], molecule="dna")), 1)
@@ -140,7 +140,7 @@ def main():
     # Primary batch! from Python (public non-exported `batch!` needs getattr)
     out_tm = jl.Vector[jl.Float64]([0.0, 0.0])
     ws_tm = jl.SeqFold.TmWorkspace(conditions="pcr")
-    check("batch! TmWorkspace", getattr(jl.SeqFold, "batch!")(out_tm, ws_tm, ["GGGGGG", "ACGTACGT"], ntasks="all"), [12.3, 20.5])
+    check("batch! TmWorkspace", getattr(jl.SeqFold, "batch!")(out_tm, ws_tm, ["GGGGGG", "ACGTACGT"], nthreads="all"), [12.3, 20.5])
     check("batch! TmWorkspace single", getattr(jl.SeqFold, "batch!")(jl.Vector[jl.Float64]([0.0]), ws_tm, "GGGGGG"), [12.3])
     out_pair = jl.Vector[jl.Float64]([0.0])
     check("batch! TmWorkspace pair", getattr(jl.SeqFold, "batch!")(out_pair, ws_tm, ["GGGGGG"], ["CCCCCC"]), [12.3])

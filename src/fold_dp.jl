@@ -881,7 +881,7 @@ function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
             last_struct = last(structs)
             corrected_energy = round(last_struct.energy - e_sum, digits=1)
             structs[end] = FoldElement(corrected_energy, last_struct.kind,
-                                       collect(last_struct.pairs), last_struct.detail)
+                                       collect(last_struct.pairs), last_struct._detail)
             return vcat(structs, branches)
         end
 
@@ -910,7 +910,7 @@ function _trackback_energy(structs)::Vector{FoldElement}
     @inbounds for (i, str) in enumerate(structs)
         e_next = i == n ? 0.0 : structs[i+1].energy
         e_corrected = round(str.energy - e_next, digits=1)
-        corrected_struct = FoldElement(e_corrected, str.kind, copy(str.pairs), str.detail)
+        corrected_struct = FoldElement(e_corrected, str.kind, copy(str.pairs), str._detail)
         structs_e[i] = corrected_struct
     end
 

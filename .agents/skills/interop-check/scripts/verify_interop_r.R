@@ -74,14 +74,14 @@ check_raises("dg salt RNA error", julia_call("dg", "GCGCGCGCGCG", molecule = "rn
 check_raises("MeltingConditions bad string", julia_call("MeltingConditions", "foo"))
 check_raises("tm_batch bad char", julia_call("tm_batch", "ACGTX"))
 
-# Batch wrappers: R vectors, scalar strings (length-1 vectors), pair form, ntasks
+# Batch wrappers: R vectors, scalar strings (length-1 vectors), pair form, nthreads
 check_eq("tm_batch", julia_call("tm_batch", c("GGGGGG", "ACGTACGT")), c(12.3, 20.5))
 check_eq("tm_batch std", julia_call("tm_batch", c("GGGGGG"), conditions = "std"), c(2.6))
 check_eq("tm_batch std Na", julia_call("tm_batch", c("GGGGGG"), conditions = "std", Na = 100), c(5.1))
 check_eq("tm_batch single", julia_call("tm_batch", "GGGGGG"), c(12.3))
 check_eq("tm_batch pair", julia_call("tm_batch", c("GGGGGG"), c("CCCCCC")), c(12.3))
-check_eq("tm_batch ntasks all", julia_call("tm_batch", c("GGGGGG", "ACGTACGT"), ntasks = "all"), c(12.3, 20.5))
-check_eq("tm_batch ntasks int", julia_call("tm_batch", c("GGGGGG"), ntasks = 1), c(12.3))
+check_eq("tm_batch nthreads all", julia_call("tm_batch", c("GGGGGG", "ACGTACGT"), nthreads = "all"), c(12.3, 20.5))
+check_eq("tm_batch nthreads int", julia_call("tm_batch", c("GGGGGG"), nthreads = 1), c(12.3))
 check_eq("dg_batch", julia_call("dg_batch", c("GCGCGCGCGCG"), molecule = "dna"), c(-1.6))
 check_eq("dg_batch single", julia_call("dg_batch", "GCGCGCGCGCG", molecule = "dna"), c(-1.6))
 check_eq("fold_batch len", length(julia_call("fold_batch", c("ACGTACGTACGT"), molecule = "dna")), 1)
@@ -100,7 +100,7 @@ check_true("FoldWorkspace positional", julia_eval('SeqFold.FoldWorkspace(37.0, "
 # Primary batch! from R
 ws_tm <- julia_eval('SeqFold.TmWorkspace(conditions="pcr")')
 out_tm <- julia_eval('Vector{Float64}(undef, 2)')
-check_eq("batch! TmWorkspace", julia_call("SeqFold.batch!", out_tm, ws_tm, c("GGGGGG", "ACGTACGT"), ntasks = "all"), c(12.3, 20.5))
+check_eq("batch! TmWorkspace", julia_call("SeqFold.batch!", out_tm, ws_tm, c("GGGGGG", "ACGTACGT"), nthreads = "all"), c(12.3, 20.5))
 check_eq("batch! TmWorkspace single",
          julia_eval('begin out=Vector{Float64}(undef,1); SeqFold.batch!(out, SeqFold.TmWorkspace(conditions="pcr"), "GGGGGG"); out end'), 12.3)
 check_eq("batch! TmWorkspace pair",

@@ -117,7 +117,7 @@ end
         @test occursin("STACK:ACG/TGC", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK, [(1, 3)], seg)))
         # with_pairs keeps energy/kind/detail, replaces pairings
         st = SeqFold.with_pairs(SeqFold.FoldElement(-2.0, SeqFold.STACK, [(1, 2)], (7, 0)), [(3, 4)])
-        @test (st.energy, st.kind, st.pairs, st.detail) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))
+        @test (st.energy, st.kind, st.pairs, st._detail) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))
     end
 
     @testset "MeltingConditions constructors" begin
@@ -582,6 +582,7 @@ end
         @test dg("GGGGCCCCGGGG"; molecule=:dna) == 0.9
         @test dg("GCGCGCGCGCGCGCGC"; molecule=:dna) == -7.5
         @test dg("GCGCGCGCGCG"; molecule=:auto) == dg("GCGCGCGCGCG")
+        @test_throws ArgumentError dg("ACGTU") # :auto rejects mixed T/U
         # Explicit molecule validates the alphabet strictly
         @test_throws ArgumentError dg("ACGTACGTACGT"; molecule=:rna)
         @test_throws ArgumentError dg("ACGUACGUACGU"; molecule=:dna)
@@ -945,21 +946,21 @@ end
         @test occursin("\e[", String(take!(buf2)))
     end
 
-    @testset "ntasks" begin
+    @testset "nthreads" begin
         n = Threads.nthreads()
-        @test SeqFold._resolve_ntasks(1) == 1
-        @test SeqFold._resolve_ntasks(1.0) == 1
-        @test SeqFold._resolve_ntasks(n) == n
-        @test SeqFold._resolve_ntasks(:half) == max(1, n ÷ 2)
-        @test SeqFold._resolve_ntasks("half") == max(1, n ÷ 2)
-        @test SeqFold._resolve_ntasks(:all) == n
-        @test SeqFold._resolve_ntasks("all") == n
-        @test_throws ArgumentError SeqFold._resolve_ntasks(0)
-        @test_throws ArgumentError SeqFold._resolve_ntasks(-1)
-        @test_throws ArgumentError SeqFold._resolve_ntasks(n + 1)
-        @test_throws ArgumentError SeqFold._resolve_ntasks(:bogus)
-        @test_throws ArgumentError SeqFold._resolve_ntasks("bogus")
-        @test_throws ArgumentError SeqFold._resolve_ntasks(1.5)
+        @test SeqFold._resolve_nthreads(1) == 1
+        @test SeqFold._resolve_nthreads(1.0) == 1
+        @test SeqFold._resolve_nthreads(n) == n
+        @test SeqFold._resolve_nthreads(:half) == max(1, n ÷ 2)
+        @test SeqFold._resolve_nthreads("half") == max(1, n ÷ 2)
+        @test SeqFold._resolve_nthreads(:all) == n
+        @test SeqFold._resolve_nthreads("all") == n
+        @test_throws ArgumentError SeqFold._resolve_nthreads(0)
+        @test_throws ArgumentError SeqFold._resolve_nthreads(-1)
+        @test_throws ArgumentError SeqFold._resolve_nthreads(n + 1)
+        @test_throws ArgumentError SeqFold._resolve_nthreads(:bogus)
+        @test_throws ArgumentError SeqFold._resolve_nthreads("bogus")
+        @test_throws ArgumentError SeqFold._resolve_nthreads(1.5)
         # internal parallel helper (also covers the multi-task branch on 1-thread Julia)
         seen = zeros(Int, 6)
         @test SeqFold._batch_foreach_task((t, i) -> (seen[i] = i), 6, 2) === nothing
@@ -974,8 +975,8 @@ end
         @test tm_batch(seqs; conditions = :std) == [tm(s; conditions = :std) for s in seqs]
         @test tm_batch(seqs; conditions = "std", Na = 100) ==
               [tm(s; conditions = "std", Na = 100) for s in seqs]
-        @test tm_batch(seqs; ntasks = :all) == [tm(s) for s in seqs]
-        @test tm_batch(seqs; ntasks = "half") == [tm(s) for s in seqs]
+        @test tm_batch(seqs; nthreads = :all) == [tm(s) for s in seqs]
+        @test tm_batch(seqs; nthreads = "half") == [tm(s) for s in seqs]
         @test tm_batch(String[]) == Float64[]
         @test tm_batch("GGGGGG") == [tm("GGGGGG")]
         @test dg_batch("GCGCGCGCGCG"; molecule = :dna) == [dg("GCGCGCGCGCG"; molecule = :dna)]
@@ -1065,24 +1066,24 @@ end
         @test SeqFold._fold_ctx_dna(ws_f) !== nothing && SeqFold._fold_ctx_rna(ws_f) === nothing
         @test_throws DimensionMismatch SeqFold.batch!(out_f, ws_f, seqs)
         @test_throws DimensionMismatch SeqFold.batch!(zeros(1), ws_f, seqs[1:2])
-        @test_throws ArgumentError SeqFold.batch!(zeros(1), ws_f, ["ACGU"]; ntasks = 0)
+        @test_throws ArgumentError SeqFold.batch!(zeros(1), ws_f, ["ACGU"]; nthreads = 0)
 
         # Run the public paths with all available workers (multi-thread branch when nthreads > 1)
-        @test tm_batch(seqs[1:2]; ntasks = Threads.nthreads()) == [tm(s) for s in seqs[1:2]]
-        @test dg_batch(seqs; molecule = :auto, ntasks = Threads.nthreads()) ==
+        @test tm_batch(seqs[1:2]; nthreads = Threads.nthreads()) == [tm(s) for s in seqs[1:2]]
+        @test dg_batch(seqs; molecule = :auto, nthreads = Threads.nthreads()) ==
               [dg(s; molecule = :auto) for s in seqs]
-        @test fold_batch(seqs; molecule = :auto, ntasks = Threads.nthreads()) ==
+        @test fold_batch(seqs; molecule = :auto, nthreads = Threads.nthreads()) ==
               [fold(s; molecule = :auto) for s in seqs]
         if Threads.nthreads() >= 2
-            @test tm_batch(seqs[1:2]; ntasks = 2) == [tm(s) for s in seqs[1:2]]
-            @test dg_batch(seqs; molecule = :auto, ntasks = 2) == [dg(s; molecule = :auto) for s in seqs]
-            @test fold_batch(seqs; molecule = :auto, ntasks = "half") == [fold(s; molecule = :auto) for s in seqs]
-            @test_throws ArgumentError fold_batch(["ACGT", "ACGU"]; molecule = :dna, ntasks = 2)
-            @test dg_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, ntasks = 2) ==
+            @test tm_batch(seqs[1:2]; nthreads = 2) == [tm(s) for s in seqs[1:2]]
+            @test dg_batch(seqs; molecule = :auto, nthreads = 2) == [dg(s; molecule = :auto) for s in seqs]
+            @test fold_batch(seqs; molecule = :auto, nthreads = "half") == [fold(s; molecule = :auto) for s in seqs]
+            @test_throws ArgumentError fold_batch(["ACGT", "ACGU"]; molecule = :dna, nthreads = 2)
+            @test dg_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, nthreads = 2) ==
                   [dg(s; molecule = :dna, salt = 115) for s in ["GCGCGCGCGCG", "ACGTACGT"]]
-            @test fold_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, ntasks = 2) ==
+            @test fold_batch(["GCGCGCGCGCG", "ACGTACGT"]; molecule = :dna, salt = 115, nthreads = 2) ==
                   [fold(s; molecule = :dna, salt = 115) for s in ["GCGCGCGCGCG", "ACGTACGT"]]
-            @test tm_batch(["AAAGC", "AAGCA"], [".TTCG", "TTCG."]; conditions = :std, overhangs = true, ntasks = 2) ==
+            @test tm_batch(["AAAGC", "AAGCA"], [".TTCG", "TTCG."]; conditions = :std, overhangs = true, nthreads = 2) ==
                   [tm("AAAGC", ".TTCG"; conditions = :std, overhangs = true),
                    tm("AAGCA", "TTCG."; conditions = :std, overhangs = true)]
         end
@@ -1195,8 +1196,8 @@ end
     end
 
     @testset "batch and utility contracts" begin
-        @test_throws ArgumentError SeqFold._resolve_ntasks(0)
-        @test_throws ArgumentError tm_batch(["GGGGGG"]; ntasks=0)
+        @test_throws ArgumentError SeqFold._resolve_nthreads(0)
+        @test_throws ArgumentError tm_batch(["GGGGGG"]; nthreads=0)
         @test_throws DimensionMismatch tm_batch(["GGGGGG"], ["CCCCCC", "AAAAAA"])
         @test_throws ArgumentError tm_batch((1, 2))
         @test_throws ArgumentError tm_batch(["AAAGC"]; overhangs=true)
@@ -1212,6 +1213,20 @@ end
         @test_throws ErrorException SeqFold.revcomp("Σ")
         @test isnan(SeqFold.gc_content(""))
         @test SeqFold.gc_content("AAAA") == 0.0
+        # Case-insensitive inputs; string utilities return uppercase.
+        @test SeqFold.complement("acgt") == "TGCA"
+        @test SeqFold.complement("AcGtN") == "TGCAN"
+        @test SeqFold.complement('a') == 'T'
+        @test SeqFold.revcomp("acgt") == "ACGT"
+        @test SeqFold.revcomp("AcGt") == "ACGT"
+        @test SeqFold.revcomp('a') == 'T'
+        @test SeqFold.gc_content("acgt") == 0.5
+        @test SeqFold.gc_content("GCgc") == 1.0
+        # Unknown kwargs must fail instead of being silently forwarded.
+        @test_throws ArgumentError SeqFold.TmWorkspace(conditions=:std; bogus=1)
+        @test_throws ArgumentError tm_batch(["GGGGGG"]; bogus=1)
+        @test_throws MethodError dg_batch(["GCGCGCGCGCG"]; bogus=1)
+        @test_throws MethodError fold_batch(["ACGTACGTACGT"]; bogus=1)
     end
 
     @testset "public type fields and API surface" begin
@@ -1219,7 +1234,7 @@ end
         @test fe.energy == -1.5
         @test fe.kind === SeqFold.HAIRPIN
         @test fe.pairs == [(2, 7)]
-        @test fe.detail == (11, 0)
+        @test fe._detail == (11, 0)
         @test isvalid(fe)
         @test !isvalid(SeqFold.FoldElement(NaN))
         @test !isvalid(SeqFold.FoldElement())

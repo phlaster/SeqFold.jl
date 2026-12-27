@@ -24,23 +24,23 @@ function main()
     if op == "baseline"
         # no operation
     elseif op == "tm_batch"
-        tm_batch(dna_seqs; ntasks=nt)
+        tm_batch(dna_seqs; nthreads=nt)
     elseif op == "tm_workspace_batch"
         out = Vector{Float64}(undef, NSEQS)
         ws = SeqFold.TmWorkspace(conditions=:pcr)
-        SeqFold.batch!(out, ws, dna_seqs; ntasks=nt)
+        SeqFold.batch!(out, ws, dna_seqs; nthreads=nt)
     elseif op == "dg_batch"
-        dg_batch(seqs; molecule=:auto, ntasks=nt)
+        dg_batch(seqs; molecule=:auto, nthreads=nt)
     elseif op == "fold_batch"
-        fold_batch(seqs; molecule=:auto, ntasks=nt)
+        fold_batch(seqs; molecule=:auto, nthreads=nt)
     elseif op == "dg_workspace_batch"
         out = Vector{Float64}(undef, length(seqs))
         ws = SeqFold.FoldWorkspace(temp=37.0, molecule=:auto)
-        SeqFold.batch!(out, ws, seqs; ntasks=nt)
+        SeqFold.batch!(out, ws, seqs; nthreads=nt)
     elseif op == "fold_workspace_batch"
         out = Vector{SeqFold.FoldResult}(undef, length(seqs))
         ws = SeqFold.FoldWorkspace(temp=37.0, molecule=:auto)
-        SeqFold.batch!(out, ws, seqs; ntasks=nt)
+        SeqFold.batch!(out, ws, seqs; nthreads=nt)
     else
         error("unknown op: $op")
     end
