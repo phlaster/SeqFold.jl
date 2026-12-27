@@ -13,7 +13,6 @@ Exported API: [`tm`](@ref), [`MeltingConditions`](@ref), [`fold`](@ref),
 
 Public API: [`FoldResult`](@ref), [`FoldElement`](@ref), [`batch!`](@ref),
 [`complement`](@ref), [`revcomp`](@ref), [`gc_content`](@ref),
-[`tm_cache`](@ref), [`gc_cache`](@ref), [`dg_cache`](@ref),
 [`AbstractBatchWorkspace`](@ref), [`TmWorkspace`](@ref),
 [`FoldWorkspace`](@ref).
 
@@ -35,7 +34,6 @@ public get_conditions, get_overhangs, get_temp, get_molecule, get_salt
 public set_temp!, set_molecule!, set_salt!
 public batch!
 public complement, revcomp, gc_content
-public tm_cache, gc_cache, dg_cache
 public AbstractBatchWorkspace, TmWorkspace, FoldWorkspace
 
 

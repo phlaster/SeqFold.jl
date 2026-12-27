@@ -211,8 +211,6 @@ julia> SeqFold.gc_content("")
 NaN
 ```
 
-# See also
-[`SeqFold.gc_cache`](@ref)
 """
 function gc_content(seq::AbstractString)
     if isempty(seq)

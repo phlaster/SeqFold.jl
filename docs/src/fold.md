@@ -57,7 +57,7 @@ SeqFold uses a Zuker-style dynamic programme with nearest-neighbour
 thermodynamics (SantaLucia & Hicks 2004 for DNA, Turner et al. 2009 for RNA).
 Hairpins, stacks, bulges, internal loops and multibranch loops are scored from
 the corresponding parameter tables; `fold` returns the optimal motif list, `dg`
-sums its energies and `dg_cache` fills all subinterval energies.
+sums its energies.
 
 An isolated base pair `(i,j)` — one where neither `(i-1,j+1)` nor `(i+1,j-1)`
 is complementary — is assigned a 1600.0 kcal/mol penalty to prune such
@@ -67,7 +67,7 @@ placeholder `-Inf` structure.
 
 ## Molecule selection
 
-`fold`, `dg` and `dg_cache` accept `molecule=:auto` (default), `:dna` or `:rna`.
+`fold` and `dg` accept `molecule=:auto` (default), `:dna` or `:rna`.
 With `:auto` the molecule is detected from the alphabet: a sequence containing `T`
 uses DNA parameters (SantaLucia & Hicks 2004), one containing `U` uses RNA
 parameters (Turner et al. 2009), and a sequence of only `A`, `C` and `G` is treated
@@ -78,7 +78,7 @@ applied to folding energies.
 
 ### Folding salt correction
 
-For DNA, `fold`, `dg` and `dg_cache` accept an opt-in keyword
+For DNA, `fold` and `dg` accept an opt-in keyword
 `salt = nothing` or a `Real` total monovalent cation concentration in mM
 (`50 ≤ salt ≤ 1100`, i.e. 0.05–1.1 M). `salt = nothing` is the default 1 M NaCl
 reference and is unchanged. Explicit salt uses the monovalent correction of
@@ -134,16 +134,12 @@ SeqFold.FoldElementKind
 ## Functions
 
 `fold` computes the optimal motif list wrapped in a `FoldResult`; `dot_bracket`
-renders its dot-bracket notation; `dg` sums the element energies. `dg_cache`
-computes the minimum free energy for every subinterval of a sequence in one DP
-fill; its docstring documents the full-sequence boundary convention and
-`dg_cache[1, end] == dg(seq)`.
+renders its dot-bracket notation; `dg` sums the element energies.
 
 ```@docs
 fold
 dot_bracket
 dg
-SeqFold.dg_cache
 ```
 ## Structural validation (ArchiveII)
 

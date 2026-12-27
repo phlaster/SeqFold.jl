@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Verify SeqFold.jl public syntax from Python via juliacall.
 
-Covers scalar keyword string forms, MeltingConditions constructors, caches,
+Covers scalar keyword string forms, MeltingConditions constructors,
 public non-exported helpers, batch functions, workspaces, `batch!`, and ntasks.
 Run inside an environment with juliacall installed, e.g.:
   micromamba run -n sf-juliacall-verify python verify_interop.py [--repo PATH]
@@ -96,15 +96,11 @@ def main():
     check("fold returns FoldResult", jl.seval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'), True)
     check("fold elements", jl.seval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'), True)
     check('tm(..., conditions="std", overhangs=True)', jl.tm("AAAGC", ".TTCG", conditions="std", overhangs=True), -52.6)
-    check_true("tm_cache overhang full", jl.seval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
-    # Public non-exported helpers and caches (use SeqFold. prefix from Python)
+    # Public non-exported helpers (use SeqFold. prefix from Python)
     check("SeqFold.complement", jl.SeqFold.complement("ACGT"), "TGCA")
     check("SeqFold.revcomp", jl.SeqFold.revcomp("ACGT"), "ACGT")
     check("SeqFold.gc_content", jl.SeqFold.gc_content("ACGT"), 0.5)
-    check_true('SeqFold.tm_cache size(4,4)', jl.seval('size(SeqFold.tm_cache("AAGC", "TTCG"; conditions="std")) == (4, 4)'))
-    check_true('SeqFold.gc_cache size(4,4)', jl.seval('size(SeqFold.gc_cache("ACGT")) == (4, 4)'))
-    check_true('SeqFold.dg_cache size(8,8)', jl.seval('size(SeqFold.dg_cache("ACGTACGT")) == (8, 8)'))
 
     # Errors
     check_raises('dg(..., molecule="protein")', lambda: jl.dg("GCGCGCGCGCG", molecule="protein"))

@@ -68,10 +68,6 @@ function check(; verbose::Bool = true)
             default_pred == pred ||
                 push!(failures, "core row $idx default vs overhangs mismatch")
         end
-        cache_pred = SeqFold.tm_cache(row.seq1, row.seq2; conditions=CONDITIONS,
-                                      overhangs=true)[1, end]
-        cache_pred == pred ||
-            push!(failures, "row $idx tm_cache mismatch: $cache_pred vs $pred")
         isfinite(pred) || push!(failures, "row $idx returned non-finite tm")
     end
     counts["core"] == 5 || push!(failures, "expected 5 core rows, got $(get(counts, "core", 0))")

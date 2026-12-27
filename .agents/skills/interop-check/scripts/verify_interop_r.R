@@ -58,15 +58,11 @@ check_eq("dot_bracket(fold(seq))",
 check_true("fold returns FoldResult", julia_eval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'))
 check_true("fold elements", julia_eval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'))
 check_eq("tm overhangs", julia_call("tm", "AAAGC", ".TTCG", conditions = "std", overhangs = TRUE), -52.6)
-check_true("tm_cache overhang full", julia_eval('SeqFold.tm_cache("AAAGC", ".TTCG"; conditions="std", overhangs=true)[1,end] == -52.6'))
 
-# Public non-exported helpers and caches (SeqFold. prefix)
+# Public non-exported helpers (SeqFold. prefix)
 check_eq("SeqFold.complement", julia_call("SeqFold.complement", "ACGT"), "TGCA")
 check_eq("SeqFold.revcomp", julia_call("SeqFold.revcomp", "ACGT"), "ACGT")
 check_eq("SeqFold.gc_content", julia_call("SeqFold.gc_content", "ACGT"), 0.5)
-check_true("SeqFold.tm_cache size", julia_eval('size(SeqFold.tm_cache("AAGC", "TTCG"; conditions="std")) == (4, 4)'))
-check_true("SeqFold.gc_cache size", julia_eval('size(SeqFold.gc_cache("ACGT")) == (4, 4)'))
-check_true("SeqFold.dg_cache size", julia_eval('size(SeqFold.dg_cache("ACGTACGT")) == (8, 8)'))
 
 # Errors
 check_raises("dg protein error", julia_call("dg", "GCGCGCGCGCG", molecule = "protein"))

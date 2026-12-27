@@ -401,7 +401,7 @@ ERROR: ArgumentError: No cations for salt correction (Mg=0, Na=0, K=0, Tris=0)
 
 # See also
 
-[`tm`](@ref), [`SeqFold.tm_cache`](@ref)
+[`tm`](@ref)
 """
 struct MeltingConditions
     seq1_conc::Float64

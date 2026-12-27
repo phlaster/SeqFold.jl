@@ -66,7 +66,7 @@ test/gold/
   ends plus 5 core self-complementary duplexes (aligned strings, measured Tm,
   1 M NaCl, 10⁻⁴ M total strand concentration).
 - `layer2_tm/checks/check_bommarito2000_tm.jl` — Layer-2 overhang/core Tm check
-  (`tm(...; overhangs=true)` and `tm_cache` consistency, MAE/RMS/max bounds).
+  (`tm(...; overhangs=true)`, MAE/RMS/max bounds).
 - `layer3_structure/data/archiveii_subset80.csv` — deterministic 80-RNA ArchiveII subset.
 - `layer3_structure/extract/extract_archiveii_subset.jl` — selects that subset from ArchiveII.
 - `layer3_structure/checks/check_archiveii_structure.jl` — structure sensitivity/PPV/F1 check for the routine 80-RNA subset.

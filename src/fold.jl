@@ -112,7 +112,7 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 ```
 
 # See also
-[`fold`](@ref), [`SeqFold.dg_cache`](@ref)
+[`fold`](@ref)
 """
 function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Float64
     v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
@@ -129,91 +129,6 @@ function dg(result::FoldResult)::Float64
     ΔG = sum(get_energy(s) for s in get_elements(result))
     return round(ΔG, digits=2)
 end
-
-"""
-    SeqFold.dg_cache(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Matrix{Float64}
-
-Compute a matrix of free energy values for all possible subsequences of a nucleic acid sequence.
-
-The resulting matrix has element `[i, j]` representing the minimum free energy (ΔG) of the 
-subsequence from position `i` to position `j`. This cache enables efficient energy calculations 
-for various subsequences without redundant computations.
-
-# Arguments
-- `seq::AbstractString`: The nucleic acid sequence to analyze
-- `temp::Real`: The temperature (°C) at which to perform the energy calculation (default: `37.0`).
-- `molecule`: `:dna`, `:rna`, or `:auto` (default), as a `Symbol` or `String`;
-  see [`fold`](@ref)
-  for the auto-detection rule. Energy parameters are 1 M NaCl reference values
-  unless `salt` is supplied.
-- `salt`: `nothing` (default, reference) or total monovalent cation
-  concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
-  not supported and throw `ArgumentError`.
-
-# Returns
-A `Matrix{Float64}` where element `[i, j]` contains the free energy (in kcal/mol) of the subsequence 
-from position `i` to position `j`, inclusive. Elements where `j < i` contain `NaN` as they represent 
-invalid ranges, and single-nucleotide subsequences also have `NaN` as they don't have meaningful energy values.
-
-# Throws
-- `ArgumentError`, `TypeError` for invalid sequence/temperature/molecule/salt
-  combinations, same as [`fold`](@ref).
-
-# Examples
-```jldoctest
-julia> SeqFold.dg_cache("ATCAT")
-5×5 Matrix{Float64}:
- NaN   Inf   Inf   Inf    4.0
- NaN  NaN    Inf   Inf   Inf
- NaN  NaN   NaN    Inf   Inf
- NaN  NaN   NaN   NaN    Inf
- NaN  NaN   NaN   NaN   NaN
-
-julia> SeqFold.dg_cache("ATCAT", temp=4)
-5×5 Matrix{Float64}:
- NaN   Inf   Inf   Inf    3.6
- NaN  NaN    Inf   Inf   Inf
- NaN  NaN   NaN    Inf   Inf
- NaN  NaN   NaN   NaN    Inf
- NaN  NaN   NaN   NaN   NaN
-```
-
-# Implementation
-The function uses dynamic programming to build a cache of free energy values for all subsequences.
-The algorithm has `O(n²)` time and space complexity, where `n` is the sequence length.
-This approach avoids redundant calculations when multiple energy values for different subsequences are needed.
-
-!!! note
-    The matrix is computed from the DP caches of the full sequence with its boundary
-    conditions. Therefore `cache[1, end]` agrees with `dg(seq; temp)`, but arbitrary
-    `cache[i, j]` values can differ from folding the isolated subsequence `seq[i:j]`
-    (where positions `i` and `j` are treated as sequence ends). For exact standalone
-    subinterval energies, call `dg(seq[i:j]; temp)` directly; this behaviour was also
-    observed in the original Python implementation
-    ([seqfold#20](https://github.com/Lattice-Automation/seqfold/issues/20)).
-
-# See also
-[`fold`](@ref), [`SeqFold.tm_cache`](@ref), [`SeqFold.gc_cache`](@ref)
-"""
-function dg_cache(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Matrix{Float64}
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
-    n = length(seq)
-    cache = fill(NaN64, n,n)
-    
-    for i in 1:n
-        for j in i+1:n
-            if j - i < 4
-                cache[i, j] = Inf
-            else
-                ΔG, _, _ = _traceback_energy_sum(i, j, v_cache, w_cache)
-                cache[i, j] = ΔG
-            end
-        end
-    end
-    
-    return cache
-end
-
 
 """
     dot_bracket(folded::FoldResult) -> String

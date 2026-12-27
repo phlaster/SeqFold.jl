@@ -53,13 +53,12 @@ When `seq1 == reverse(seq2)` (the sequence is its own reverse complement),
 correction from SantaLucia & Hicks (2004) is applied and the concentration term
 uses `seq1_conc` only. A single mismatch breaks the symmetry, so nearly
 self-complementary sequences are treated as ordinary mismatch duplexes.
-`tm_cache` applies the same detection to every subsequence.
 
 ## Dangling ends / overhangs
 
-For DNA duplexes with terminal overhangs, `tm(seq1, seq2; overhangs=true)` and
-`tm_cache(seq1, seq2; overhangs=true)` use the nearest-neighbour dangling-end
-parameters of Bommarito, Peyret & SantaLucia (2000). `seq1` is the top strand
+For DNA duplexes with terminal overhangs, `tm(seq1, seq2; overhangs=true)` uses
+the nearest-neighbour dangling-end parameters of Bommarito, Peyret & SantaLucia
+(2000). `seq1` is the top strand
 written 5′→3′ and `seq2` is aligned to it as in the equal-length API; terminal
 unpaired bases are represented by `'.'` gaps in the shorter strand. Examples:
 
@@ -105,13 +104,10 @@ SeqFold.get_dntps
 
 ## Functions
 
-`tm` computes a duplex melting temperature. `tm_cache` computes the full matrix
-of `Tm` values for all subsequences using one conditions cache; this is useful
-for scanning primer/probe subwindows.
+`tm` computes a duplex melting temperature.
 
 ```@docs
 tm
-SeqFold.tm_cache
 ```
 ## Validation against experimental Tm data
 
@@ -169,8 +165,8 @@ duplexes (measured at 1 M NaCl, 10⁻⁴ M total strand concentration). With
 | Core duplexes | 5 | −1.06 | 1.14 | 1.84 | 4.00 |
 
 Regression bounds for the all/overhang rows: MAE ≤ 2.0 °C, RMS ≤ 2.5 °C,
-max \|err\| ≤ 5.0 °C. The check also verifies `tm_cache` agrees with direct
-`tm` and that core rows match the equal-length path.
+max \|err\| ≤ 5.0 °C. The check verifies direct `tm` values and that core rows
+match the equal-length path.
 
 ### Owczarzy et al. (2004)
 

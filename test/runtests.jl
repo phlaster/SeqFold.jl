@@ -31,34 +31,6 @@ function _gc(seq::String)
     count(in("GC"), seq) / length(seq)
 end
 
-function verify_tm_cache(seq)
-    seq2 = SeqFold.complement(seq)
-    n = length(seq)
-    
-    for conds in [_randconds() for _ in 1:10]
-        cache = SeqFold.tm_cache(seq, seq2, conditions=conds)
-        @test count(isnan, cache) == (n^2 - n) ÷ 2 + n
-        for _ in 1:10
-            i = rand(1:n-2)
-            j = min(i+rand(1:n÷2), n)
-            direct_tm = tm(seq[i:j], seq2[i:j], conditions=conds)
-            cache_tm = cache[i, j]
-            @test isapprox(direct_tm, cache_tm, atol=0.1)
-        end
-    end
-end
-
-function verify_dg_cache(seq)
-    n = length(seq)
-    for temp in rand(-20:1e-5:120, 10)
-        cache = SeqFold.dg_cache(seq, temp=temp)
-        @test count(isnan, cache) == (n^2 - n) ÷ 2 + n
-        last_dg = dg(seq, temp=temp)
-        last_cache = cache[1, end]
-        @test isapprox(last_dg, last_cache, atol=0.1)
-    end
-end
-
 @testset "Gold parameter constants" begin
     rna_gold = GoldNNDBTurner2004.check(; verbose = false)
     @test rna_gold.checked == 12413
@@ -311,9 +283,6 @@ end
             # seq1_conc == 0 falls back to seq2_conc instead of log(0)
             @test tm("ATGCAT"; conditions=(0.0, 250.0, 0.0, 50.0, 2.0, 1.5, 0.8)) ==
                   tm("ATGCAT"; conditions=(250.0, 0.0, 0.0, 50.0, 2.0, 1.5, 0.8))
-            # tm_cache must agree with tm on palindromic (sub)sequences
-            @test SeqFold.tm_cache("ATGCAT")[1, 6] == tm("ATGCAT")
-            @test SeqFold.tm_cache("CATGCAT")[2, 7] == tm("ATGCAT")
             # Nearly self-complementary: one mismatch breaks the symmetry,
             # so the mismatch table applies (Biopython selfcomp=False, dNTPs=0.8: -2.0 °C)
             @test isapprox(tm("ATGCAG"; conditions=:pcr), -2.0; atol=0.5)
@@ -348,24 +317,9 @@ end
         @test tm("AAGC", "TTCG") == tm("AAGC", "TTCG"; overhangs=false)
         @test tm("AAGC", "TTCG"; overhangs=true) == tm("AAGC", "TTCG")
         @test_throws DimensionMismatch tm("AAAGC", "TTCG"; overhangs=true)
-        @test_throws DimensionMismatch SeqFold.tm_cache("AAAGC", "TTCG"; overhangs=true)
 
         # Symmetry uses the paired core, not the overhang tails.
         @test tm("AACGT", ".TGCA"; conditions=:std, overhangs=true) == -49.2
-        @test SeqFold.tm_cache("AACGT", ".TGCA"; conditions=:std, overhangs=true)[1, end] == -49.2
-
-        # tm_cache agrees with direct tm on valid overhang slices; invalid
-        # core-length slices stay NaN and are not used as full-duplex entries.
-        for (a, b, expected) in (("AAAGC", ".TTCG", -52.6),
-                                 ("AAGCA", "TTCG.", -38.2),
-                                 ("AAAGCA", ".TTCG.", -35.3))
-            M = SeqFold.tm_cache(a, b; conditions=:std, overhangs=true)
-            @test M[1, end] == expected
-            @test M[1, end] == tm(a, b; conditions=:std, overhangs=true)
-        end
-        M5 = SeqFold.tm_cache("AAAGC", ".TTCG"; conditions=:std, overhangs=true)
-        @test M5[2, 5] == tm("AAGC", "TTCG"; conditions=:std, overhangs=true)
-        @test isnan(M5[1, 2])
 
         # Validation of gap placement and characters.
         @test_throws ArgumentError tm("AAG.C", "TTCGG"; overhangs=true) # internal gap
@@ -375,43 +329,6 @@ end
         @test_throws ArgumentError tm("AAGC", "...G"; overhangs=true) # core length < 2
         @test_throws ArgumentError tm("AAAGC", ".TTNG"; overhangs=true) # bad char
         @test_throws ArgumentError tm("A", "."; overhangs=true) # too short
-    end
-
-    @testset "gc_cache" begin
-        @testset "Basic functionality" begin
-            for _ in 1:100
-                n = rand(5:55)
-                seq = _randna(n)
-                M = SeqFold.gc_cache(seq)
-                @test size(M) == (n, n)
-                @test count(isnan, M) == (n^2 - n) ÷ 2
-
-                isgc = Float64[c in "GC" for c in seq]
-                @test isgc == diag(M)
-
-                for _ in 1:n
-                    i = rand(1:n-1)
-                    j = min(n, i + rand(1:n÷2))
-
-                    @test M[i,j] == _gc(seq[i:j])
-                end
-            end
-        end
-    end
-
-    @testset "tm_cache" begin
-        @testset "Throws" begin
-            @test_throws MethodError SeqFold.tm_cache()
-            @test_throws ArgumentError SeqFold.tm_cache("BAD NUCLEOTIDES")
-            @test_throws ArgumentError SeqFold.tm_cache("A")
-            @test_throws DimensionMismatch SeqFold.tm_cache("ACT", "ACGGT")
-        end
-
-        @testset "Verification" begin
-            for seq in [_randna(rand(5:50)) for _ in 1:10]
-                verify_tm_cache(seq)
-            end
-        end
     end
 
     @testset "Optimized tm edge cases" begin
@@ -457,7 +374,7 @@ end
         @test_throws ArgumentError dg("ATCG", temp=1000.0)
     end
 
-    @testset "compact DP and dg_cache fast path" begin
+    @testset "compact DP and traceback fast path" begin
         cases = [
             ("ACGTACGTACGTACGT", :dna),
             ("GCGCGCGCGCG", :dna),
@@ -488,11 +405,6 @@ end
             @test st_full == SeqFold.get_elements(folded)
             if occursin("GTCGTTACATCT", seq) || occursin("CAUAGCUCAGC", seq)
                 @test any(x -> SeqFold.get_kind(x) === SeqFold.BIFURCATION, st_full)
-            end
-            cache = SeqFold.dg_cache(seq; molecule=mol)
-            for i in 1:n, j in (i + 1):n
-                want = j - i < 4 ? Inf : sum(x -> SeqFold.get_energy(x), SeqFold._traceback(i, j, v, w))
-                @test cache[i, j] == want
             end
         end
 
@@ -609,43 +521,15 @@ end
         @test d50 >= d115 >= d1000 >= d1100
         @test fold(s; molecule=:dna, salt=50) isa SeqFold.FoldResult
 
-        c0 = SeqFold.dg_cache(s; molecule=:dna)
-        c115 = SeqFold.dg_cache(s; molecule=:dna, salt=115)
-        v, w = SeqFold._cache(s, 37.0; molecule=:dna, salt=115)
-        n = length(s)
-        for i in 1:n, j in (i + 4):n
-            esum, _, _ = SeqFold._traceback_energy_sum(i, j, v, w)
-            @test c115[i, j] == esum
-        end
-        @test isapprox(c115[1, end], d115, atol=0.1)
-        @test c115[1, end] != c0[1, end]
-
         @test_throws ArgumentError fold("GCUCAGCUGGGAGAGC"; molecule=:rna, salt=115)
         @test_throws ArgumentError dg("GCGCGCGCGCG"; salt=115) # :auto resolves to RNA
-        @test_throws ArgumentError SeqFold.dg_cache("GCGCGCGCGCG"; salt=115)
         @test fold("GCUCAGCUGGGAGAGC"; molecule=:rna) ==
               fold("GCUCAGCUGGGAGAGC"; molecule=:rna, salt=nothing)
         for bad in (40, 1101, 0, -100, Inf, NaN, "115")
             @test_throws ArgumentError fold(s; molecule=:dna, salt=bad)
             @test_throws ArgumentError dg(s; molecule=:dna, salt=bad)
-            @test_throws ArgumentError SeqFold.dg_cache(s; molecule=:dna, salt=bad)
         end
     end
-
-    @testset "dg_cache" begin
-        @testset "Throws" begin
-            @test_throws MethodError SeqFold.dg_cache()
-            @test_throws ArgumentError SeqFold.dg_cache("BAD NUCLEOTIDES")
-            @test_throws ArgumentError SeqFold.dg_cache("A")
-        end
-
-        @testset "Verification" begin
-            for seq in [_randna(rand(10:50)) for _ in 1:10]
-                verify_dg_cache(seq)
-            end
-        end
-    end
-
 
     @testset "fold throws" begin
         @test_throws ArgumentError fold("bad sequence")
@@ -697,14 +581,12 @@ end
         @test dg("GCGCGCGCGCG"; molecule=:dna) == -1.6
         @test dg("GGGGCCCCGGGG"; molecule=:dna) == 0.9
         @test dg("GCGCGCGCGCGCGCGC"; molecule=:dna) == -7.5
-        @test isapprox(SeqFold.dg_cache("GCGCGCGCGCG"; molecule=:dna)[1, end], -1.6; atol=1e-9)
         @test dg("GCGCGCGCGCG"; molecule=:auto) == dg("GCGCGCGCGCG")
         # Explicit molecule validates the alphabet strictly
         @test_throws ArgumentError dg("ACGTACGTACGT"; molecule=:rna)
         @test_throws ArgumentError dg("ACGUACGUACGU"; molecule=:dna)
         @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:protein)
         @test_throws ArgumentError fold("GCGCGCGCGCG"; molecule=:dna2)
-        @test_throws ArgumentError SeqFold.dg_cache("GCGCGCGCGCG"; molecule=:rna2)
         # String form, for juliacall/JuliaCall callers
         @test dg("GCGCGCGCGCG"; molecule="dna") == -1.6
         @test dg("GCGCGCGCGCG"; molecule="rna") == -3.0
@@ -714,8 +596,6 @@ end
         # Short sequences: no hairpin possible, placeholder energy -Inf
         @test dg("ACGT") == -Inf
         @test dg("AT") == -Inf
-        c = SeqFold.dg_cache("ACGT")
-        @test all(isinf, [c[1, 2], c[1, 3], c[1, 4], c[2, 3], c[2, 4], c[3, 4]])
     end
 
     @testset "fold_rna" begin
@@ -985,8 +865,6 @@ end
         # Tm fallback/error paths
         @test isfinite(SeqFold.tm("GCAA", "CCAA"))
         @test isfinite(SeqFold.tm("AGCAA", "ACCAA"))
-        @test size(SeqFold.tm_cache("AGCAA", "ACCAA")) == (5, 5)
-        @test size(SeqFold.tm_cache("AAAA", "CCCC")) == (4, 4)
         @test_throws ArgumentError SeqFold.MeltingConditions(
             seq1_conc=10, seq2_conc=10, Na=0, K=0, Tris=0, Mg=0, dNTPs=0,
         )
@@ -1275,7 +1153,6 @@ end
         @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=-51)
         @test_throws ArgumentError fold("ACGTACGT"; molecule=:dna, temp=151)
         @test_throws ArgumentError dg("ACGTACGT"; molecule=:dna, temp=-51)
-        @test_throws ArgumentError SeqFold.dg_cache("ACGTACGT"; molecule=:dna, temp=151)
 
         # Molecule value vs wrong keyword type are distinct contracts.
         @test_throws ArgumentError fold("ACGTACGT"; molecule=:protein)
@@ -1294,25 +1171,18 @@ end
         short_fold = fold("ATCG"; molecule=:dna)
         @test length(short_fold) == 1 && SeqFold.get_energy(short_fold[1]) == -Inf
         @test dg("ATCG"; molecule=:dna) == -Inf
-        c = SeqFold.dg_cache("ACGTACGT"; molecule=:dna)
-        @test size(c) == (8, 8) && eltype(c) == Float64
-        @test all(isnan, [c[i, j] for i in 1:8 for j in 1:i])
-        @test c[1, 4] == Inf
         @test SeqFold.gc_content("") != SeqFold.gc_content("") # NaN
-        @test size(SeqFold.gc_cache("")) == (0, 0)
     end
 
     @testset "tm error and overhang boundaries" begin
         @test_throws ArgumentError tm("A")
         @test_throws ArgumentError tm("ACGTX")
-        @test_throws ArgumentError SeqFold.tm_cache("A")
         @test_throws DimensionMismatch tm("ACT", "ACGGT")
         @test_throws DimensionMismatch tm("ACT", "ACGGT"; overhangs=true)
         @test_throws ArgumentError tm("AAG.C", "TTCGG"; overhangs=true) # internal gap
         @test_throws ArgumentError tm("AAGC", "T.CG"; overhangs=true)
         @test_throws ArgumentError tm("A.AGC", ".TTCG"; overhangs=true)
         @test_throws ArgumentError tm("AAGC", "...G"; overhangs=true)
-        @test_throws ArgumentError SeqFold.tm_cache("AAG.C", "TTCGG"; overhangs=true)
         @test_throws ErrorException tm("AC€")
         @test_throws ArgumentError tm("AC€", "ACGT")
         @test_throws ArgumentError tm("ACGT", "AC€")
@@ -1403,9 +1273,7 @@ end
         @test all(x -> x isa SeqFold.FoldElement, elements)
         @test !any(x -> x isa SeqFold.DPState, elements)
         @test dg(s; molecule=:dna) isa Float64
-        @test SeqFold.dg_cache(s; molecule=:dna) isa Matrix{Float64}
         @test tm(s) isa Float64
-        @test SeqFold.tm_cache(s) isa Matrix{Float64}
         @test SeqFold.TmWorkspace(conditions=:pcr) isa SeqFold.AbstractBatchWorkspace
         @test SeqFold.FoldWorkspace(temp=37.0, molecule=:dna) isa SeqFold.AbstractBatchWorkspace
         @test dg(st) == dg(s; molecule=:dna)

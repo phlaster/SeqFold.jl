@@ -11,7 +11,6 @@ call patterns:
 | Fold | `fold("ACGTACGTACGT")` | `jl.fold("ACGTACGTACGT")` | `julia_call("fold", "ACGTACGTACGT")` |
 | Free energy | `dg("GCGCGCGCGCG"; molecule=:dna)` | `jl.dg("GCGCGCGCGCG", molecule="dna")` | `julia_call("dg", "GCGCGCGCGCG", molecule="dna")` |
 | Dot-bracket | `dot_bracket(fold("ACGTACGTACGT"))` | `jl.dot_bracket(jl.fold("ACGTACGTACGT"))` | `julia_call("dot_bracket", julia_call("fold", "ACGTACGTACGT"))` |
-| `Tm` cache | `SeqFold.tm_cache("AAGC", "TTCG")` | `jl.SeqFold.tm_cache("AAGC", "TTCG")` | `julia_call("SeqFold.tm_cache", "AAGC", "TTCG")` |
 | Batch | `tm_batch(["GGGGGG", "ACGTACGT"])` | `jl.tm_batch(["GGGGGG", "ACGTACGT"])` | `julia_call("tm_batch", c("GGGGGG", "ACGTACGT"))` |
 | Batch workspace | `batch!(out, TmWorkspace(conditions=:pcr), seqs; ntasks=:all)` | `getattr(jl.SeqFold, "batch!")(out, jl.SeqFold.TmWorkspace(conditions="pcr"), seqs, ntasks="all")` | `julia_call("SeqFold.batch!", out, julia_call("SeqFold.TmWorkspace", conditions="pcr"), seqs, ntasks="all")` |
 
@@ -72,9 +71,6 @@ Public non-exported helpers are accessed with the `SeqFold.` prefix:
 jl.SeqFold.complement("ACGT")       # "TGCA"
 jl.SeqFold.revcomp("ACGT")          # "ACGT"
 jl.SeqFold.gc_content("ACGT")       # 0.5
-jl.SeqFold.tm_cache("AAGC", "TTCG", conditions="std")  # 4x4 matrix
-jl.SeqFold.gc_cache("ACGT")         # 4x4 matrix
-jl.SeqFold.dg_cache("ACGTACGT")     # 8x8 matrix
 ```
 
 ### Batch API
@@ -192,9 +188,6 @@ Public non-exported helpers use the `SeqFold.` prefix in the function name:
 julia_call("SeqFold.complement", "ACGT")       # [1] "TGCA"
 julia_call("SeqFold.revcomp", "ACGT")          # [1] "ACGT"
 julia_call("SeqFold.gc_content", "ACGT")       # [1] 0.5
-julia_call("SeqFold.tm_cache", "AAGC", "TTCG", conditions = "std")
-julia_call("SeqFold.gc_cache", "ACGT")
-julia_call("SeqFold.dg_cache", "ACGTACGT")
 ```
 
 ### Batch API

@@ -1,7 +1,7 @@
 #!/usr/bin/env julia
 # Measure process peak RSS (Sys.maxrss) for one operation in a fresh process.
 # Usage: julia --startup-file=no --project=. test/benchmarks/measure_peak_rss.jl OP LENGTH MOLECULE
-# OP in {baseline, fold, dg, dg_cache}; MOLECULE in {dna, rna}.
+# OP in {baseline, fold, dg}; MOLECULE in {dna, rna}.
 using SeqFold, Random
 
 function main()
@@ -15,8 +15,6 @@ function main()
         fold(seq; molecule=mol)
     elseif op == "dg"
         dg(seq; molecule=mol)
-    elseif op == "dg_cache"
-        SeqFold.dg_cache(seq; molecule=mol)
     elseif op != "baseline"
         error("unknown op: $op")
     end

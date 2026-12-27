@@ -25,14 +25,9 @@ function main(out)
                 end
                 st = fold(s; molecule=mol)
                 d = dg(s; molecule=mol)
-                c = SeqFold.dg_cache(s; molecule=mol)
                 print(io, s, "|", mol, "|dg=", repr(d), "|fold=")
                 for x in st
                     print(io, x.energy, ",", Int(x.kind), ",", x.pairs, ",", x.detail, ";")
-                end
-                print(io, "|cache=")
-                for i in 1:size(c,1), j in 1:size(c,2)
-                    print(io, repr(c[i,j]), ",")
                 end
                 println(io)
             end

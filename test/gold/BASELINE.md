@@ -81,7 +81,7 @@ core; 1 M NaCl, 10⁻⁴ M total strand):
 | Core | 5 | -1.06 | 1.14 | 1.84 | 4.00 |
 
 Bounds for all/overhang: MAE ≤ 2.0, RMS ≤ 2.5, max ≤ 5.0 °C. Check also verifies
-`tm_cache` consistency and equal-length core behavior.
+equal-length core behavior.
 
 Tm gaps: SantaLucia (1998) open PNAS has no raw Tm table and its salt formula
 is superseded in `tm.jl`; no RNA/DNA hybrid or RNA duplex Tm dataset.
@@ -116,9 +116,9 @@ correction retained (extended 0.352 vs 0.351 old; 80 0.506 vs 0.510; heavy
 ## Model options and interpretation
 
 - `salt` is opt-in DNA-only monovalent correction (mM, 50–1100) on `fold`/`dg`/
-  `dg_cache` and batch; `salt=nothing` is the 1 M NaCl reference unchanged.
+  batch; `salt=nothing` is the 1 M NaCl reference unchanged.
   Explicit RNA salt throws `ArgumentError`; no RNA structural salt re-baseline.
-- `overhangs` is opt-in DNA dangling-end support for `tm`/`tm_cache` and pair
+- `overhangs` is opt-in DNA dangling-end support for `tm` and pair
   batch; default equal-length behavior is unchanged.
 - Layer 1 and salt-correction Layer 2 are strict literature checks. Absolute Tm
   and ArchiveII metrics are statistical regression baselines, not tuned

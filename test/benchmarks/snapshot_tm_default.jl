@@ -20,11 +20,6 @@ function main(out::AbstractString)
             for cond in (:pcr, :std)
                 print(io, "P|", s, "/", c, "|", cond, "|tm=",
                       repr(tm(s, c; conditions=cond)))
-                print(io, "|cache=")
-                M = SeqFold.tm_cache(s, c; conditions=cond)
-                for i in 1:size(M, 1), j in 1:size(M, 2)
-                    print(io, repr(M[i, j]), ",")
-                end
                 println(io)
             end
         end

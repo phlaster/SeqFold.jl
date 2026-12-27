@@ -42,16 +42,13 @@ The numbers are the product, so treat them as a contract.
 5. Unit consistency: temperatures are Celsius at the API boundary and Kelvin
    inside; concentrations are mM at the API; `ΔG` is kcal/mol. Do not change
    units silently.
-6. `tm` caching (`tm_cache`, `dg_cache`, `gc_cache`) must agree with the direct
-   call within the tolerances the tests already assert — verify both caches when
-   touching either implementation.
-7. After changing constants, salt equations or folding recurrences/parameters,
+6. After changing constants, salt equations or folding recurrences/parameters,
    run the full `Pkg.test()` (which runs the gold checks automatically) and
    report before/after metrics from `test/gold/BASELINE.md`; update
    `BASELINE.md` (and extraction notes) in the same commit when coverage or
    baseline metrics change. Never adjust gold data, expectations or regression
    floors to hide a regression.
-8. Gold checks are layered: strict Layer-1 constant checks and salt-correction
+7. Gold checks are layered: strict Layer-1 constant checks and salt-correction
    checks are literature contracts, while experimental Tm and ArchiveII
    structural metrics are statistical baselines with documented regression
    floors. Do not change these contracts without primary-source justification.

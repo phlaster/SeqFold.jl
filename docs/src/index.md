@@ -29,9 +29,8 @@ tm("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT")
 
 ## Scope and limitations
 
-`SeqFold.jl` covers DNA melting temperature (`tm`, `tm_cache`, batch/workspace
-APIs) and DNA/RNA secondary-structure folding (`fold`, `dg`, `dg_cache`,
-batch/workspace APIs). RNA/RNA and DNA/RNA hybrid `Tm` are outside the current
+`SeqFold.jl` covers DNA melting temperature (`tm`, batch/workspace APIs) and
+DNA/RNA secondary-structure folding (`fold`, `dg`, batch/workspace APIs). RNA/RNA and DNA/RNA hybrid `Tm` are outside the current
 scope.
 
 Folding uses NNDB Turner 2004 RNA parameters (special hairpins, helix-end and
