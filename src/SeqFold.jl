@@ -11,8 +11,9 @@ Exported API: [`tm`](@ref), [`MeltingConditions`](@ref), [`fold`](@ref),
 [`dg`](@ref), [`dot_bracket`](@ref), [`tm_batch`](@ref),
 [`dg_batch`](@ref), [`fold_batch`](@ref).
 
-Public API: [`FoldResult`](@ref), [`FoldElement`](@ref), [`batch!`](@ref),
-[`complement`](@ref), [`revcomp`](@ref), [`gc_content`](@ref),
+Public API: [`FoldResult`](@ref), [`FoldElement`](@ref),
+[`FoldElementKind`](@ref), [`batch!`](@ref), [`complement`](@ref),
+[`revcomp`](@ref), [`gc_content`](@ref),
 [`AbstractBatchWorkspace`](@ref), [`TmWorkspace`](@ref),
 [`FoldWorkspace`](@ref).
 
@@ -28,10 +29,6 @@ export tm_batch, dg_batch, fold_batch
 
 public FoldElement, FoldResult, FoldElementKind
 public STACK, STACK_DE, HAIRPIN, BULGE, INTERIOR_LOOP, BIFURCATION, ISOLATED
-public get_energy, get_kind, get_pairs, get_detail, get_sequence, get_elements
-public get_seq1_conc, get_seq2_conc, get_na, get_k, get_tris, get_mg, get_dntps
-public get_conditions, get_overhangs, get_temp, get_molecule, get_salt
-public set_temp!, set_molecule!, set_salt!
 public batch!
 public complement, revcomp, gc_content
 public AbstractBatchWorkspace, TmWorkspace, FoldWorkspace

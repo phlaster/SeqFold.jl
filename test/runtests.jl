@@ -117,7 +117,7 @@ end
         @test occursin("STACK:ACG/TGC", sprint(show, SeqFold.FoldElement(-1.0, SeqFold.STACK, [(1, 3)], seg)))
         # with_pairs keeps energy/kind/detail, replaces pairings
         st = SeqFold.with_pairs(SeqFold.FoldElement(-2.0, SeqFold.STACK, [(1, 2)], (7, 0)), [(3, 4)])
-        @test (SeqFold.get_energy(st), SeqFold.get_kind(st), SeqFold.get_pairs(st), SeqFold.get_detail(st)) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))
+        @test (st.energy, st.kind, st.pairs, st.detail) == (-2.0, SeqFold.STACK, [(3, 4)], (7, 0))
     end
 
     @testset "MeltingConditions constructors" begin
@@ -126,12 +126,12 @@ end
         @test MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0) == MeltingConditions(10, 0, 0, 0, 10, 0, 0)
         @test MeltingConditions((; seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0)) == MeltingConditions(10, 0, 0, 0, 10, 0, 0)
         # Integer inputs are stored as Float64
-        @test typeof(SeqFold.get_seq1_conc(MeltingConditions(10, 0, 0, 0, 0, 5, 0))) == Float64
+        @test typeof(MeltingConditions(10, 0, 0, 0, 0, 5, 0).seq1_conc) == Float64
         # Override of a preset, in place
         mc = MeltingConditions(:std; Na=100)
-        @test (SeqFold.get_seq1_conc(mc), SeqFold.get_seq2_conc(mc), SeqFold.get_na(mc), SeqFold.get_k(mc), SeqFold.get_tris(mc), SeqFold.get_mg(mc), SeqFold.get_dntps(mc)) == (25.0, 25.0, 100.0, 0.0, 0.0, 0.0, 0.0)
+        @test (mc.seq1_conc, mc.seq2_conc, mc.Na, mc.K, mc.Tris, mc.Mg, mc.dNTPs) == (25.0, 25.0, 100.0, 0.0, 0.0, 0.0, 0.0)
         mc = MeltingConditions(:pcr; Mg=3.0, dNTPs=0.4)
-        @test (SeqFold.get_mg(mc), SeqFold.get_dntps(mc), SeqFold.get_k(mc)) == (3.0, 0.4, 50.0)
+        @test (mc.Mg, mc.dNTPs, mc.K) == (3.0, 0.4, 50.0)
         @test_throws ArgumentError MeltingConditions(:std; bogus=1)
         # Validation: low total concentration and no cations
         @test_throws ArgumentError MeltingConditions(0.0, 0.0, 50.0, 0.0, 0.0, 0.0, 0.0)
@@ -363,7 +363,7 @@ end
         @test dg("ATGGATTTAGATAGAT") isa Float64
         structures = fold("AATTACGTTAC"; molecule=:dna)
         @test structures isa SeqFold.FoldResult
-        @test SeqFold.get_sequence(structures) == "AATTACGTTAC"
+        @test structures.sequence == "AATTACGTTAC"
         @test dg(structures) == dg("AATTACGTTAC"; molecule=:dna)
 
         @test_throws ArgumentError fold("A")
@@ -395,16 +395,16 @@ end
                 esum, ri, rj = SeqFold._traceback_energy_sum(i, j, v, w)
                 st = SeqFold._traceback(i, j, v, w)
                 @test all(x -> x isa SeqFold.FoldElement, st)
-                @test esum == sum(x -> SeqFold.get_energy(x), st)
-                @test !isempty(st) && SeqFold.get_pairs(st[1])[1] == (ri, rj)
+                @test esum == sum(x -> x.energy, st)
+                @test !isempty(st) && st[1].pairs[1] == (ri, rj)
             end
             st_full = SeqFold._traceback(1, n, v, w)
             folded = fold(seq; molecule=mol)
             @test folded isa SeqFold.FoldResult
-            @test SeqFold.get_sequence(folded) == uppercase(seq)
-            @test st_full == SeqFold.get_elements(folded)
+            @test folded.sequence == uppercase(seq)
+            @test st_full == folded.elements
             if occursin("GTCGTTACATCT", seq) || occursin("CAUAGCUCAGC", seq)
-                @test any(x -> SeqFold.get_kind(x) === SeqFold.BIFURCATION, st_full)
+                @test any(x -> x.kind === SeqFold.BIFURCATION, st_full)
             end
         end
 
@@ -647,14 +647,14 @@ end
         seq = "GGGAGGTCGTTACATCTGGGTAACACCGGTACTGATCCGGTGACCTCCC"  # three branch
 
         structs = fold(seq)
-        @test any(s -> SeqFold.get_kind(s) === SeqFold.BIFURCATION && (8, 42) in SeqFold.get_pairs(s), structs)
+        @test any(s -> s.kind === SeqFold.BIFURCATION && (8, 42) in s.pairs, structs)
 
         # Turner-2004 multibranch parameters changed MFE for the former
         # compact RNA case; this sequence folds as a multibranch RNA.
         seq = "GGGGGCAUAGCUCAGCUGGGAGAGCGCCUGCUUUGCACGCAGGAGGUCUGCGGUUCGAUCCCGCGCGCUCCCACCA"
 
         structs = fold(seq)
-        @test any(s -> SeqFold.get_kind(s) === SeqFold.BIFURCATION && (2, 74) in SeqFold.get_pairs(s), structs)
+        @test any(s -> s.kind === SeqFold.BIFURCATION && (2, 74) in s.pairs, structs)
     end
 
     @testset "_pair" begin
@@ -727,7 +727,7 @@ end
             n = length(seq)
             v_cache, w_cache = SeqFold._new_caches(n)
             str = SeqFold._w!(seq, i, j, temp, v_cache, w_cache, SeqFold.RNA_ENERGIES)
-            @test isapprox(SeqFold.get_energy(str), expected_e, atol=0.2)
+            @test isapprox(str.energy, expected_e, atol=0.2)
         end
     end
 
@@ -741,7 +741,7 @@ end
             v_cache, w_cache = SeqFold._new_caches(n)
             str = SeqFold._w!(seq, 1, n, temp, v_cache, w_cache, emap)
             structs = fold(seq)
-            @test isapprox(SeqFold.get_energy(str), sum(SeqFold.get_energy(s) for s in structs); atol=0.2)
+            @test isapprox(str.energy, sum(s.energy for s in structs); atol=0.2)
         end
     end
 
@@ -878,21 +878,21 @@ end
     @testset "workspaces" begin
         ws_tm = SeqFold.TmWorkspace(conditions = :pcr)
         @test ws_tm isa SeqFold.AbstractBatchWorkspace
-        @test SeqFold.get_conditions(ws_tm) == MeltingConditions(:pcr)
-        @test SeqFold.get_conditions(SeqFold.TmWorkspace(:std)) == MeltingConditions(:std)
-        @test SeqFold.get_conditions(SeqFold.TmWorkspace(; conditions = "std", Na = 100)) == MeltingConditions(:std; Na = 100)
-        @test SeqFold.get_overhangs(SeqFold.TmWorkspace(conditions = :std, overhangs = true))
-        @test !SeqFold.get_overhangs(SeqFold.TmWorkspace(conditions = :std))
-        @test SeqFold.get_overhangs(SeqFold.TmWorkspace(:std; overhangs = true))
+        @test ws_tm.conditions == MeltingConditions(:pcr)
+        @test SeqFold.TmWorkspace(:std).conditions == MeltingConditions(:std)
+        @test SeqFold.TmWorkspace(; conditions = "std", Na = 100).conditions == MeltingConditions(:std; Na = 100)
+        @test SeqFold.TmWorkspace(conditions = :std, overhangs = true).overhangs
+        @test !SeqFold.TmWorkspace(conditions = :std).overhangs
+        @test SeqFold.TmWorkspace(:std; overhangs = true).overhangs
         @test_throws MethodError SeqFold.TmWorkspace(conditions = :bogus)
         @test_throws ArgumentError SeqFold.TmWorkspace(:std; bogus = 1)
 
         ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
         @test ws_f isa SeqFold.AbstractBatchWorkspace
-        @test (SeqFold.get_temp(ws_f), SeqFold.get_molecule(ws_f), SeqFold.get_salt(ws_f)) == (37.0, :dna, nothing)
-        @test SeqFold.get_molecule(SeqFold.FoldWorkspace(20.0, "rna")) === :rna
-        @test SeqFold.get_salt(SeqFold.FoldWorkspace(37.0, :dna, 115)) == 115.0
-        @test SeqFold.get_salt(SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto, salt = 115)) == 115.0
+        @test (ws_f.temp, ws_f.molecule, ws_f.salt) == (37.0, :dna, nothing)
+        @test SeqFold.FoldWorkspace(20.0, "rna").molecule === :rna
+        @test SeqFold.FoldWorkspace(37.0, :dna, 115).salt == 115.0
+        @test SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto, salt = 115).salt == 115.0
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :rna, salt = 115)
         @test_throws ArgumentError SeqFold.FoldWorkspace(molecule = :dna, salt = 40)
         @test_throws ArgumentError SeqFold.FoldWorkspace(temp = 200.0)
@@ -1169,7 +1169,7 @@ end
 
         # Short-sequence folding placeholders and cache boundaries.
         short_fold = fold("ATCG"; molecule=:dna)
-        @test length(short_fold) == 1 && SeqFold.get_energy(short_fold[1]) == -Inf
+        @test length(short_fold) == 1 && short_fold[1].energy == -Inf
         @test dg("ATCG"; molecule=:dna) == -Inf
         @test SeqFold.gc_content("") != SeqFold.gc_content("") # NaN
     end
@@ -1214,52 +1214,38 @@ end
         @test SeqFold.gc_content("AAAA") == 0.0
     end
 
-    @testset "public type getters and setters" begin
+    @testset "public type fields and API surface" begin
         fe = SeqFold.FoldElement(-1.5, SeqFold.HAIRPIN, [(2, 7)], (11, 0))
-        @test SeqFold.get_energy(fe) == -1.5
-        @test SeqFold.get_kind(fe) === SeqFold.HAIRPIN
-        @test SeqFold.get_pairs(fe) == [(2, 7)]
-        @test SeqFold.get_detail(fe) == (11, 0)
+        @test fe.energy == -1.5
+        @test fe.kind === SeqFold.HAIRPIN
+        @test fe.pairs == [(2, 7)]
+        @test fe.detail == (11, 0)
         @test isvalid(fe)
         @test !isvalid(SeqFold.FoldElement(NaN))
         @test !isvalid(SeqFold.FoldElement())
 
         mc = MeltingConditions(seq1_conc=10, seq2_conc=5, Na=20, K=30, Tris=40, Mg=50, dNTPs=60)
-        @test SeqFold.get_seq1_conc(mc) == 10.0
-        @test SeqFold.get_seq2_conc(mc) == 5.0
-        @test SeqFold.get_na(mc) == 20.0
-        @test SeqFold.get_k(mc) == 30.0
-        @test SeqFold.get_tris(mc) == 40.0
-        @test SeqFold.get_mg(mc) == 50.0
-        @test SeqFold.get_dntps(mc) == 60.0
+        @test mc.seq1_conc == 10.0
+        @test mc.seq2_conc == 5.0
+        @test mc.Na == 20.0
+        @test mc.K == 30.0
+        @test mc.Tris == 40.0
+        @test mc.Mg == 50.0
+        @test mc.dNTPs == 60.0
 
         wst = SeqFold.TmWorkspace(conditions=:std, overhangs=true)
-        @test SeqFold.get_conditions(wst) == MeltingConditions(:std)
-        @test SeqFold.get_overhangs(wst)
+        @test wst.conditions == MeltingConditions(:std)
+        @test wst.overhangs
 
         ws = SeqFold.FoldWorkspace(temp=37.0, molecule=:dna, salt=115)
-        @test SeqFold.get_temp(ws) == 37.0
-        @test SeqFold.get_molecule(ws) === :dna
-        @test SeqFold.get_salt(ws) == 115.0
-        SeqFold.set_temp!(ws, 30.0)
-        @test SeqFold.get_temp(ws) == 30.0
-        @test_throws ArgumentError SeqFold.set_temp!(ws, 200.0)
-        SeqFold.set_salt!(ws, nothing)
-        @test SeqFold.get_salt(ws) === nothing
-        @test_throws ArgumentError SeqFold.set_salt!(ws, 40)
-        SeqFold.set_molecule!(ws, :rna)
-        @test SeqFold.get_molecule(ws) === :rna
-        @test_throws ArgumentError SeqFold.set_salt!(ws, 115)
-        SeqFold.set_molecule!(ws, :dna)
-        @test_throws ArgumentError SeqFold.set_molecule!(ws, :bogus)
-
+        @test ws.temp == 37.0
+        @test ws.molecule === :dna
+        @test ws.salt == 115.0
         for sym in (:FoldElementKind, :STACK, :STACK_DE, :HAIRPIN, :BULGE,
                     :INTERIOR_LOOP, :BIFURCATION, :ISOLATED,
-                    :get_energy, :get_kind, :get_pairs, :get_detail,
-                    :get_seq1_conc, :get_seq2_conc, :get_na, :get_k, :get_tris,
-                    :get_mg, :get_dntps, :get_conditions, :get_overhangs,
-                    :get_temp, :get_molecule, :get_salt,
-                    :set_temp!, :set_molecule!, :set_salt!)
+                    :FoldResult, :FoldElement, :AbstractBatchWorkspace,
+                    :TmWorkspace, :FoldWorkspace, :batch!,
+                    :complement, :revcomp, :gc_content)
             @test isdefined(SeqFold, sym)
         end
     end
@@ -1268,8 +1254,8 @@ end
         s = "GCGCGCGCGCG"
         st = fold(s; molecule=:dna)
         @test st isa SeqFold.FoldResult
-        elements = SeqFold.get_elements(st)
-        @test SeqFold.get_sequence(st) == s
+        elements = st.elements
+        @test st.sequence == s
         @test all(x -> x isa SeqFold.FoldElement, elements)
         @test !any(x -> x isa SeqFold.DPState, elements)
         @test dg(s; molecule=:dna) isa Float64

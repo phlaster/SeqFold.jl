@@ -12,7 +12,7 @@ julia> # Get the list of possible secondary structures for a sequence
 julia> folded = fold(seq) # calculated at 37°C by default, Julia uses 1-based indexing
 FoldResult("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT", 12 elements)
 
-julia> SeqFold.get_elements(folded) # 12-element Vector{SeqFold.FoldElement}
+julia> folded.elements # 12-element Vector{SeqFold.FoldElement}
     3   40   -1.3  STACK:GA/CT    
     4   39   -1.4  STACK:AGG/TGC  
     6   37   -1.5  STACK:GT/CA    
@@ -31,7 +31,7 @@ julia> dot_bracket(folded) # get the dot-bracket notation
 
 julia> folded_hot = fold(seq, temp=80);
 
-julia> SeqFold.get_elements(folded_hot)
+julia> folded_hot.elements
 4-element Vector{SeqFold.FoldElement}:
     7   19   -0.4  STACK:TC/AG    
     8   18   -0.5  STACK:CA/GT    
@@ -111,23 +111,15 @@ would resolve to RNA. The batch API mirrors this through
     33:415–440, Eqs. 4–5. See also the salt model notes in
     `docs/notes/salt_correction_spec.md`.
 
-## Types and accessors
+## Types
 
-### FoldResult and FoldElement
-
-`FoldResult` wraps the folded sequence and its motif list. `FoldElement` is the
-element type and `FoldElementKind` its motif tag. Use the public getters rather
-than internal fields:
+`FoldResult` wraps `sequence` and `elements`. `FoldElement` exposes `energy`,
+`kind`, `pairs` and `detail`; `FoldElementKind` is its motif tag. Access these
+fields directly.
 
 ```@docs
 SeqFold.FoldResult
-SeqFold.get_sequence
-SeqFold.get_elements
 SeqFold.FoldElement
-SeqFold.get_energy
-SeqFold.get_kind
-SeqFold.get_pairs
-SeqFold.get_detail
 SeqFold.FoldElementKind
 ```
 

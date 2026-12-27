@@ -872,16 +872,16 @@ function _traceback( i, j, v_cache, w_cache)::Vector{FoldElement}
             @inbounds for k in 0:(len - 1)
                 i1, j1 = store.branches[off + k]
                 tb = _traceback(i1, j1, v_cache, w_cache)
-                if !isempty(tb) && !isempty(get_pairs(tb[1]))
-                    i2, j2 = get_pairs(tb[1])[1]
+                if !isempty(tb) && !isempty(tb[1].pairs)
+                    i2, j2 = tb[1].pairs[1]
                     e_sum += get_energy(w_cache[i2][j2])
                     append!(branches, tb)
                 end
             end
             last_struct = last(structs)
-            corrected_energy = round(get_energy(last_struct) - e_sum, digits=1)
-            structs[end] = FoldElement(corrected_energy, get_kind(last_struct),
-                                       collect(get_pairs(last_struct)), get_detail(last_struct))
+            corrected_energy = round(last_struct.energy - e_sum, digits=1)
+            structs[end] = FoldElement(corrected_energy, last_struct.kind,
+                                       collect(last_struct.pairs), last_struct.detail)
             return vcat(structs, branches)
         end
 
@@ -908,9 +908,9 @@ function _trackback_energy(structs)::Vector{FoldElement}
     structs_e = Vector{FoldElement}(undef, n)
 
     @inbounds for (i, str) in enumerate(structs)
-        e_next = i == n ? 0.0 : get_energy(structs[i+1])
-        e_corrected = round(get_energy(str) - e_next, digits=1)
-        corrected_struct = FoldElement(e_corrected, get_kind(str), copy(get_pairs(str)), get_detail(str))
+        e_next = i == n ? 0.0 : structs[i+1].energy
+        e_corrected = round(str.energy - e_next, digits=1)
+        corrected_struct = FoldElement(e_corrected, str.kind, copy(str.pairs), str.detail)
         structs_e[i] = corrected_struct
     end
 

@@ -72,10 +72,10 @@ def main():
 
     # MeltingConditions constructors
     check_true("MeltingConditions string", jl.seval('MeltingConditions("std") == MeltingConditions(:std)'))
-    check("MeltingConditions positional", jl.SeqFold.get_tris(jl.MeltingConditions(10, 0, 0, 0, 10, 0, 0)), 10.0)
+    check("MeltingConditions positional", jl.seval('MeltingConditions(10, 0, 0, 0, 10, 0, 0).Tris'), 10.0)
     check(
         "MeltingConditions keyword",
-        jl.SeqFold.get_tris(jl.MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0)),
+        jl.seval('MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=0).Tris'),
         10.0,
     )
     check_true("MeltingConditions tuple", jl.seval('MeltingConditions((10, 0, 0, 0, 10, 0, 0)) isa MeltingConditions'))
@@ -94,7 +94,7 @@ def main():
         jl.seval('dot_bracket(fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'),
     )
     check("fold returns FoldResult", jl.seval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'), True)
-    check("fold elements", jl.seval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'), True)
+    check("fold elements", jl.seval('fold("ACGTACGTACGT").elements[1] isa SeqFold.FoldElement'), True)
     check('tm(..., conditions="std", overhangs=True)', jl.tm("AAAGC", ".TTCG", conditions="std", overhangs=True), -52.6)
 
     # Public non-exported helpers (use SeqFold. prefix from Python)
@@ -133,9 +133,9 @@ def main():
     # Workspace constructors and dispatch
     check_true("TmWorkspace keyword string", jl.seval('SeqFold.TmWorkspace(conditions="std") isa SeqFold.AbstractBatchWorkspace'))
     check_true("TmWorkspace positional string", jl.seval('SeqFold.TmWorkspace("std") isa SeqFold.TmWorkspace'))
-    check_true("TmWorkspace override", jl.seval('SeqFold.get_na(SeqFold.get_conditions(SeqFold.TmWorkspace(conditions="std", Na=100))) == 100.0'))
+    check_true("TmWorkspace override", jl.seval('SeqFold.TmWorkspace(conditions="std", Na=100).conditions.Na == 100.0'))
     check_true("FoldWorkspace keyword", jl.seval('SeqFold.FoldWorkspace(temp=37.0, molecule="dna") isa SeqFold.AbstractBatchWorkspace'))
-    check_true("FoldWorkspace positional", jl.seval('SeqFold.get_molecule(SeqFold.FoldWorkspace(37.0, "dna")) == :dna'))
+    check_true("FoldWorkspace positional", jl.seval('SeqFold.FoldWorkspace(37.0, "dna").molecule == :dna'))
 
     # Primary batch! from Python (public non-exported `batch!` needs getattr)
     out_tm = jl.Vector[jl.Float64]([0.0, 0.0])
@@ -149,7 +149,7 @@ def main():
     check("batch! FoldWorkspace dg", getattr(jl.SeqFold, "batch!")(out_dg, ws_f, ["GCGCGCGCGCG"]), [-1.6])
     check_true(
         "batch! FoldWorkspace fold",
-        jl.seval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(SeqFold.get_elements(out[end])) == 4 end'),
+        jl.seval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(out[end].elements) == 4 end'),
     )
     check_true("workspace show", jl.seval('occursin("TmWorkspace", sprint(show, SeqFold.TmWorkspace(conditions="pcr")))'))
 

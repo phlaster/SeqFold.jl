@@ -44,7 +44,7 @@ The salt correction is applied per canonical stacked base-pair step; see
 julia> fold("CCAACCGGTTGG")
 FoldResult("CCAACCGGTTGG", 4 elements)
 
-julia> SeqFold.get_elements(fold("CCAACCGGTTGG", temp=70))
+julia> fold("CCAACCGGTTGG", temp=70).elements
 2-element Vector{SeqFold.FoldElement}:
     5   12   -1.6  STACK_DE:CC/GG 
     6   11    3.2  HAIRPIN:CG/GT  
@@ -119,14 +119,14 @@ function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, Abst
     n = length(seq)
     if n < 5
         structs = _traceback(1, n, v_cache, w_cache)
-        return round(sum(get_energy(s) for s in structs), digits=2)
+        return round(sum(s.energy for s in structs), digits=2)
     end
     ΔG, _, _ = _traceback_energy_sum(1, n, v_cache, w_cache)
     return round(ΔG, digits=2)
 end
 
 function dg(result::FoldResult)::Float64
-    ΔG = sum(get_energy(s) for s in get_elements(result))
+    ΔG = sum(s.energy for s in result.elements)
     return round(ΔG, digits=2)
 end
 
@@ -153,7 +153,7 @@ julia> folded2 = fold(seq2);
 julia> dbn = dot_bracket(folded2)
 "..((.((((.((...((.((....)).)).)).)))).)).........."
 
-julia> length(dbn) == length(SeqFold.get_sequence(folded2))
+julia> length(dbn) == length(folded2.sequence)
 true
 
 julia> count(==('('), dbn)  # Count base pairs
@@ -161,7 +161,7 @@ julia> count(==('('), dbn)  # Count base pairs
 ```
 
 # Notes
-- The function uses `get_sequence(folded)` and the pairs returned by `get_pairs(st)`.
+- The function uses `folded.sequence` and the pairs in each element's `pairs` field.
 - It does not validate that the structures are consistent or physically possible.
 - Pseudoknots (non-nested base pairs) are not represented correctly.
 
@@ -169,10 +169,10 @@ julia> count(==('('), dbn)  # Count base pairs
 [`fold`](@ref), [`SeqFold.FoldElement`](@ref)
 """
 function dot_bracket(folded::FoldResult)
-    n = length(get_sequence(folded))
+    n = length(folded.sequence)
     result = fill('.', n)
-    for s in get_elements(folded)
-        pairs_list = get_pairs(s)
+    for s in folded.elements
+        pairs_list = s.pairs
         if length(pairs_list) == 1
             i, j = only(pairs_list)
             result[i] = '('

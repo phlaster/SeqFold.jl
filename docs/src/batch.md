@@ -43,21 +43,12 @@ SeqFold.TmWorkspace
 SeqFold.FoldWorkspace
 ```
 
-## Workspace accessors
+## Workspace configuration
 
-Read workspace configuration through getters; mutable `FoldWorkspace`
-configuration is updated through validated setters:
-
-```@docs
-SeqFold.get_conditions
-SeqFold.get_overhangs
-SeqFold.get_temp
-SeqFold.get_molecule
-SeqFold.get_salt
-SeqFold.set_temp!
-SeqFold.set_molecule!
-SeqFold.set_salt!
-```
+Workspaces expose their configuration through fields: `TmWorkspace` has
+`conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule` and
+`salt`. To change settings, construct a new workspace; cached contexts and
+scratch buffers are implementation details.
 
 ## Batch functions
 

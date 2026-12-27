@@ -83,23 +83,14 @@ batch form rejects it with `ArgumentError`. See
 `docs/notes/tm_dangling_ends_spec.md` for the model, orientation mapping and
 limitations.
 
-## Types and accessors
+## Types
 
-`MeltingConditions` is the immutable buffer/strand-concentration type.
-Access its fields through the public getters:
+`MeltingConditions` is the immutable buffer/strand-concentration type. Access
+its fields directly (`seq1_conc`, `seq2_conc`, `Na`, `K`, `Tris`, `Mg`, `dNTPs`),
+or create a modified value with `MeltingConditions(base; Na = ...)`.
 
 ```@docs
 MeltingConditions
-```
-
-```@docs
-SeqFold.get_seq1_conc
-SeqFold.get_seq2_conc
-SeqFold.get_na
-SeqFold.get_k
-SeqFold.get_tris
-SeqFold.get_mg
-SeqFold.get_dntps
 ```
 
 ## Functions

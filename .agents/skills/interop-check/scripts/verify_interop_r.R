@@ -56,7 +56,7 @@ check_eq("dot_bracket(fold(seq))",
          julia_call("dot_bracket", julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC")),
          julia_eval('dot_bracket(fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))'))
 check_true("fold returns FoldResult", julia_eval('fold("ACGTACGTACGT") isa SeqFold.FoldResult'))
-check_true("fold elements", julia_eval('SeqFold.get_elements(fold("ACGTACGTACGT"))[1] isa SeqFold.FoldElement'))
+check_true("fold elements", julia_eval('fold("ACGTACGTACGT").elements[1] isa SeqFold.FoldElement'))
 check_eq("tm overhangs", julia_call("tm", "AAAGC", ".TTCG", conditions = "std", overhangs = TRUE), -52.6)
 
 # Public non-exported helpers (SeqFold. prefix)
@@ -93,9 +93,9 @@ check_raises("tm_batch dimension mismatch", julia_call("tm_batch", c("GGGGGG"), 
 # Workspace constructors and dispatch
 check_true("TmWorkspace keyword string", julia_eval('SeqFold.TmWorkspace(conditions="std") isa SeqFold.AbstractBatchWorkspace'))
 check_true("TmWorkspace positional string", julia_eval('SeqFold.TmWorkspace("std") isa SeqFold.TmWorkspace'))
-check_true("TmWorkspace override", julia_eval('SeqFold.get_na(SeqFold.get_conditions(SeqFold.TmWorkspace(conditions="std", Na=100))) == 100.0'))
+check_true("TmWorkspace override", julia_eval('SeqFold.TmWorkspace(conditions="std", Na=100).conditions.Na == 100.0'))
 check_true("FoldWorkspace keyword", julia_eval('SeqFold.FoldWorkspace(temp=37.0, molecule="dna") isa SeqFold.AbstractBatchWorkspace'))
-check_true("FoldWorkspace positional", julia_eval('SeqFold.get_molecule(SeqFold.FoldWorkspace(37.0, "dna")) == :dna'))
+check_true("FoldWorkspace positional", julia_eval('SeqFold.FoldWorkspace(37.0, "dna").molecule == :dna'))
 
 # Primary batch! from R
 ws_tm <- julia_eval('SeqFold.TmWorkspace(conditions="pcr")')
@@ -110,7 +110,7 @@ out_dg <- julia_eval('Vector{Float64}(undef, 2)')
 check_eq("batch! FoldWorkspace dg",
          julia_call("SeqFold.batch!", out_dg, ws_f, c("GCGCGCGCGCG", "ACGTACGT")), c(-1.6, 2.0))
 check_true("batch! FoldWorkspace fold",
-           julia_eval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(SeqFold.get_elements(out[end])) == 4 end'))
+           julia_eval('begin out=Vector{SeqFold.FoldResult}(undef, 1); SeqFold.batch!(out, SeqFold.FoldWorkspace(temp=37.0, molecule="dna"), ["ACGTACGTACGT"]); length(out[end].elements) == 4 end'))
 check_true("workspace show", julia_eval('occursin("TmWorkspace", sprint(show, SeqFold.TmWorkspace(conditions="pcr")))'))
 
 if (length(failures) == 0) {
