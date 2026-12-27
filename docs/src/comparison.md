@@ -57,22 +57,23 @@ on CPU and runtime versions.
 Per-call runtime on random DNA sequences (5–160 nt) measured with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl) on Julia 1.13.5:
 100 random sequences per length, 2 s sampling, median reported. The plot
-compares `SeqFold.jl` 0.9.0 and the pure-Julia 0.4.0 baseline with `seqfold`
-0.9.0/0.10.2 on Python 3.12 (per-call wall-clock after warm-up). Points are
+compares the current `SeqFold.jl` 0.10.0 curve, the released 0.9.0 curve and
+the pure-Julia 0.4.0 baseline with `seqfold` 0.9.0/0.10.2 on Python 3.12
+(per-call wall-clock after warm-up). Points are
 medians on log-log axes; mean/median/p90 data are in
 [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-SeqFold.jl 0.9.0 is faster than both `seqfold` versions for `tm` at every
+SeqFold.jl 0.10.0 is faster than both `seqfold` versions for `tm` at every
 measured length and for `fold` from 5 nt upward; 0.10.2 is the closest
 competitor.
 
 | Comparison | Length | Result |
 |---|---:|---|
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 80 nt | 23.1× faster (0.674 ms vs 15.60 ms) |
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `fold` | 160 nt | 37.2× faster (6.26 ms vs 232.74 ms) |
-| `SeqFold.jl` 0.9.0 vs 0.4.0 `tm` | 160 nt | 20.1× faster (0.000366 ms vs 0.00734 ms) |
+| `SeqFold.jl` 0.10.0 vs 0.4.0 `fold` | 80 nt | 22.5× faster (0.693 ms vs 15.60 ms) |
+| `SeqFold.jl` 0.10.0 vs 0.4.0 `fold` | 160 nt | 36.9× faster (6.31 ms vs 232.74 ms) |
+| `SeqFold.jl` 0.10.0 vs 0.4.0 `tm` | 160 nt | 20.1× faster (0.000365 ms vs 0.00734 ms) |
 
 Benchmark protocols and optimization results are in `test/benchmarks/`;
 additional diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)
