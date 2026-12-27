@@ -50,7 +50,11 @@ for ax, key in zip(axes, order, strict=True):
     ax.set_title(labels[key], fontsize=10)
     ax.set_xlabel("pred - experimental (°C)")
     ax.grid(axis="y", alpha=0.25)
+    handles, legend_labels = ax.get_legend_handles_labels()
+    legend_order = ([i for i, entry in enumerate(legend_labels) if not entry.startswith("seqfold")] +
+                    [i for i, entry in enumerate(legend_labels) if entry.startswith("seqfold")])
     ax.legend(
+        [handles[i] for i in legend_order], [legend_labels[i] for i in legend_order],
         loc="upper left", fontsize=6, title_fontsize=6,
         title=f"bias {bias:+.2f} °C\nMAE {mae:.2f} °C\nRMSE {rms:.2f} °C",
     )
