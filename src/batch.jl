@@ -2,8 +2,10 @@
 """
     AbstractBatchWorkspace
 
-Abstract supertype of reusable batch workspaces ([`TmWorkspace`](@ref) and
-[`FoldWorkspace`](@ref)) accepted by [`batch!`](@ref).
+Public marker supertype for the built-in reusable batch workspaces
+([`TmWorkspace`](@ref) and [`FoldWorkspace`](@ref)). This is not a user
+extension interface: [`batch!`](@ref) dispatches only on the built-in workspace
+types, and custom subtypes are not supported.
 """
 abstract type AbstractBatchWorkspace end
 

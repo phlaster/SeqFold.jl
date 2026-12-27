@@ -7,7 +7,7 @@
 ```julia
 julia> seq = "GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT";
 
-julia> # Get the list of possible secondary structures for a sequence
+julia> # Get the optimal secondary structure as a FoldResult
 
 julia> folded = fold(seq) # calculated at 37°C by default, Julia uses 1-based indexing
 FoldResult("GGGAGGTCAGCAAACCTGAACCTGTTGAGATGTTGACGTCAGGAAACCCT", 12 elements)
@@ -47,7 +47,7 @@ julia> dg(folded) # get the total free energy of the predicted secondary structu
 julia> dg(folded_hot)
 2.3
 
-julia> dg(seq, temp=4) # this method calls the computationally intensive `fold` internally
+julia> dg(seq, temp=4) # folds at 4°C; n >= 5 uses the energy-only traceback
 -16.2
 ```
 
@@ -116,7 +116,9 @@ would resolve to RNA. The batch API mirrors this through
 
 `FoldResult` wraps `sequence` and `elements`. `FoldElement` exposes `energy`,
 `kind`, `pairs` and `_detail` (implementation metadata);
-`FoldElementKind` is its motif tag. Access these fields directly.
+`FoldElementKind` is its motif tag. Access these fields directly. The struct
+bindings are immutable, but `elements` and `pairs` are mutable vectors; treat
+them as read-only because mutating them changes `dg` and `dot_bracket` output.
 
 ```@docs
 SeqFold.FoldResult

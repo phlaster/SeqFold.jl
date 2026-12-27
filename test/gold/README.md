@@ -91,7 +91,22 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
 ```
 
 All gold checks are also included in `test/runtests.jl` as the testset
-`Gold parameter constants`, so `Pkg.test()` runs them automatically.
+`Gold parameter constants`, so `Pkg.test()` runs automatically; the routine
+subset is part of every `Pkg.test()` run.
+
+## Pre-release validation
+
+Run the full pre-release gate from the repository root:
+
+```bash
+bash test/gold/pre_release_check.sh
+```
+
+It runs `Pkg.test()` plus all standalone Layer 1/2/3 checks, including
+ArchiveII Heavy 125-RNA and Extended 234-RNA. GitHub Actions workflow
+`.github/workflows/pre-release.yml` runs the same command on
+`workflow_dispatch` and `v*` tags. Python/R interop checks remain available
+through `.agents/skills/interop-check/scripts/`.
 
 ## RNA source and reproduction
 

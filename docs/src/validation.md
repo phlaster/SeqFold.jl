@@ -103,6 +103,10 @@ julia --project=. test/gold/layer3_structure/checks/check_archiveii_heavy.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_extended.jl
 ```
 
+For the complete release gate (including Heavy/Extended ArchiveII) run
+`bash test/gold/pre_release_check.sh`; the same command is used by the
+`Pre-release validation` GitHub Actions workflow.
+
 Current baseline: `Gold parameter constants 33/33`, `Aqua.jl 11/11`,
 `JET.jl 1/1`, remaining package test suites pass. The check scripts and
 extracted data live under

@@ -50,6 +50,10 @@ SeqFold.TmWorkspace
 SeqFold.FoldWorkspace
 ```
 
+`AbstractBatchWorkspace` is a public marker supertype for the built-in
+workspaces; it is not a user extension point. `batch!` supports
+`TmWorkspace` and `FoldWorkspace` only.
+
 ## Workspace configuration
 
 Workspaces expose their configuration through immutable fields: `TmWorkspace`

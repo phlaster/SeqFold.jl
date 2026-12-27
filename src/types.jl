@@ -106,7 +106,9 @@ true
 
 # Notes
 Constructors do not validate pair indices or `_detail`; inspect fields directly
-and use `isvalid(st)` to check validity.
+and use `isvalid(st)` to check validity. The struct binding is immutable, but
+`pairs` is a `Vector` and can be mutated; treat it as read-only because it is
+used by `show` and `dot_bracket`.
 
 # See also
 
@@ -142,7 +144,11 @@ Base.isvalid(st::FoldElement) = isfinite(st.energy)
     FoldResult
 
 Result of [`fold`](@ref): the normalized `sequence` and its optimal
-`elements`. The result supports `length`, indexing and iteration over elements.
+`elements`. The result supports `length`, indexing, iteration and `eachindex`.
+The struct binding is immutable, but `elements` is a mutable `Vector`; treat it
+as read-only because mutating it changes subsequent `dg(result)` and
+`dot_bracket(result)` calls. Construct a new `FoldResult` when a modified
+result is needed.
 """
 struct FoldResult
     sequence::String
@@ -151,7 +157,11 @@ end
 
 Base.:(==)(a::FoldResult, b::FoldResult) =
     a.sequence == b.sequence && a.elements == b.elements
+Base.eltype(::Type{FoldResult}) = FoldElement
+Base.IteratorSize(::Type{FoldResult}) = Base.HasLength()
+Base.IteratorEltype(::Type{FoldResult}) = Base.HasEltype()
 Base.length(r::FoldResult) = length(r.elements)
+Base.eachindex(r::FoldResult) = eachindex(r.elements)
 Base.getindex(r::FoldResult, i::Integer) = r.elements[i]
 Base.iterate(r::FoldResult, state...) = iterate(r.elements, state...)
 Base.firstindex(r::FoldResult) = firstindex(r.elements)

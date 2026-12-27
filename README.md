@@ -51,6 +51,8 @@ dg(seq)
   `TmWorkspace`/`FoldWorkspace` and optional parallel `nthreads` execution.
 - Sequence helpers: `complement`, `revcomp`, `gc_content` (case-insensitive
   inputs; `complement`/`revcomp` return uppercase).
+- `molecule = :auto` treats `T` as DNA, `U` as RNA, and `A/C/G`-only sequences
+  as RNA; pass `molecule = :dna` explicitly for T-less DNA sequences.
 - Thermodynamic parameters checked against an independent gold base built from
   primary literature (NNDB Turner 2004, SantaLucia 2004, Owczarzy 2004/2008).
 - Pure Julia (standard library only); `tm`, `fold`, `dg` and batch APIs are
