@@ -44,6 +44,12 @@ TmWorkspace(; conditions = :pcr, overhangs::Bool = false, kwargs...) =
 
 @inline _tm_conditions_cache(ws::TmWorkspace) = getfield(ws, :_cache)
 
+mutable struct FoldWorkspaceState
+    _ctx_rna::Union{Nothing, FoldThermoContext}
+    _ctx_dna::Union{Nothing, FoldThermoContext}
+    _scratches::Vector{FoldScratch}
+end
+
 """
     FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing)
     FoldWorkspace(temp, molecule = :auto, salt = nothing)
@@ -54,20 +60,21 @@ folding calculations. It caches `FoldThermoContext` LUTs per molecule type
 `temp` is in °C and `molecule` accepts `:auto`, `:dna`, `:rna` (or strings).
 `salt` is the same opt-in DNA monovalent salt concentration in mM accepted by
 [`fold`](@ref)/[`dg`](@ref) (`50`–`1100`, or `nothing` for the 1 M NaCl
-reference); explicit salt with `molecule = :rna` throws `ArgumentError`. The
-workspace is not thread-safe for concurrent external calls.
+reference); explicit salt with `molecule = :rna` throws `ArgumentError`.
+Configuration fields are immutable after construction; create a new workspace
+to change settings. Internal cached contexts and scratch buffers live in a
+mutable internal state object. The workspace is not thread-safe for concurrent
+external calls.
 
 # Throws
 - `ArgumentError`: invalid `temp`, `molecule`, or `salt` (including explicit
   salt on `molecule = :rna`).
 """
-mutable struct FoldWorkspace <: AbstractBatchWorkspace
+struct FoldWorkspace <: AbstractBatchWorkspace
     temp::Float64
     molecule::Symbol
     salt::Union{Nothing, Float64}
-    _ctx_rna::Union{Nothing, FoldThermoContext}
-    _ctx_dna::Union{Nothing, FoldThermoContext}
-    _scratches::Vector{FoldScratch}
+    _state::FoldWorkspaceState
 end
 
 function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing)
@@ -77,15 +84,15 @@ function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing)
     end
     mol = _normalize_molecule(molecule)
     salt_mM = _normalize_salt(salt, mol !== :rna)
-    return FoldWorkspace(t, mol, salt_mM, nothing, nothing, [FoldScratch(0)])
+    return FoldWorkspace(t, mol, salt_mM, FoldWorkspaceState(nothing, nothing, [FoldScratch(0)]))
 end
 
 FoldWorkspace(temp::Real, molecule = :auto, salt = nothing) =
     FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
 
-@inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws, :_ctx_rna)
-@inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws, :_ctx_dna)
-@inline _fold_scratches(ws::FoldWorkspace) = getfield(ws, :_scratches)
+@inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws._state, :_ctx_rna)
+@inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws._state, :_ctx_dna)
+@inline _fold_scratches(ws::FoldWorkspace) = getfield(ws._state, :_scratches)
 
 function _print_block_indented(io::IO, x; prefix = "  ")
     buf = IOBuffer()
@@ -166,7 +173,7 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
         ctx = _fold_ctx_dna(ws)
         if ctx === nothing
             ctx = _thermo_context(ws.temp + 273.15, DNA_ENERGIES; salt=ws.salt)
-            setfield!(ws, :_ctx_dna, ctx)
+            setfield!(ws._state, :_ctx_dna, ctx)
         end
         return ctx::FoldThermoContext
     else
@@ -175,7 +182,7 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
         ctx = _fold_ctx_rna(ws)
         if ctx === nothing
             ctx = _thermo_context(ws.temp + 273.15, RNA_ENERGIES)
-            setfield!(ws, :_ctx_rna, ctx)
+            setfield!(ws._state, :_ctx_rna, ctx)
         end
         return ctx::FoldThermoContext
     end

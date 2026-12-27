@@ -52,10 +52,10 @@ SeqFold.FoldWorkspace
 
 ## Workspace configuration
 
-Workspaces expose their configuration through fields: `TmWorkspace` has
-`conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule` and
-`salt`. To change settings, construct a new workspace. Internal cache fields
-(`TmWorkspace._cache`, `FoldWorkspace._ctx_rna`, `_ctx_dna`, `_scratches`) are
+Workspaces expose their configuration through immutable fields: `TmWorkspace`
+has `conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule` and
+`salt`. To change settings, construct a new workspace. Internal mutable state
+and cache fields (`TmWorkspace._cache`, `FoldWorkspace._state`) are
 implementation details and are not part of the public contract.
 
 ## Batch functions

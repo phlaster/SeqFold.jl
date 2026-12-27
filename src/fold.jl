@@ -5,9 +5,9 @@ Predict the minimum free energy secondary structure of a nucleic acid sequence u
 dynamic programming algorithm based on the [Zuker and Stiegler (1981) approach](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC326673/pdf/nar00394-0137.pdf).
 
 Predict the minimum free energy secondary structure of a single-stranded DNA or
-RNA sequence. The result is a vector of [`SeqFold.FoldElement`](@ref) objects,
-one per structural motif (stack, hairpin, bulge, internal loop or multibranch
-loop).
+RNA sequence. The result is a [`FoldResult`](@ref) containing the normalized
+sequence and a vector of [`SeqFold.FoldElement`](@ref) objects, one per
+structural motif (stack, hairpin, bulge, internal loop or multibranch loop).
 
 Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004
 for DNA, Turner et al. 2009 for RNA). For DNA, an opt-in monovalent salt
@@ -65,11 +65,12 @@ end
 Compute the minimum free energy (`ΔG`, kcal/mol⁻¹) of a single-stranded
 nucleic acid sequence at a specified temperature.
 
-The function is a thin wrapper around the more general `fold` routine, which
-generates all energetically feasible secondary structures for the sequence.  
-Only the sum of the free-energy contributions of the returned structures is
-reported, rounded to two decimal places. Sequences shorter than 5 nucleotides
-cannot form a hairpin and give `dg == -Inf`.
+For sequences of at least 5 nucleotides, `dg(seq)` performs the same DP fill as
+`fold` but uses the energy-only traceback (`_traceback_energy_sum`) and does
+not materialize the full `FoldElement` list. Shorter sequences use the regular
+traceback path. `dg(result::FoldResult)` sums the energies of
+`result.elements`. The result is rounded to two decimal places. Sequences
+shorter than 5 nucleotides cannot form a hairpin and give `dg == -Inf`.
 
 # Arguments
 - `seq::AbstractString` – the nucleotide sequence to be folded;

@@ -891,6 +891,10 @@ end
         ws_f = SeqFold.FoldWorkspace(temp = 37.0, molecule = :dna)
         @test ws_f isa SeqFold.AbstractBatchWorkspace
         @test (ws_f.temp, ws_f.molecule, ws_f.salt) == (37.0, :dna, nothing)
+        @test_throws ErrorException (ws_f.temp = 60.0)
+        @test_throws ErrorException (ws_f.molecule = :rna)
+        @test_throws ErrorException (ws_f.salt = 100.0)
+        @test (ws_f.temp, ws_f.molecule, ws_f.salt) == (37.0, :dna, nothing)
         @test SeqFold.FoldWorkspace(20.0, "rna").molecule === :rna
         @test SeqFold.FoldWorkspace(37.0, :dna, 115).salt == 115.0
         @test SeqFold.FoldWorkspace(temp = 37.0, molecule = :auto, salt = 115).salt == 115.0
