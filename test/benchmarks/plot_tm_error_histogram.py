@@ -51,7 +51,7 @@ for ax, key in zip(axes, order, strict=True):
     ax.set_xlabel("pred - experimental (°C)")
     ax.grid(axis="y", alpha=0.25)
     ax.legend(
-        loc="upper right", fontsize=7, title_fontsize=7,
+        loc="upper left", fontsize=6, title_fontsize=6,
         title=f"bias {bias:+.2f} °C\nMAE {mae:.2f} °C\nRMSE {rms:.2f} °C",
     )
 axes[0].set_ylabel("count")
