@@ -54,26 +54,30 @@ on CPU and runtime versions.
 
 ## Per-call microbenchmark
 
-Per-call runtime on random DNA sequences (5–160 nt) measured with
+Per-call runtime on random DNA sequences (5–640 nt) measured with
 [Chairmarks.jl](https://github.com/oxinabox/Chairmarks.jl) on Julia 1.13.5:
-100 random sequences per length, 2 s sampling, median reported. The plot
-compares the current `SeqFold.jl` 0.10.0 curve, the released 0.9.0 curve and
-the pure-Julia 0.4.0 baseline with `seqfold` 0.9.0/0.10.2 on Python 3.12
-(per-call wall-clock after warm-up). Points are
-medians on log-log axes; mean/median/p90 data are in
+100 random sequences per length, 2 s sampling (10 s for 320 nt and 20 s for
+640 nt), 2.5–97.5% quantile bands. `seqfold` 0.10.2 was measured on Python
+3.12 with one timed call per sequence after warm-up, 100 sequences per length.
+The plot compares the latest versions only; shaded bands show the 95% quantile
+interval, and the CSV contains mean/median/p90/p025/p975 values in
 [`comparison_benchmark.csv`](assets/comparison_benchmark.csv).
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-SeqFold.jl 0.10.0 is faster than both `seqfold` versions for `tm` at every
-measured length and for `fold` from 5 nt upward; 0.10.2 is the closest
-competitor.
+SeqFold.jl 0.10.0 is faster than `seqfold` 0.10.2 for both `tm` and `fold`
+across all measured lengths; the `fold` advantage narrows with length.
 
-| Comparison | Length | Result |
-|---|---:|---|
-| `SeqFold.jl` 0.10.0 vs 0.4.0 `fold` | 80 nt | 22.5× faster (0.693 ms vs 15.60 ms) |
-| `SeqFold.jl` 0.10.0 vs 0.4.0 `fold` | 160 nt | 36.9× faster (6.31 ms vs 232.74 ms) |
-| `SeqFold.jl` 0.10.0 vs 0.4.0 `tm` | 160 nt | 20.1× faster (0.000365 ms vs 0.00734 ms) |
+| Operation | Length | SeqFold.jl 0.10.0 | `seqfold` 0.10.2 | Speedup |
+|---|---:|---:|---:|---:|
+| `fold` | 80 nt | 0.681 ms | 2.594 ms | 3.8× |
+| `fold` | 160 nt | 6.352 ms | 13.314 ms | 2.1× |
+| `fold` | 320 nt | 64.291 ms | 95.344 ms | 1.48× |
+| `fold` | 640 nt | 640.779 ms | 824.566 ms | 1.29× |
+| `tm` | 80 nt | 0.000192 ms | 0.00539 ms | 28.1× |
+| `tm` | 160 nt | 0.000359 ms | 0.00855 ms | 23.8× |
+| `tm` | 320 nt | 0.000709 ms | 0.0171 ms | 24.2× |
+| `tm` | 640 nt | 0.00313 ms | 0.0337 ms | 10.7× |
 
 Benchmark protocols and optimization results are in `test/benchmarks/`;
 additional diagnostics are [peak RSS](https://github.com/phlaster/SeqFold.jl/blob/master/test/benchmarks/peak_rss.md)

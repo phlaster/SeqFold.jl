@@ -11,7 +11,7 @@ Actions:
 import argparse
 import csv
 
-HEADER = ["length", "implementation", "operation", "mean_ms", "median_ms", "p90_ms"]
+HEADER = ["length", "implementation", "operation", "mean_ms", "median_ms", "p90_ms", "p025_ms", "p975_ms"]
 KEY = ["length", "implementation", "operation"]
 
 
@@ -29,6 +29,8 @@ def read_rows(path):
         r["mean_ms"] = str(float(r["mean_ms"]))
         r["median_ms"] = str(float(r["median_ms"]))
         r["p90_ms"] = str(float(r["p90_ms"]))
+        r["p025_ms"] = str(float(r["p025_ms"]))
+        r["p975_ms"] = str(float(r["p975_ms"]))
         if r["operation"] not in ("tm", "fold"):
             raise SystemExit(f"{path}: unexpected operation {r['operation']!r}")
     return rows
