@@ -483,6 +483,7 @@ self-complementary sequences are instead treated as ordinary mismatch duplexes.
   unknown presets throw `MethodError`.
 
 # See also
+[`tm_batch`](@ref), [`TmWorkspace`](@ref), [`batch!`](@ref),
 [`MeltingConditions`](@ref)
 """
 function tm(seq1::AbstractString, seq2::AbstractString; conditions=:pcr, overhangs::Bool=false, kwargs...)

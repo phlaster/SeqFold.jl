@@ -261,17 +261,36 @@ end
     batch!(out, ws::TmWorkspace, seq1s, seq2s; nthreads = 1) -> out
     batch!(out, ws::FoldWorkspace, seqs; nthreads = 1) -> out
 
-Mutating batch entry point. `out` has the same length as `seqs` (or `seq1s`);
-for `TmWorkspace` it is an `AbstractVector{<:Real}`, for `FoldWorkspace` a
-numeric `out` computes `dg_batch` values while an
-`AbstractVector{<:FoldResult}` computes `fold_batch` results.
-`nthreads` defaults to 1; integer values must not exceed `Threads.nthreads()`,
-and `:half`/`:all` (or strings) select available workers.
+Mutating batch entry point. `batch!` writes results into the preallocated `out`
+and returns it; `out` must have the same length as `seqs` (or `seq1s`). Results
+preserve input order. For `TmWorkspace`, `out` is an `AbstractVector{<:Real}`);
+for `FoldWorkspace`, a numeric `out` computes `dg_batch` values while an
+`AbstractVector{<:FoldResult}` computes `fold_batch` results. The workspace
+reuses its cached conditions/LUTs across calls; treat it as not thread-safe for
+concurrent external calls. `nthreads` defaults to 1; integer values must not
+exceed `Threads.nthreads()`, and `:half`/`:all` (or strings) select available
+workers for that call.
+
+# Examples
+```jldoctest
+julia> ws = SeqFold.TmWorkspace();
+
+julia> out = zeros(2);
+
+julia> SeqFold.batch!(out, ws, ["GGGAAACCC", "ACGTACGTACGTACGTACGT"])
+2-element Vector{Float64}:
+ 30.9
+ 60.3
+```
 
 # Throws
 - `ArgumentError`: invalid `nthreads`, non-string batch element, invalid sequence/
   conditions, or `overhangs=true` with the single-sequence `TmWorkspace` call.
 - `DimensionMismatch`: output or paired input vector length mismatch.
+
+# See also
+[`tm_batch`](@ref), [`dg_batch`](@ref), [`fold_batch`](@ref), [`tm`](@ref),
+[`dg`](@ref), [`fold`](@ref), [`TmWorkspace`](@ref), [`FoldWorkspace`](@ref)
 """
 function batch!(out::AbstractVector{<:Real}, ws::TmWorkspace,
                 seqs::AbstractVector{<:AbstractString}; nthreads = 1)
@@ -363,13 +382,30 @@ end
     tm_batch(seq1s, seq2s; conditions = :pcr, overhangs = false, nthreads = 1, kwargs...) -> Vector{Float64}
 
 Compute `tm` for each sequence (or pairwise for equal-length `seq1s`/`seq2s`)
-using one temporary [`TmWorkspace`](@ref). Results preserve input order.
-`overhangs = true` enables terminal dangling-end parameters for the paired form
-(see [`tm`](@ref)); the single-sequence form rejects it with `ArgumentError`.
+using one temporary [`TmWorkspace`](@ref). `conditions` and keyword overrides
+have the same meaning as in [`tm`](@ref); results preserve input order. The
+single-sequence form computes each oligo against its exact complement, while
+the paired form computes the supplied duplexes. `overhangs = true` enables
+terminal dangling-end parameters for the paired form (see [`tm`](@ref)); the
+single-sequence form rejects it with `ArgumentError`. The non-mutating wrapper
+allocates a `Vector{Float64}`; reuse a [`TmWorkspace`](@ref) with [`batch!`](@ref)
+for repeated calls. `nthreads` defaults to 1; `:half`/`:all` (or strings) select
+available workers.
+
+# Examples
+```jldoctest
+julia> tm_batch(["GGGAAACCC", "ACGTACGTACGTACGTACGT"])
+2-element Vector{Float64}:
+ 30.9
+ 60.3
+```
 
 # Throws
 - `ArgumentError`, `DimensionMismatch` for invalid sequences/condition overrides/
   overhangs alignment/input lengths; `ArgumentError` for invalid `nthreads`.
+
+# See also
+[`tm`](@ref), [`TmWorkspace`](@ref), [`batch!`](@ref)
 """
 function tm_batch(seqs::AbstractVector{<:AbstractString};
                   conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)
@@ -390,12 +426,27 @@ end
     dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{Float64}
 
 Compute `dg` for each sequence using one temporary [`FoldWorkspace`](@ref).
-Results preserve input order. `salt` has the same semantics as in [`dg`](@ref).
+Each result follows the same `dg(seq; temp, molecule, salt)` contract as the
+scalar [`dg`](@ref); results preserve input order, and invalid input fails the
+whole call. The non-mutating wrapper allocates a `Vector{Float64}`; reuse a
+[`FoldWorkspace`](@ref) with [`batch!`](@ref) for repeated calls. `nthreads`
+defaults to 1; `:half`/`:all` (or strings) select available workers.
+
+# Examples
+```jldoctest
+julia> dg_batch(["GGGAAACCC", "CCCTTTGGG"])
+2-element Vector{Float64}:
+ -1.2
+ -0.1
+```
 
 # Throws
 - `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
   RNA salt), non-string elements or `nthreads`; `DimensionMismatch` for output
   length mismatch.
+
+# See also
+[`dg`](@ref), [`FoldWorkspace`](@ref), [`batch!`](@ref)
 """
 function dg_batch(seqs::AbstractVector{<:AbstractString};
                   temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
@@ -412,12 +463,28 @@ end
     fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{FoldResult}
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
-Results preserve input order. `salt` has the same semantics as in [`fold`](@ref).
+Each element is the same [`FoldResult`](@ref) returned by scalar [`fold`](@ref)
+(use [`dot_bracket`](@ref) or [`dg`](@ref) on it to inspect the structure or
+energy); results preserve input order, and invalid input fails the whole call.
+The non-mutating wrapper allocates a `Vector{FoldResult}`; reuse a
+[`FoldWorkspace`](@ref) with [`batch!`](@ref) for repeated calls. `nthreads`
+defaults to 1; `:half`/`:all` (or strings) select available workers.
+
+# Examples
+```jldoctest
+julia> dot_bracket.(fold_batch(["GGGAAACCC", "CCCTTTGGG"]))
+2-element Vector{String}:
+ "(((...)))"
+ "(((...)))"
+```
 
 # Throws
 - `ArgumentError` for invalid sequences, `temp`, `molecule`, `salt` (including
   RNA salt), non-string elements or `nthreads`; `DimensionMismatch` for output
   length mismatch.
+
+# See also
+[`fold`](@ref), [`FoldWorkspace`](@ref), [`batch!`](@ref)
 """
 function fold_batch(seqs::AbstractVector{<:AbstractString};
                     temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)

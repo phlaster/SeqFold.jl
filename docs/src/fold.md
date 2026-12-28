@@ -136,6 +136,10 @@ fold
 dot_bracket
 dg
 ```
+
+For batch calculations, see [`fold_batch`](@ref), [`dg_batch`](@ref) and
+[`SeqFold.batch!`](@ref) with [`SeqFold.FoldWorkspace`](@ref); see also
+[Batch API](batch.md).
 ## Structural validation (ArchiveII)
 
 Methodology and baseline source of truth: [Validation and gold baseline](validation.md)

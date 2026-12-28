@@ -15,9 +15,11 @@ out_fold = Vector{SeqFold.FoldResult}(undef, length(seqs))
 SeqFold.batch!(out_fold, ws_fold, seqs; nthreads = :all)
 ```
 
-The non-mutating wrappers allocate the result container and a configured
+The non-mutating wrappers mirror the scalar [`tm`](@ref), [`dg`](@ref) and
+[`fold`](@ref) APIs and allocate the result container and a configured
 workspace internally; they return plain vectors (`Vector{Float64}` or
-`Vector{FoldResult}`). `TmWorkspace` precomputes the
+`Vector{FoldResult}`). See [Melting Temperature](tm.md) and
+[Sequence Folding](fold.md) for the scalar contracts. `TmWorkspace` precomputes the
 conditions-dependent salt/concentration terms and reuses them across the
 batch; `FoldWorkspace` caches `FoldThermoContext` LUTs and reusable scratch.
 

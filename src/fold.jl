@@ -51,7 +51,9 @@ julia> fold("CCAACCGGTTGG", temp=70).elements
 ```
 
 # See also
-[`dg`](@ref), [`dot_bracket`](@ref), [`SeqFold.FoldElement`](@ref)
+[`dg`](@ref), [`dot_bracket`](@ref), [`fold_batch`](@ref),
+[`dg_batch`](@ref), [`batch!`](@ref), [`FoldWorkspace`](@ref),
+[`SeqFold.FoldElement`](@ref)
 """
 function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::FoldResult
     v_cache, w_cache, seq_norm, n = _cache_with_sequence(seq, temp; molecule=molecule, salt=salt)
@@ -113,7 +115,8 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 ```
 
 # See also
-[`fold`](@ref)
+[`fold`](@ref), [`dg_batch`](@ref), [`fold_batch`](@ref), [`batch!`](@ref),
+[`FoldWorkspace`](@ref)
 """
 function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Float64
     v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)

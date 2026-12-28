@@ -100,6 +100,9 @@ MeltingConditions
 ```@docs
 tm
 ```
+
+For batch calculations, see [`tm_batch`](@ref) and [`SeqFold.batch!`](@ref) with
+[`SeqFold.TmWorkspace`](@ref); see also [Batch API](batch.md).
 ## Validation against experimental Tm data
 
 The full gold methodology is described in [Validation and gold baseline](validation.md);
