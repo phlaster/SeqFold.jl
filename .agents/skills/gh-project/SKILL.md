@@ -12,9 +12,10 @@ runs leave the board consistent.
 
 ## Authentication and scopes
 
-- The classic token for this repository lives in the repo-local `gh_key`
-  (gitignored; never commit it); register it with
-  `gh auth login --with-token < gh_key` when rotated. Never print the token.
+- Authentication is provided entirely by the `gh` CLI's own credential store
+  (system keyring via `gh auth login`). Do not keep token files in the
+  repository; rotate with `gh auth login` or `gh auth refresh -h github.com`
+  and never print the token.
 - Minimal classic scopes for repository + board + workflow pushes:
   `repo`, `workflow`, `project`, `read:org`.
 - `gh auth status` shows the active token/scopes. `gh project` commands need
