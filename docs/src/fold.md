@@ -62,8 +62,42 @@ sums its energies.
 An isolated base pair `(i,j)` — one where neither `(i-1,j+1)` nor `(i+1,j-1)`
 is complementary — is assigned a 1600.0 kcal/mol penalty to prune such
 unphysical pairs during the DP. This optimization applies to all sequence
-lengths. Sequences shorter than 5 nt cannot close a hairpin and return the
-placeholder `-Inf` structure.
+lengths.
+
+## MFE, ensembles, and short sequences
+
+`fold` and `dg` compute the minimum-free-energy (MFE) structure and its energy;
+they do not compute a partition function, ensemble free energy, or base-pair
+probabilities. In particular, the MFE is not `-RT log Z`, and a two-state
+estimate such as `1 / (1 + exp(-ΔG / RT))` built from an MFE is an approximation,
+not a thermal-equilibrium partition-function probability.
+
+### Short sequences and the `-Inf` sentinel
+
+- Length 0 or 1: `fold`/`dg` throw `ArgumentError` because a sequence must have at
+  least 2 nucleotides.
+- Length 2–4: a hairpin cannot close; `fold` returns a single placeholder
+  `FoldElement` with energy `-Inf` (do not interpret its pair metadata as a
+  valid structure), and `dg` returns `-Inf`. Batch functions preserve this
+  behavior for short entries; an empty input vector returns an empty result.
+- Length ≥ 5: the Zuker-style MFE dynamic programme is used. Sequences that
+  cannot form any structure in the model can still produce a placeholder
+  `-Inf` result.
+
+Downstream consumers should check `isfinite(ΔG)` before applying Boltzmann or
+two-state formulas. A non-empty sequence that cannot form a hairpin in the
+SeqFold model can be treated as having no folded population (for example,
+unfolded fraction `1.0`); empty or undefined inputs need a separate
+not-applicable sentinel.
+
+### Partition-function/ensemble API status
+
+A partition-function/pair-probability API (and derived ensemble free-energy or
+helix-fraction helpers) is not implemented in the current 1.x line. It would
+require new Z/Zb/Zm recurrences, numerically stable log-space handling, output
+contracts for pairing probabilities, and validation against experimental or
+established reference data. Existing `fold`/`dg` defaults remain MFE-only until
+such an API is designed and validated.
 
 ## Molecule selection
 

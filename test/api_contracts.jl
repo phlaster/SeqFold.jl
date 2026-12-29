@@ -23,9 +23,23 @@
         @test_throws ArgumentError dg("GCGCGCGCGCG"; molecule=:rna, salt=115)
 
         # Short-sequence folding placeholders and cache boundaries.
-        short_fold = fold("ATCG"; molecule=:dna)
-        @test length(short_fold) == 1 && short_fold[1].energy == -Inf
-        @test dg("ATCG"; molecule=:dna) == -Inf
+        for bad_short in ("", "A")
+            @test_throws ArgumentError fold(bad_short; molecule=:dna)
+            @test_throws ArgumentError dg(bad_short; molecule=:dna)
+        end
+        for short in ("AT", "ATC", "ATCG")
+            short_fold = fold(short; molecule=:dna)
+            @test short_fold isa SeqFold.FoldResult
+            @test length(short_fold.elements) == 1
+            @test short_fold.elements[1].energy == -Inf
+            @test dg(short_fold) == -Inf
+            @test dg(short; molecule=:dna) == -Inf
+        end
+        @test dg_batch(["AT", "ATC", "ATCG"]; molecule=:dna) == fill(-Inf, 3)
+        short_batch = fold_batch(["ATCG"]; molecule=:dna)
+        @test length(short_batch) == 1
+        @test length(short_batch[1].elements) == 1
+        @test short_batch[1].elements[1].energy == -Inf
         @test SeqFold.gc_content("") != SeqFold.gc_content("") # NaN
     end
 

@@ -9,14 +9,19 @@ RNA sequence. The result is a [`FoldResult`](@ref) containing the normalized
 sequence and a vector of [`SeqFold.FoldElement`](@ref) objects, one per
 structural motif (stack, hairpin, bulge, internal loop or multibranch loop).
 
+This function returns the optimal minimum-free-energy (MFE) structure only; it
+does not compute a partition function, ensemble free energy, or base-pair
+probabilities.
+
 Energy parameters are the 1 M NaCl reference values (SantaLucia & Hicks 2004
 for DNA, Turner et al. 2009 for RNA). For DNA, an opt-in monovalent salt
 correction is available through `salt` (`50`–`1100` mM); see
 [Sequence Folding](fold.md) for the model, isolated-pair optimization and salt
 details. RNA salt is rejected with `ArgumentError`.
 
-Sequences shorter than 5 nucleotides cannot form a hairpin; `fold` returns a
-single placeholder structure with energy `-Inf` and `dg` returns `-Inf`.
+Sequences must have length at least 2; length 0 or 1 throws `ArgumentError`.
+Lengths 2–4 cannot form a hairpin; `fold` returns a single placeholder structure
+with energy `-Inf` and `dg` returns `-Inf`.
 
 # Arguments
 - `seq::AbstractString`: DNA/RNA sequence
@@ -65,14 +70,16 @@ end
     dg(result::FoldResult) -> Float64
 
 Compute the minimum free energy (`ΔG`, kcal/mol⁻¹) of a single-stranded
-nucleic acid sequence at a specified temperature.
+nucleic acid sequence at a specified temperature. This returns the MFE of the
+predicted structure, not a partition-function or ensemble free energy.
 
 For sequences of at least 5 nucleotides, `dg(seq)` performs the same DP fill as
 `fold` but uses the energy-only traceback (`_traceback_energy_sum`) and does
 not materialize the full `FoldElement` list. Shorter sequences use the regular
 traceback path. `dg(result::FoldResult)` sums the energies of
-`result.elements`. The result is rounded to two decimal places. Sequences
-shorter than 5 nucleotides cannot form a hairpin and give `dg == -Inf`.
+`result.elements`. The result is rounded to two decimal places. Length 0 or 1
+throws `ArgumentError`; sequences of length 2–4 cannot form a hairpin and give
+`dg == -Inf` via the placeholder structure.
 
 # Arguments
 - `seq::AbstractString` – the nucleotide sequence to be folded;
