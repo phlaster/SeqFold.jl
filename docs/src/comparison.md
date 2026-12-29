@@ -108,9 +108,13 @@ calls (scripts:
   direct triangular indexing and encoded lookup tables.
 - Pre-filtered internal-loop candidate lists per sequence and hoisted outer-pair
   energy terms for long RNA.
-- Independent primary-source gold validation for constants, `Tm` and
-  ArchiveII structure.
+- Independent primary-source gold validation for constants, `Tm`, ArchiveII
+  structure, and ionic RNA hairpin observations (Kuznetsov et al. 2008).
 - `tm` exposes Na⁺, K⁺, Tris, Mg²⁺, dNTP and strand-concentration controls;
-  `fold`/`dg` provide opt-in DNA monovalent salt correction.
+  `fold`/`dg` provide opt-in DNA monovalent `salt` correction and opt-in
+  ionic `conditions` (`FoldingConditions`/`MeltingConditions`) with the
+  Tan & Chen (2008) Na⁺/Mg²⁺/mixed hairpin-loop correction and free-Mg²⁺
+  dNTP chelation (bulge/internal, helix Mg²⁺ and direct dNTP/Tris folding are
+  documented limitations).
 - Batch entry points (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) reuse
-  workspaces.
+  workspaces configured with `salt` or ionic `conditions`.
