@@ -65,10 +65,10 @@ interval, and the CSV contains mean/median/p90/p025/p975 values in
 
 ![Runtime comparison of SeqFold.jl and seqfold](assets/comparison_benchmark.png)
 
-SeqFold.jl 1.0.1 is faster than `seqfold` 0.10.2 for both `tm` and `fold`
+SeqFold.jl 1.1.0 is faster than `seqfold` 0.10.2 for both `tm` and `fold`
 across all measured lengths; the `fold` advantage narrows with length.
 
-| Operation | Length | SeqFold.jl 1.0.1 | `seqfold` 0.10.2 | Speedup |
+| Operation | Length | SeqFold.jl 1.1.0 | `seqfold` 0.10.2 | Speedup |
 |---|---:|---:|---:|---:|
 | `fold` | 80 nt | 0.681 ms | 2.594 ms | 3.8× |
 | `fold` | 160 nt | 6.352 ms | 13.314 ms | 2.1× |
