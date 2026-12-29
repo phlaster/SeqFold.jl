@@ -85,9 +85,13 @@ limitations.
 
 ## Types
 
-`MeltingConditions` is the immutable buffer/strand-concentration type. Access
-its fields directly (`seq1_conc`, `seq2_conc`, `Na`, `K`, `Tris`, `Mg`, `dNTPs`),
-or create a modified value with `MeltingConditions(base; Na = ...)`.
+`MeltingConditions <: AbstractIonConditions` is the immutable
+buffer/strand-concentration type. Access its fields directly (`seq1_conc`,
+`seq2_conc`, `Na`, `K`, `Tris`, `Mg`, `dNTPs`), or create a modified value with
+`MeltingConditions(base; Na = ...)`. The shared abstract interface
+`SeqFold.AbstractIonConditions` is also implemented by
+[`FoldingConditions`](@ref) for single-strand folding; see
+[Sequence Folding](fold.md).
 
 ```@docs
 MeltingConditions

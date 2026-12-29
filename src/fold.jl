@@ -1,5 +1,5 @@
 """
-    fold(seq; temp = 37.0, molecule = :auto, salt = nothing) -> FoldResult
+    fold(seq; temp = 37.0, molecule = :auto, salt = nothing, conditions = nothing) -> FoldResult
 
 Predict the minimum free energy secondary structure of a nucleic acid sequence using a
 dynamic programming algorithm based on the [Zuker and Stiegler (1981) approach](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC326673/pdf/nar00394-0137.pdf).
@@ -35,6 +35,14 @@ with energy `-Inf` and `dg` returns `-Inf`.
 - `salt`: `nothing` (default, 1 M NaCl reference, no correction) or a `Real` total
   monovalent cation concentration in mM (`50`–`1100`) for DNA. Explicit salt on
   RNA throws `ArgumentError`; unsupported values throw `ArgumentError`.
+- `conditions`: `nothing` (default) or a [`FoldingConditions`](@ref) /
+  [`MeltingConditions`](@ref) ionic specification (`Na`, `K`, `Tris`, `Mg`,
+  `dNTPs`; strand concentrations in `MeltingConditions` are ignored). Mutually
+  exclusive with `salt`. The current opt-in ionic model applies Tan & Chen
+  (2008) Na⁺/Mg²⁺/mixed corrections to hairpin loops up to loop size 18
+  (N <= 20) and free-Mg²⁺ dNTP chelation; monovalent DNA stack correction is
+  kept when supported. Bulge/internal-loop and helix Mg²⁺ corrections are not
+  yet applied.
 
 The salt correction is applied per canonical stacked base-pair step; see
 [Sequence Folding](fold.md) for the model and limitations.
@@ -60,13 +68,16 @@ julia> fold("CCAACCGGTTGG", temp=70).elements
 [`dg_batch`](@ref), [`batch!`](@ref), [`FoldWorkspace`](@ref),
 [`SeqFold.FoldElement`](@ref)
 """
-function fold(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::FoldResult
-    v_cache, w_cache, seq_norm, n = _cache_with_sequence(seq, temp; molecule=molecule, salt=salt)
+function fold(seq::AbstractString; temp::Real = 37.0,
+              molecule::Union{Symbol, AbstractString} = :auto,
+              salt = nothing, conditions = nothing)::FoldResult
+    v_cache, w_cache, seq_norm, n = _cache_with_sequence(seq, temp; molecule=molecule,
+                                                         salt=salt, conditions=conditions)
     return FoldResult(seq_norm, _traceback(1, n, v_cache, w_cache))
 end
 
 """
-    dg(seq; temp = 37.0, molecule = :auto, salt = nothing) -> Float64
+    dg(seq; temp = 37.0, molecule = :auto, salt = nothing, conditions = nothing) -> Float64
     dg(result::FoldResult) -> Float64
 
 Compute the minimum free energy (`ΔG`, kcal/mol⁻¹) of a single-stranded
@@ -92,6 +103,9 @@ throws `ArgumentError`; sequences of length 2–4 cannot form a hairpin and give
 - `salt` – `nothing` (default, reference) or total monovalent cation
   concentration in mM (`50`–`1100`) for DNA; explicit RNA salt conditions are
   not supported and throw `ArgumentError` (see [`fold`](@ref));
+- `conditions` – optional [`FoldingConditions`](@ref) / [`MeltingConditions`](@ref)
+  ionic specification, mutually exclusive with `salt` (same ionic model and
+  limitations as [`fold`](@ref));
 - `result::FoldResult` – result of [`fold`](@ref) function.
 
 # Returns
@@ -125,8 +139,11 @@ julia> dg("GCGCGCGCGCG", molecule=:dna) # T-less: :auto would use RNA tables
 [`fold`](@ref), [`dg_batch`](@ref), [`fold_batch`](@ref), [`batch!`](@ref),
 [`FoldWorkspace`](@ref)
 """
-function dg(seq::AbstractString; temp::Real = 37.0, molecule::Union{Symbol, AbstractString} = :auto, salt = nothing)::Float64
-    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt)
+function dg(seq::AbstractString; temp::Real = 37.0,
+            molecule::Union{Symbol, AbstractString} = :auto,
+            salt = nothing, conditions = nothing)::Float64
+    v_cache, w_cache = _cache(seq, temp; molecule=molecule, salt=salt,
+                              conditions=conditions)
     n = length(seq)
     if n < 5
         structs = _traceback(1, n, v_cache, w_cache)

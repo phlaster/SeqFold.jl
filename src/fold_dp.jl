@@ -53,7 +53,23 @@ function _normalize_salt(salt, is_dna::Bool)
     return s
 end
 
-function _cache_with_sequence(seq, temp; molecule=:auto, salt=nothing)
+function _normalize_folding_conditions(conditions)
+    conditions === nothing && return nothing
+    conditions isa FoldingConditions && return conditions
+    conditions isa MeltingConditions && return FoldingConditions(conditions)
+    throw(ArgumentError("conditions must be FoldingConditions, MeltingConditions, or nothing, got $conditions"))
+end
+
+function _resolve_folding_conditions(salt, conditions, is_dna::Bool)
+    if salt !== nothing && conditions !== nothing
+        throw(ArgumentError("pass either salt or conditions, not both"))
+    end
+    salt_mM = _normalize_salt(salt, is_dna)
+    cond = _normalize_folding_conditions(conditions)
+    return salt_mM, cond
+end
+
+function _cache_with_sequence(seq, temp; molecule=:auto, salt=nothing, conditions=nothing)
     if !(-50 ≤ temp ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
@@ -70,9 +86,9 @@ function _cache_with_sequence(seq, temp; molecule=:auto, salt=nothing)
     seq, n, _, is_dna = _parse_input(seq, is_dna=is_dna)
 
     emap = is_dna ? DNA_ENERGIES : RNA_ENERGIES
-    salt_mM = _normalize_salt(salt, is_dna)
+    salt_mM, cond = _resolve_folding_conditions(salt, conditions, is_dna)
 
-    ctx = _thermo_context(temp_K, emap; salt=salt_mM)
+    ctx = _thermo_context(temp_K, emap; salt=salt_mM, conditions=cond)
     sd = _seqdata(seq, ctx, FoldScratch(n))
     v_cache, w_cache = _new_caches(n)
 
@@ -81,8 +97,9 @@ function _cache_with_sequence(seq, temp; molecule=:auto, salt=nothing)
     return v_cache, w_cache, seq, n
 end
 
-function _cache(seq, temp; molecule=:auto, salt=nothing)
-    v_cache, w_cache, _, _ = _cache_with_sequence(seq, temp; molecule=molecule, salt=salt)
+function _cache(seq, temp; molecule=:auto, salt=nothing, conditions=nothing)
+    v_cache, w_cache, _, _ = _cache_with_sequence(seq, temp; molecule=molecule,
+                                                    salt=salt, conditions=conditions)
     return v_cache, w_cache
 end
 

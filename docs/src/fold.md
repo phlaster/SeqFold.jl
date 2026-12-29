@@ -99,6 +99,44 @@ contracts for pairing probabilities, and validation against experimental or
 established reference data. Existing `fold`/`dg` defaults remain MFE-only until
 such an API is designed and validated.
 
+## Ionic folding conditions
+
+`fold`, `dg`, the batch wrappers, and `FoldWorkspace` accept an optional
+`conditions` keyword for opt-in ionic folding calculations. `conditions` can be
+a [`FoldingConditions`](@ref) or a [`MeltingConditions`](@ref) (only its `Na`,
+`K`, `Tris`, `Mg`, and `dNTPs` fields are used; duplex strand concentrations are
+ignored). It is mutually exclusive with the DNA-only `salt` keyword.
+
+The current ionic folding model:
+- computes total monovalent cation concentration as `Na + K + Tris/2` and keeps
+the SantaLucia & Hicks (2004) DNA stacked-pair correction when that total lies
+in the validated 50–1100 mM range;
+- computes free Mg²⁺ from total `Mg` and `dNTPs` using the Mg–dNTP chelation
+  equilibrium already used by [`tm`](@ref) (the dNTP effect on folding is
+  therefore treated as a free-Mg²⁺ approximation extrapolated from the
+  duplex-Tm chemistry, not separately validated);
+- treats `K` and `Tris/2` as monovalent-cation equivalents in the same
+  convention as [`tm`](@ref); Tan & Chen (2008) discuss K⁺/Na⁺ similarity but
+  do not validate Tris for folding, so this is an explicit modelling
+  approximation;
+- applies the Tan & Chen (2008), *Biophys. J.* 95:738–752 (DOI
+  `10.1529/biophysj.108.131524`), empirical Na⁺/Mg²⁺/mixed correction to
+  hairpin loops relative to 1 M Na⁺ for loop sizes up to 18 nt (`N <= 20`);
+  experimental validation against Kuznetsov et al. (2008) RNA loop-4/loop-9
+  Mg²⁺ hairpins gives MAE 0.63 kcal/mol (see `test/gold/layer4_ionic/`);
+- does **not yet** apply ionic corrections to bulge/internal loops or helix
+  Mg²⁺ corrections beyond the monovalent DNA stack correction. Sequence-
+  independent bulge/internal formulas from Tan & Chen (2008) are documented
+  as future work because initial comparisons with Strom et al. (2015) and
+  O'Connell et al. (2019) showed significant underestimation of Mg²⁺
+  stabilization. Long-loop extrapolation beyond the published validation range
+  is intentionally disabled.
+
+`conditions = nothing` (default) remains the 1 M Na⁺ reference and is
+byte-identical to the pre-ionic behavior. Experimental validation data are
+being curated in `test/gold/layer4_ionic/` (initial source: Kuznetsov et al.
+2008, DOI `10.1093/nar/gkm1083`).
+
 ## Molecule selection
 
 `fold` and `dg` accept `molecule=:auto` (default), `:dna` or `:rna`.
@@ -158,6 +196,14 @@ them as read-only because mutating them changes `dg` and `dot_bracket` output.
 SeqFold.FoldResult
 SeqFold.FoldElement
 SeqFold.FoldElementKind
+```
+
+Ionic folding conditions share the abstract interface used by
+[`MeltingConditions`](@ref):
+
+```@docs
+SeqFold.AbstractIonConditions
+FoldingConditions
 ```
 
 ## Functions

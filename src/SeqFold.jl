@@ -7,13 +7,13 @@ Dependency-free nucleic-acid folding and melting-temperature calculations using
 nearest-neighbour thermodynamics (Turner 2004 for RNA, SantaLucia & Hicks 2004
 for DNA).
 
-Exported API: [`tm`](@ref), [`MeltingConditions`](@ref), [`fold`](@ref),
-[`dg`](@ref), [`dot_bracket`](@ref), [`tm_batch`](@ref),
+Exported API: [`tm`](@ref), [`MeltingConditions`](@ref), [`FoldingConditions`](@ref),
+[`fold`](@ref), [`dg`](@ref), [`dot_bracket`](@ref), [`tm_batch`](@ref),
 [`dg_batch`](@ref), [`fold_batch`](@ref).
 
-Public API: [`FoldResult`](@ref), [`FoldElement`](@ref),
-[`FoldElementKind`](@ref), [`batch!`](@ref), [`complement`](@ref),
-[`revcomp`](@ref), [`gc_content`](@ref),
+Public API: [`AbstractIonConditions`](@ref), [`FoldResult`](@ref),
+[`FoldElement`](@ref), [`FoldElementKind`](@ref), [`batch!`](@ref),
+[`complement`](@ref), [`revcomp`](@ref), [`gc_content`](@ref),
 [`AbstractBatchWorkspace`](@ref), [`TmWorkspace`](@ref),
 [`FoldWorkspace`](@ref).
 
@@ -23,11 +23,11 @@ $(isnothing(get(ENV, "CI", nothing)) ? ("\nLocal path: $(pathof(SeqFold))") : ""
 """
 SeqFold
 
-export tm, MeltingConditions
+export tm, MeltingConditions, FoldingConditions
 export dg, fold, dot_bracket
 export tm_batch, dg_batch, fold_batch
 
-public FoldElement, FoldResult, FoldElementKind
+public AbstractIonConditions, FoldElement, FoldResult, FoldElementKind
 public STACK, STACK_DE, HAIRPIN, BULGE, INTERIOR_LOOP, BIFURCATION, ISOLATED
 public batch!
 public complement, revcomp, gc_content

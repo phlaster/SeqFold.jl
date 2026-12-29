@@ -53,8 +53,8 @@ mutable struct FoldWorkspaceState
 end
 
 """
-    FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing)
-    FoldWorkspace(temp, molecule = :auto, salt = nothing)
+    FoldWorkspace(; temp = 37.0, molecule = :auto, salt = nothing, conditions = nothing)
+    FoldWorkspace(temp, molecule = :auto, salt = nothing, conditions = nothing)
 
 Reusable workspace for [`dg_batch`](@ref), [`fold_batch`](@ref) and [`batch!`](@ref)
 folding calculations. It caches `FoldThermoContext` LUTs per molecule type
@@ -63,6 +63,9 @@ folding calculations. It caches `FoldThermoContext` LUTs per molecule type
 `salt` is the same opt-in DNA monovalent salt concentration in mM accepted by
 [`fold`](@ref)/[`dg`](@ref) (`50`–`1100`, or `nothing` for the 1 M NaCl
 reference); explicit salt with `molecule = :rna` throws `ArgumentError`.
+`conditions` accepts a [`FoldingConditions`](@ref) or [`MeltingConditions`](@ref)
+ionic specification (mutually exclusive with `salt`); the same opt-in ionic
+model/limitations as [`fold`](@ref) apply.
 Configuration fields are immutable after construction; create a new workspace
 to change settings. Internal cached contexts and scratch buffers live in a
 mutable internal state object. The workspace is not thread-safe for concurrent
@@ -76,21 +79,24 @@ struct FoldWorkspace <: AbstractBatchWorkspace
     temp::Float64
     molecule::Symbol
     salt::Union{Nothing, Float64}
+    conditions::Union{Nothing, FoldingConditions}
     _state::FoldWorkspaceState
 end
 
-function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing)
+function FoldWorkspace(; temp::Real = 37.0, molecule = :auto, salt = nothing,
+                       conditions = nothing)
     t = Float64(temp)
     if !(-50 ≤ t ≤ 150)
         throw(ArgumentError("Temperature in °C is outside reasonable [-50, 150] range"))
     end
     mol = _normalize_molecule(molecule)
-    salt_mM = _normalize_salt(salt, mol !== :rna)
-    return FoldWorkspace(t, mol, salt_mM, FoldWorkspaceState(nothing, nothing, [FoldScratch(0)]))
+    salt_mM, cond = _resolve_folding_conditions(salt, conditions, mol !== :rna)
+    return FoldWorkspace(t, mol, salt_mM, cond,
+                         FoldWorkspaceState(nothing, nothing, [FoldScratch(0)]))
 end
 
-FoldWorkspace(temp::Real, molecule = :auto, salt = nothing) =
-    FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
+FoldWorkspace(temp::Real, molecule = :auto, salt = nothing, conditions = nothing) =
+    FoldWorkspace(; temp = temp, molecule = molecule, salt = salt, conditions = conditions)
 
 @inline _fold_ctx_rna(ws::FoldWorkspace) = getfield(ws._state, :_ctx_rna)
 @inline _fold_ctx_dna(ws::FoldWorkspace) = getfield(ws._state, :_ctx_dna)
@@ -142,6 +148,7 @@ function Base.show(io::IO, ws::FoldWorkspace)
     printstyled(io, "FoldWorkspace"; bold = true)
     print(io, "(temp=", ws.temp, ", molecule=:", ws.molecule)
     ws.salt !== nothing && print(io, ", salt=", ws.salt)
+    ws.conditions !== nothing && print(io, ", conditions=", ws.conditions)
     print(io, ")")
 end
 
@@ -150,6 +157,10 @@ function Base.show(io::IO, ::MIME"text/plain", ws::FoldWorkspace)
     print(io, "\n  temperature: ", ws.temp, " °C")
     print(io, "\n  molecule: :", ws.molecule)
     print(io, "\n  salt: ", ws.salt === nothing ? "nothing (1 M NaCl reference)" : string(ws.salt, " mM"))
+    if ws.conditions !== nothing
+        print(io, "\n  conditions: ")
+        show(io, ws.conditions)
+    end
     print(io, "\n  cached contexts: ", _cached_contexts_label(ws))
     print(io, "\n  scratch buffers: ", length(_fold_scratches(ws)))
 end
@@ -174,7 +185,8 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
     if is_dna
         ctx = _fold_ctx_dna(ws)
         if ctx === nothing
-            ctx = _thermo_context(ws.temp + 273.15, DNA_ENERGIES; salt=ws.salt)
+            ctx = _thermo_context(ws.temp + 273.15, DNA_ENERGIES;
+                                  salt=ws.salt, conditions=ws.conditions)
             setfield!(ws._state, :_ctx_dna, ctx)
         end
         return ctx::FoldThermoContext
@@ -183,7 +195,8 @@ function _get_context!(ws::FoldWorkspace, is_dna::Bool)
             throw(ArgumentError("salt correction is not supported for RNA folding"))
         ctx = _fold_ctx_rna(ws)
         if ctx === nothing
-            ctx = _thermo_context(ws.temp + 273.15, RNA_ENERGIES)
+            ctx = _thermo_context(ws.temp + 273.15, RNA_ENERGIES;
+                                  conditions=ws.conditions)
             setfield!(ws._state, :_ctx_rna, ctx)
         end
         return ctx::FoldThermoContext
@@ -205,7 +218,8 @@ function _prepare_workspace_threads!(ws::FoldWorkspace, nworkers::Int)
     end
     mol = ws.molecule
     mol in (:auto, :dna) && _get_context!(ws, true)
-    ws.salt === nothing && mol in (:auto, :rna) && _get_context!(ws, false)
+    (ws.salt === nothing || ws.conditions !== nothing) && mol in (:auto, :rna) &&
+        _get_context!(ws, false)
     _workspace_scratch!(ws, nworkers)
     return nothing
 end
@@ -423,12 +437,12 @@ function tm_batch(seq1s::AbstractVector{<:AbstractString},
 end
 
 """
-    dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{Float64}
+    dg_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, conditions = nothing, nthreads = 1) -> Vector{Float64}
 
 Compute `dg` for each sequence using one temporary [`FoldWorkspace`](@ref).
-Each result follows the same `dg(seq; temp, molecule, salt)` contract as the
-scalar [`dg`](@ref); results preserve input order, and invalid input fails the
-whole call. The non-mutating wrapper allocates a `Vector{Float64}`; reuse a
+Each result follows the same `dg(seq; temp, molecule, salt, conditions)` contract
+as scalar [`dg`](@ref); results preserve input order, and invalid input fails
+the whole call. The non-mutating wrapper allocates a `Vector{Float64}`; reuse a
 [`FoldWorkspace`](@ref) with [`batch!`](@ref) for repeated calls. `nthreads`
 defaults to 1; `:half`/`:all` (or strings) select available workers.
 
@@ -449,18 +463,22 @@ julia> dg_batch(["GGGAAACCC", "CCCTTTGGG"])
 [`dg`](@ref), [`FoldWorkspace`](@ref), [`batch!`](@ref)
 """
 function dg_batch(seqs::AbstractVector{<:AbstractString};
-                  temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
-    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
+                  temp::Real = 37.0, molecule = :auto, salt = nothing,
+                  conditions = nothing, nthreads = 1)
+    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt,
+                       conditions = conditions)
     out = Vector{Float64}(undef, length(seqs))
     return batch!(out, ws, seqs; nthreads = nthreads)
 end
 
-function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
-    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, nthreads = nthreads)
+function dg_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing,
+                  conditions = nothing, nthreads = 1)
+    return dg_batch(_to_seqvector(seqs); temp = temp, molecule = molecule,
+                    salt = salt, conditions = conditions, nthreads = nthreads)
 end
 
 """
-    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, nthreads = 1) -> Vector{FoldResult}
+    fold_batch(seqs; temp = 37.0, molecule = :auto, salt = nothing, conditions = nothing, nthreads = 1) -> Vector{FoldResult}
 
 Compute `fold` for each sequence using one temporary [`FoldWorkspace`](@ref).
 Each element is the same [`FoldResult`](@ref) returned by scalar [`fold`](@ref)
@@ -487,14 +505,18 @@ julia> dot_bracket.(fold_batch(["GGGAAACCC", "CCCTTTGGG"]))
 [`fold`](@ref), [`FoldWorkspace`](@ref), [`batch!`](@ref)
 """
 function fold_batch(seqs::AbstractVector{<:AbstractString};
-                    temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
-    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt)
+                    temp::Real = 37.0, molecule = :auto, salt = nothing,
+                    conditions = nothing, nthreads = 1)
+    ws = FoldWorkspace(; temp = temp, molecule = molecule, salt = salt,
+                       conditions = conditions)
     out = Vector{FoldResult}(undef, length(seqs))
     return batch!(out, ws, seqs; nthreads = nthreads)
 end
 
-function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing, nthreads = 1)
-    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule, salt = salt, nthreads = nthreads)
+function fold_batch(seqs; temp::Real = 37.0, molecule = :auto, salt = nothing,
+                    conditions = nothing, nthreads = 1)
+    return fold_batch(_to_seqvector(seqs); temp = temp, molecule = molecule,
+                      salt = salt, conditions = conditions, nthreads = nthreads)
 end
 
 function tm_batch(seqs; conditions = :pcr, overhangs::Bool = false, nthreads = 1, kwargs...)

@@ -25,17 +25,21 @@ batch; `FoldWorkspace` caches `FoldThermoContext` LUTs and reusable scratch.
 
 Batch options mirror the scalar APIs:
 
-- `FoldWorkspace(temp = ..., molecule = ..., salt = nothing)`, `dg_batch(...; salt = ...)`
-  and `fold_batch(...; salt = ...)` forward the opt-in DNA monovalent salt
-  concentration in mM (`50`–`1100`); explicit salt on RNA throws
-  `ArgumentError`.
+- `FoldWorkspace(temp = ..., molecule = ..., salt = nothing, conditions = nothing)`,
+  `dg_batch(...; salt = ..., conditions = ...)` and
+  `fold_batch(...; salt = ..., conditions = ...)` accept either the opt-in DNA
+  monovalent `salt` in mM (`50`–`1100`; explicit salt on RNA throws
+  `ArgumentError`) or `conditions` as a [`FoldingConditions`](@ref) /
+  [`MeltingConditions`](@ref) ionic specification (mutually exclusive with
+  `salt`; same hairpin-loop ionic model and limitations as [`fold`](@ref)).
 - `TmWorkspace(conditions = ..., overhangs = false)` and pair-form
   `tm_batch(seq1s, seq2s; overhangs = ...)` support terminal dangling-end
   alignment (`.` gaps) exactly like `tm(seq1, seq2; overhangs = true)`.
   Single-sequence `tm_batch(seqs; overhangs = true)` is rejected with
   `ArgumentError`.
 - `batch!` uses the options stored in the workspace; `TmWorkspace` pair calls
-  use its `overhangs` flag, and `FoldWorkspace` uses its `salt` value.
+  use its `overhangs` flag, and `FoldWorkspace` uses its `salt` or `conditions`
+  configuration.
 - `nthreads` controls parallel worker tasks: default `1`, an integer up to
   `Threads.nthreads()`, or `:half`/`:all` (strings and `Symbol`s accepted).
   Set `JULIA_NUM_THREADS` before Julia starts; results preserve input order.
@@ -59,10 +63,11 @@ workspaces; it is not a user extension point. `batch!` supports
 ## Workspace configuration
 
 Workspaces expose their configuration through immutable fields: `TmWorkspace`
-has `conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule` and
-`salt`. To change settings, construct a new workspace. Internal mutable state
-and cache fields (`TmWorkspace._cache`, `FoldWorkspace._state`) are
-implementation details and are not part of the public contract.
+has `conditions` and `overhangs`; `FoldWorkspace` has `temp`, `molecule`,
+`salt` and ionic `conditions` (`nothing` or [`FoldingConditions`](@ref)).
+To change settings, construct a new workspace. Internal mutable state and cache
+fields (`TmWorkspace._cache`, `FoldWorkspace._state`) are implementation
+details and are not part of the public contract.
 
 ## Batch functions
 

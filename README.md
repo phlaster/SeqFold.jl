@@ -49,6 +49,10 @@ dg(folded)
   with per-element free-energy decomposition.
 - DNA melting temperature (`tm`) with Na⁺, K⁺, Mg²⁺, Tris and dNTPs control,
   plus standard and custom `MeltingConditions`.
+- Opt-in ionic folding conditions (`FoldingConditions <: AbstractIonConditions`),
+  accepted via `conditions=` on `fold`, `dg` and batch APIs, with experimental
+  hairpin-loop validation and documented limits for bulge/internal, helix Mg²⁺
+  and dNTP/Tris folding.
 - Batch API (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) with reusable
   `TmWorkspace`/`FoldWorkspace` and optional parallel `nthreads` execution.
 - Sequence helpers: `complement`, `revcomp`, `gc_content` (case-insensitive

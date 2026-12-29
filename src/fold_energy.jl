@@ -260,10 +260,12 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
 
     if emap === DNA_ENERGIES
         found, d_h, d_s = _lookup_hairpin(DNA_SPECIAL_HAIRPIN_LUT, code, i, j)
-        found && return _d_g(d_h, d_s, temp)
+        found && return _d_g(d_h, d_s, temp) +
+                     _hairpin_ion_correction(seq.ctx.conditions, hairpin_len)
     elseif emap === RNA_ENERGIES
         found, d_h, d_s = _lookup_hairpin(RNA_SPECIAL_HAIRPIN_LUT, code, i, j)
-        found && return _d_g(d_h, d_s, temp)
+        found && return _d_g(d_h, d_s, temp) +
+                     _hairpin_ion_correction(seq.ctx.conditions, hairpin_len)
     end
 
     is_rna = emap === RNA_ENERGIES
@@ -340,7 +342,7 @@ function _hairpin(seq::SeqData, i, j, temp, emap)::Float64
         end
     end
 
-    return d_g
+    return d_g + _hairpin_ion_correction(seq.ctx.conditions, hairpin_len)
 end
 
 function _hairpin(seq::AbstractString, i, j, temp, emap)::Float64

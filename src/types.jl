@@ -334,6 +334,76 @@ end
 
 
 """
+    AbstractIonConditions
+
+Abstract supertype for ionic buffer/salt condition specifications used by
+[`MeltingConditions`](@ref) and [`FoldingConditions`](@ref). Concrete subtypes
+own their fields; shared helper functions operate on this interface.
+"""
+abstract type AbstractIonConditions end
+
+"""
+    FoldingConditions(; Na=0.0, K=0.0, Tris=0.0, Mg=0.0, dNTPs=0.0)
+    FoldingConditions(Na, K, Tris, Mg, dNTPs)
+
+Ionic conditions for `fold`/`dg`: concentrations are in mM. Unlike
+[`MeltingConditions`](@ref) it has no duplex strand-concentration fields,
+because folding applies to a single strand. At least one cation (`Na`, `K`,
+`Tris`, or `Mg`) must be positive.
+"""
+struct FoldingConditions <: AbstractIonConditions
+    Na::Float64
+    K::Float64
+    Tris::Float64
+    Mg::Float64
+    dNTPs::Float64
+
+    function FoldingConditions(
+        Na::Real,
+        K::Real,
+        Tris::Real,
+        Mg::Real,
+        dNTPs::Real,
+    )
+        vals = (Na, K, Tris, Mg, dNTPs)
+        if !all(isfinite, vals) || !all(>=(0.0), vals)
+            throw(DomainError(vals, "Concentrations must be finite and non-negative"))
+        end
+        if isapprox(Mg, 0.0, atol=1e-4) && isapprox(Na + K + Tris, 0.0, atol=1e-4)
+            throw(ArgumentError("No cations for folding conditions (Mg=$(Mg), Na=$(Na), K=$(K), Tris=$(Tris))"))
+        end
+        new(Float64(Na), Float64(K), Float64(Tris), Float64(Mg), Float64(dNTPs))
+    end
+end
+
+FoldingConditions(; Na=0.0, K=0.0, Tris=0.0, Mg=0.0, dNTPs=0.0) =
+    FoldingConditions(Na, K, Tris, Mg, dNTPs)
+FoldingConditions(nt::NamedTuple) =
+    FoldingConditions(nt.Na, nt.K, nt.Tris, nt.Mg, nt.dNTPs)
+
+function FoldingConditions(base::FoldingConditions; kwargs...)
+    fields = fieldnames(FoldingConditions)
+    vals = [getfield(base, f) for f in fields]
+    for (k, v) in pairs(kwargs)
+        idx = findfirst(f -> string(f) == string(k), fields)
+        isnothing(idx) && throw(ArgumentError("Unknown condition parameter: $k"))
+        vals[idx] = v
+    end
+    return FoldingConditions(vals...)
+end
+
+@inline _monovalent_mM(c::AbstractIonConditions) = c.Na + c.K + c.Tris / 2.0
+
+@inline function _free_mg_M(c::AbstractIonConditions)
+    mg = c.Mg * 1e-3
+    c.dNTPs > 0.0 || return mg
+    dntps = c.dNTPs * 1e-3
+    ka = 3e4
+    return (-(ka * dntps - ka * mg + 1.0) +
+            sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
+end
+
+"""
     MeltingConditions(seq1_conc, seq2_conc, Na, K, Tris, Mg, dNTPs)
 
 Represents buffer conditions for melting temperature calculation.
@@ -399,7 +469,7 @@ ERROR: ArgumentError: No cations for salt correction (Mg=0, Na=0, K=0, Tris=0)
 
 [`tm`](@ref)
 """
-struct MeltingConditions
+struct MeltingConditions <: AbstractIonConditions
     seq1_conc::Float64
     seq2_conc::Float64
     Na::Float64
@@ -466,6 +536,9 @@ function MeltingConditions(base::MeltingConditions; kwargs...)
 
     return MeltingConditions(vals...)
 end
+
+FoldingConditions(mc::MeltingConditions) =
+    FoldingConditions(mc.Na, mc.K, mc.Tris, mc.Mg, mc.dNTPs)
 
 const PCR_CONDITIONS = MeltingConditions(
     seq1_conc = 250.0,
@@ -566,4 +639,23 @@ function Base.show(io::IO, ::MIME"text/plain", mc::MeltingConditions)
             end
         end
     end
+end
+
+function Base.show(io::IO, fc::FoldingConditions)
+    params = String[]
+    fc.Na > 0 && push!(params, "Na=$(round(fc.Na, digits=1))mM")
+    fc.K > 0 && push!(params, "K=$(round(fc.K, digits=1))mM")
+    fc.Tris > 0 && push!(params, "Tris=$(round(fc.Tris, digits=1))mM")
+    fc.Mg > 0 && push!(params, "Mg=$(round(fc.Mg, digits=1))mM")
+    fc.dNTPs > 0 && push!(params, "dNTPs=$(round(fc.dNTPs, digits=1))mM")
+    print(io, "FoldingConditions(", join(params, ", "), ")")
+end
+
+function Base.show(io::IO, ::MIME"text/plain", fc::FoldingConditions)
+    print(io, "FoldingConditions (custom)\n")
+    print(io, "  • Na⁺: ", round(fc.Na, digits=2), " mM\n")
+    print(io, "  • K⁺: ", round(fc.K, digits=2), " mM\n")
+    print(io, "  • Tris: ", round(fc.Tris, digits=2), " mM\n")
+    print(io, "  • Mg²⁺: ", round(fc.Mg, digits=2), " mM\n")
+    print(io, "  • dNTPs: ", round(fc.dNTPs, digits=2), " mM (total)")
 end

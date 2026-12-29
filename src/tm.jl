@@ -565,17 +565,11 @@ function _calc_tm(
     )::Float64
 
     # Owczarzy et al. (2008), Biochemistry 4 7: 5336-5353
-    Mon = cond.Na + cond.K + cond.Tris / 2.0
-    mg = cond.Mg * 1e-3
+    Mon = _monovalent_mM(cond)
+    mg = _free_mg_M(cond)
     mon = Mon * 1e-3
     
     a, b, c, d, e, f, g = 3.92, -0.911, 6.26, 1.42, -48.2, 52.5, 8.31
-    
-    if cond.dNTPs > 0.0
-        dntps = cond.dNTPs * 1e-3
-        ka = 3e4
-        mg = (-(ka * dntps - ka * mg + 1.0) + sqrt((ka * dntps - ka * mg + 1.0)^2 + 4.0 * ka * mg)) / (2.0 * ka)
-    end
     
     if isapprox(mg, 0.0, atol=1e-7)
         if isapprox(mon, 0.0, atol=1e-7)

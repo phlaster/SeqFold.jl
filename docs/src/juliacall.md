@@ -9,6 +9,8 @@ call patterns:
 | `Tm` with preset | `tm("GGGGGG"; conditions=:std)` | `jl.tm("GGGGGG", conditions="std")` | `julia_call("tm", "GGGGGG", conditions="std")` |
 | Custom conditions | `MeltingConditions(:std)` | `jl.MeltingConditions("std")` | `julia_call("MeltingConditions", "std")` |
 | Fold | `fold("ACGTACGTACGT")` | `jl.fold("ACGTACGTACGT")` | `julia_call("fold", "ACGTACGTACGT")` |
+| Ionic fold conditions | `FoldingConditions(Mg=2.5)` | `jl.FoldingConditions(Mg=2.5)` | `julia_call("FoldingConditions", Mg=2.5)` |
+| Fold with conditions | `fold(seq; conditions=FoldingConditions(Mg=2.5))` | `jl.fold(seq, conditions=jl.FoldingConditions(Mg=2.5))` | `julia_call("fold", seq, conditions=julia_call("FoldingConditions", Mg=2.5))` |
 | Free energy | `dg("GCGCGCGCGCG"; molecule=:dna)` | `jl.dg("GCGCGCGCGCG", molecule="dna")` | `julia_call("dg", "GCGCGCGCGCG", molecule="dna")` |
 | Dot-bracket | `dot_bracket(fold("ACGTACGTACGT"))` | `jl.dot_bracket(jl.fold("ACGTACGTACGT"))` | `julia_call("dot_bracket", julia_call("fold", "ACGTACGTACGT"))` |
 | Batch | `tm_batch(["GGGGGG", "ACGTACGT"])` | `jl.tm_batch(["GGGGGG", "ACGTACGT"])` | `julia_call("tm_batch", c("GGGGGG", "ACGTACGT"))` |
@@ -16,7 +18,9 @@ call patterns:
 
 Enum-like keywords accept plain strings from Python/R (`molecule="dna"`,
 `conditions="pcr"`, `nthreads="all"`); `nthreads` also accepts integers, `"half"`
-and `"all"`. Batch functions accept a sequence vector/list or a single string;
+and `"all"`. For ionic folding, construct `FoldingConditions` from keyword
+arguments or pass a `MeltingConditions` value as `conditions`; `salt` and
+`conditions` are mutually exclusive. Batch functions accept a sequence vector/list or a single string;
 in R a length-1 vector arrives as a single `String` and is accepted. Set
 `JULIA_NUM_THREADS=N` before Julia starts (from Python, before importing
 `juliacall`; from R, before `julia_setup()`). Workspaces are reusable but not
@@ -59,6 +63,8 @@ jl.MeltingConditions(seq1_conc=10, seq2_conc=0, Na=0, K=0, Tris=10, Mg=0, dNTPs=
 # fold / dg / dot_bracket and molecule selection
 jl.fold("ACGTACGTACGT", molecule="dna")
 jl.dg("GCGCGCGCGCG", molecule="dna")
+jl.FoldingConditions(Mg=2.5, Tris=10)
+jl.dg("CGAUCUUCCGAUCG", molecule="rna", conditions=jl.FoldingConditions(Mg=2.5, Tris=10))
 # -1.6
 jl.dg(jl.fold("ACGTACGTACGT", molecule="dna"))
 jl.dot_bracket(jl.fold("ACACGCAGCGGGTGTGGCTGTGGTGC"))
@@ -177,6 +183,9 @@ julia_call("MeltingConditions", seq1_conc = 10, seq2_conc = 0, Na = 0,
 
 julia_call("dg", "GCGCGCGCGCG", molecule = "dna")
 # [1] -1.6
+julia_call("FoldingConditions", Mg = 2.5, Tris = 10)
+julia_call("dg", "CGAUCUUCCGAUCG", molecule = "rna",
+           conditions = julia_call("FoldingConditions", Mg = 2.5, Tris = 10))
 julia_call("dg", julia_call("fold", "ACGTACGTACGT", molecule = "dna"))
 julia_call("dot_bracket", julia_call("fold", "ACACGCAGCGGGTGTGGCTGTGGTGC"))
 ```

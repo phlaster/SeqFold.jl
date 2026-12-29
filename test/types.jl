@@ -69,6 +69,28 @@
         @test_throws ArgumentError MeltingConditions(10.0, 10.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     end
 
+    @testset "Ion condition types" begin
+        fc = FoldingConditions(Na=50, Mg=1.5, dNTPs=0.8)
+        mc = MeltingConditions(:pcr)
+        @test mc isa SeqFold.AbstractIonConditions
+        @test fc isa SeqFold.AbstractIonConditions
+        @test FoldingConditions(Na=50) == FoldingConditions(50, 0, 0, 0, 0)
+        @test FoldingConditions((; Na=50, K=0, Tris=0, Mg=0, dNTPs=0)) == FoldingConditions(50, 0, 0, 0, 0)
+        @test FoldingConditions(fc; Mg=2.0) == FoldingConditions(50, 0, 0, 2.0, 0.8)
+        @test FoldingConditions(mc) == FoldingConditions(0, 50, 2, 1.5, 0.8)
+        @test SeqFold._monovalent_mM(fc) == 50.0
+        @test SeqFold._monovalent_mM(mc) == 51.0
+        @test SeqFold._free_mg_M(FoldingConditions(Mg=1.5)) ≈ 1.5e-3
+        @test SeqFold._free_mg_M(FoldingConditions(Mg=1.5, dNTPs=0.8)) > 0.0
+        @test SeqFold._free_mg_M(FoldingConditions(Mg=1.5, dNTPs=0.8)) < 1.5e-3
+        @test_throws ArgumentError FoldingConditions(Na=0, K=0, Tris=0, Mg=0, dNTPs=0)
+        @test_throws DomainError FoldingConditions(Na=-1, Mg=1)
+        @test_throws DomainError FoldingConditions(Na=Inf)
+        @test_throws ArgumentError FoldingConditions(fc; bogus=1)
+        @test sprint(show, FoldingConditions(Na=50, Mg=1.5)) == "FoldingConditions(Na=50.0mM, Mg=1.5mM)"
+        @test startswith(sprint(show, "text/plain", FoldingConditions(K=50)), "FoldingConditions (custom)")
+    end
+
     @testset "MeltingConditions show" begin
         # Compact show
         @test sprint(show, SeqFold.PCR_CONDITIONS) == "MeltingConditions(:pcr)"
