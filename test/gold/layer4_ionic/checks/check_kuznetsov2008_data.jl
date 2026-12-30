@@ -19,13 +19,13 @@ end
 
 @testset "Kuznetsov 2008 RNA Mg hairpin data" begin
     header, rows = _read_kuznetsov_rows()
-    @test header[1:5] == ["name", "sequence", "molecule", "loop_size_nt", "Na_mM"]
+    @test header[1:5] == ["name", "sequence", "molecule", "loop_size_nt", "modified_nucleotide"]
     @test length(rows) == 4
-    for (name, loop_size, expected_seq) in (
-        ("RNA_Mg_loop4", 4, "CGAUCUUCCGAUCG"),
-        ("RNA_Mg_loop9", 9, "CGAUCUUUUUUUCCGAUCG"),
-        ("RNA_Mg_loop19", 19, "CGAUCUUUUUUUUUUUUUUUUUCCGAUCG"),
-        ("RNA_Mg_loop34", 34, "CGAUCUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUCCGAUCG"),
+    for (name, loop_size, expected_seq, expected_pos) in (
+        ("RNA_Mg_loop4", 4, "CGAUCUUCCGAUCG", 11),
+        ("RNA_Mg_loop9", 9, "CGAUCUUUUUUUCCGAUCG", 16),
+        ("RNA_Mg_loop19", 19, "CGAUCUUUUUUUUUUUUUUUUUCCGAUCG", 26),
+        ("RNA_Mg_loop34", 34, "CGAUCUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUCCGAUCG", 41),
     )
         fields = rows[name]
         row = Dict(zip(header, fields))
@@ -33,10 +33,17 @@ end
         @test parse(Int, row["loop_size_nt"]) == loop_size
         @test row["sequence"] == expected_seq
         @test length(row["sequence"]) == length(expected_seq)
+        # The paper reports 2AP substituted at stem A* (Figure 1); the TSV
+        # keeps the canonical A sequence and records the modified position.
+        @test row["modified_nucleotide"] == "2AP"
+        @test parse(Int, row["modified_position_1based"]) == expected_pos
+        @test row["sequence"][expected_pos] == 'A'
         @test parse(Float64, row["Mg_mM"]) == 2.5
         @test parse(Float64, row["Tris_mM"]) == 10.0
         @test parse(Float64, row["Tm_C"]) > 0.0
+        @test parse(Float64, row["Tm_uncertainty_C"]) == 1.0
         @test parse(Float64, row["deltaH_vH_kcal_mol"]) < 0.0
+        @test parse(Float64, row["deltaH_uncertainty_kcal_mol"]) == 5.0
         @test row["doi"] == "10.1093/nar/gkm1083"
     end
 end
@@ -54,9 +61,11 @@ end
     header, rows = _read_kuznetsov_rows()
     T37 = 37.0 + 273.15
     errors = Float64[]
+    by_loop = Dict{Int, Tuple{Float64, Float64}}()
     for fields in values(rows)
         row = Dict(zip(header, fields))
-        parse(Int, row["loop_size_nt"]) <= 18 || continue
+        loop_size = parse(Int, row["loop_size_nt"])
+        loop_size <= 18 || continue
         tm_K = parse(Float64, row["Tm_C"]) + 273.15
         dh = parse(Float64, row["deltaH_vH_kcal_mol"])
         expected = dh * (1.0 - T37 / tm_K)
@@ -69,13 +78,24 @@ end
         )
         predicted = dg(row["sequence"]; temp = 37.0, molecule = :rna, conditions = cond)
         push!(errors, predicted - expected)
+        by_loop[loop_size] = (expected, predicted)
     end
     @test length(errors) == 2 # loop sizes 4 and 9 nt are within model range
+    # Absolute ΔG check is a composite check: it includes the loop correction,
+    # the not-yet-modeled stem Mg2+ contribution, and the 2AP modification in
+    # the experimental stem. Keep it as a loose sanity gate.
     @test maximum(abs, errors) <= 1.5
     @test sum(abs, errors) / length(errors) <= 1.2
     mae = sum(abs, errors) / length(errors)
-    if mae <= 1.2
+    # Loop9 and loop4 share the same stem and 2AP modification, so ΔΔG isolates
+    # the loop-size dependence of the experimental vs predicted stability.
+    ddg_expected = by_loop[9][1] - by_loop[4][1]
+    ddg_predicted = by_loop[9][2] - by_loop[4][2]
+    ddg_error = ddg_predicted - ddg_expected
+    @test abs(ddg_error) <= 1.0
+    if mae <= 1.2 && abs(ddg_error) <= 1.0
         println("Kuznetsov 2008 RNA Mg hairpin validation: n=$(length(errors)), " *
-                "MAE=$(round(mae, digits=2)) kcal/mol")
+                "MAE=$(round(mae, digits=2)) kcal/mol, " *
+                "ΔΔG(loop9-loop4) error=$(round(ddg_error, digits=2)) kcal/mol")
     end
 end

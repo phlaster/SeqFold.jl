@@ -1,8 +1,8 @@
 # Source: Kuznetsov et al. (2008), Nucleic Acids Res 36:1098-1112, DOI 10.1093/nar/gkm1083, Table 1 (RNA, 2.5 mM MgCl2)
 # Conditions: 10 mM Tris-HCl pH 7.5, 2.5 mM MgCl2; RNA hairpins 5'-rCGAUCUU(U_j)CCGAUCG-3', j=0,5,15,30
 # Columns are raw table values transcribed from the primary source; deltaH is negative as printed.
-name	sequence	molecule	loop_size_nt	Na_mM	K_mM	Tris_mM	Mg_mM	dNTPs_mM	Tm_C	deltaH_vH_kcal_mol	buffer	source_table	doi
-RNA_Mg_loop4	CGAUCUUCCGAUCG	RNA	4	0	0	10	2.5	0	58.3	-56.2	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
-RNA_Mg_loop9	CGAUCUUUUUUUCCGAUCG	RNA	9	0	0	10	2.5	0	55.0	-42.6	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
-RNA_Mg_loop19	CGAUCUUUUUUUUUUUUUUUUUCCGAUCG	RNA	19	0	0	10	2.5	0	41.3	-39.6	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
-RNA_Mg_loop34	CGAUCUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUCCGAUCG	RNA	34	0	0	10	2.5	0	36.2	-45.8	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
+name	sequence	molecule	loop_size_nt	modified_nucleotide	modified_position_1based	Na_mM	K_mM	Tris_mM	Mg_mM	dNTPs_mM	Tm_C	Tm_uncertainty_C	deltaH_vH_kcal_mol	deltaH_uncertainty_kcal_mol	buffer	source_table	doi
+RNA_Mg_loop4	CGAUCUUCCGAUCG	RNA	4	2AP	11	0	0	10	2.5	0	58.3	1.0	-56.2	5.0	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
+RNA_Mg_loop9	CGAUCUUUUUUUCCGAUCG	RNA	9	2AP	16	0	0	10	2.5	0	55.0	1.0	-42.6	5.0	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
+RNA_Mg_loop19	CGAUCUUUUUUUUUUUUUUUUUCCGAUCG	RNA	19	2AP	26	0	0	10	2.5	0	41.3	1.0	-39.6	5.0	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083
+RNA_Mg_loop34	CGAUCUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUUCCGAUCG	RNA	34	2AP	41	0	0	10	2.5	0	36.2	1.0	-45.8	5.0	10 mM Tris-HCl pH 7.5 + 2.5 mM MgCl2	Table 1	10.1093/nar/gkm1083

@@ -123,7 +123,21 @@ in the validated 50–1100 mM range;
   `10.1529/biophysj.108.131524`), empirical Na⁺/Mg²⁺/mixed correction to
   hairpin loops relative to 1 M Na⁺ for loop sizes up to 18 nt (`N <= 20`);
   experimental validation against Kuznetsov et al. (2008) RNA loop-4/loop-9
-  Mg²⁺ hairpins gives MAE 0.63 kcal/mol (see `test/gold/layer4_ionic/`);
+  Mg²⁺ hairpins gives MAE 0.63 kcal/mol and a loop-size ΔΔG(loop9−loop4)
+  error of 0.67 kcal/mol (see `test/gold/layer4_ionic/`); those experimental
+  hairpins use a stem 2-aminopurine substitution and the absolute ΔG check is
+  therefore a composite sanity check, while the ΔΔG check isolates the
+  loop-size dependence;
+- uses the Tan & Chen (2008) empirical relation over its published ranges
+  `[Na⁺] = 0.001–1 M` (1–1000 mM total monovalent cation equivalent) and
+  `[Mg²⁺] = 0.0001–0.1 M` (0.1–100 mM free Mg²⁺). `FoldingConditions` validates
+  finite, non-negative concentrations and at least one cation, but does not
+  enforce these empirical ranges; values outside them are extrapolation and
+  should not be treated as validated;
+- is parameterized at 37 °C (310.15 K) and currently applies the Tan & Chen
+  hairpin term as a temperature-independent ΔG offset relative to the 1 M Na⁺
+  reference. `fold`/`dg` may accept other temperatures, but the ionic loop
+  term is not a temperature-dependent enthalpy/entropy model outside 37 °C;
 - does **not yet** apply ionic corrections to bulge/internal loops or helix
   Mg²⁺ corrections beyond the monovalent DNA stack correction. Sequence-
   independent bulge/internal formulas from Tan & Chen (2008) are documented
