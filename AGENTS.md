@@ -123,7 +123,10 @@ change before writing code.
 
 The roadmap is tracked on the SeqFold.jl GitHub Project; follow
 `.agents/skills/gh-project/SKILL.md` for authentication, read/write commands and
-Status hygiene. Keep items and their statuses aligned with actual work.
+Status hygiene. Keep items and their statuses aligned with actual work: move a
+card to `In Progress` immediately when work on it starts, and move it to `Done`
+only after the merge and verification gates pass (and close the issue when the
+work is complete).
 
 ## Release and branches
 
