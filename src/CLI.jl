@@ -219,8 +219,8 @@ end
 
 function _print_tm_single(out::IO, fmt::String, seq::String, value::Float64)
     if fmt == "tsv"
-        println(out, "id\tsequence\ttm_c")
-        println(out, seq, '\t', seq, '\t', value)
+        println(out, "sequence\ttm_c")
+        println(out, seq, '\t', value)
     else
         println(out, "Tm = ", value, " °C")
     end
@@ -254,8 +254,8 @@ end
 
 function _print_dg_single(out::IO, fmt::String, seq::String, value::Float64)
     if fmt == "tsv"
-        println(out, "id\tsequence\tdg_kcal_mol")
-        println(out, seq, '\t', seq, '\t', value)
+        println(out, "sequence\tdg_kcal_mol")
+        println(out, seq, '\t', value)
     else
         println(out, "dG = ", value, " kcal/mol")
     end
@@ -279,9 +279,8 @@ end
 
 function _print_fold_single(out::IO, fmt::String, result::FoldResult)
     if fmt == "tsv"
-        println(out, "id\tsequence\tdg_kcal_mol\tdot_bracket")
-        println(out, result.sequence, '\t', result.sequence, '\t', dg(result),
-                '\t', dot_bracket(result))
+        println(out, "sequence\tdg_kcal_mol\tdot_bracket")
+        println(out, result.sequence, '\t', dg(result), '\t', dot_bracket(result))
     elseif fmt == "dot-bracket"
         println(out, dot_bracket(result))
     else

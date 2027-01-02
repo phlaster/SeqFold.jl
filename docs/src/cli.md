@@ -46,8 +46,8 @@ seqfold-jl fold --fasta FILE|- [options]
 `SEQUENCE` and pair arguments are literal nucleotide strings. Use
 `--fasta FILE` for a FASTA file, or `--fasta -` to read FASTA from standard
 input; `-` is not accepted as a positional sequence argument. FASTA record
-names come from the first whitespace-delimited token after `>`. Literal input
-uses the normalized sequence as its `id` in TSV output.
+names come from the first whitespace-delimited token after `>` and appear as
+`id` in FASTA-batch TSV output; literal TSV output has no `id` column.
 
 ### `tm`
 
@@ -122,10 +122,13 @@ messages are written to `stdout`.
 
 TSV schemas:
 
-- `tm` single/batch: `id`, `sequence`, `tm_c`;
+- `tm` literal single: `sequence`, `tm_c`;
+- `tm` FASTA batch: `id`, `sequence`, `tm_c` (`id` is the FASTA header's first token);
 - `tm` duplex pair: `seq1`, `seq2`, `tm_c`;
-- `dg`: `id`, `sequence`, `dg_kcal_mol`;
-- `fold`: `id`, `sequence`, `dg_kcal_mol`, `dot_bracket`.
+- `dg` literal single: `sequence`, `dg_kcal_mol`;
+- `dg` FASTA batch: `id`, `sequence`, `dg_kcal_mol`;
+- `fold` literal single: `sequence`, `dg_kcal_mol`, `dot_bracket`;
+- `fold` FASTA batch: `id`, `sequence`, `dg_kcal_mol`, `dot_bracket`.
 
 Exit codes: `0` success, `1` input/data/computation error, `2` command-line
 usage error. Expected errors do not print Julia stack traces.

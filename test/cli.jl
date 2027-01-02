@@ -57,8 +57,8 @@ using SeqFold
         code, out, err = capture(["tm", "GGGGGG", "--format", "tsv"])
         @test code == 0
         @test err == ""
-        @test occursin("id\tsequence\ttm_c", out)
-        @test occursin("GGGGGG\tGGGGGG\t$(expected)", out)
+        @test occursin("sequence\ttm_c", out)
+        @test occursin("GGGGGG\t$(expected)", out)
 
         expected_std = tm("GGGGGG"; conditions = :std)
         code, out, err = capture(["tm", "GGGGGG", "--conditions", "std"])
@@ -234,8 +234,8 @@ using SeqFold
         code, out, err = capture(["dg", seq, "--format", "tsv"])
         @test code == 0
         @test err == ""
-        @test occursin("id\tsequence\tdg_kcal_mol", out)
-        @test occursin("$(seq)\t$(seq)\t$(expected)", out)
+        @test occursin("sequence\tdg_kcal_mol", out)
+        @test occursin("$(seq)\t$(expected)", out)
 
         seq_gc = "GCGCGCGCGCG"
         expected_temp = dg(seq_gc; temp = 20.0)
@@ -323,8 +323,8 @@ using SeqFold
         code, out, err = capture(["fold", seq, "--format", "tsv"])
         @test code == 0
         @test err == ""
-        @test occursin("id\tsequence\tdg_kcal_mol\tdot_bracket", out)
-        @test occursin("$seq\t$seq\t$expected_dg\t$expected_dot", out)
+        @test occursin("sequence\tdg_kcal_mol\tdot_bracket", out)
+        @test occursin("$seq\t$expected_dg\t$expected_dot", out)
 
         fasta = ">a\nGGGAAACCC\n>b\nCCCTTTGGG\n"
         results = fold_batch(["GGGAAACCC", "CCCTTTGGG"])
@@ -370,7 +370,7 @@ using SeqFold
         @test occursin(string(pkgversion(SeqFold)), output)
 
         output = read(cli_cmd(["tm", "GGGGGG", "--format", "tsv"]), String)
-        @test occursin("id\tsequence\ttm_c", output)
-        @test occursin("GGGGGG\tGGGGGG\t12.3", output)
+        @test occursin("sequence\ttm_c", output)
+        @test occursin("GGGGGG\t12.3", output)
     end
 end
