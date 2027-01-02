@@ -32,4 +32,10 @@ include("batch.jl")
 include("utils.jl")
 include("api_contracts.jl")
 include("ionic_conditions.jl")
-include("cli.jl")
+if VERSION >= v"1.12"
+    include("cli.jl")
+else
+    @testset "CLI requires Julia 1.12+" begin
+        @test !isdefined(SeqFold, :CLI)
+    end
+end

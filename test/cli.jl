@@ -362,14 +362,8 @@ using SeqFold
     @testset "subprocess entry point" begin
         project = pkgdir(SeqFold)
         function cli_cmd(args::Vector{String})
-            return if VERSION >= v"1.12"
-                Cmd([Base.julia_cmd().exec..., "--startup-file=no", "--project=$(project)",
-                     "-m", "SeqFold.CLI", args...])
-            else
-                Cmd([Base.julia_cmd().exec..., "--startup-file=no", "--project=$(project)",
-                     "-e", "using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))", "--",
-                     args...])
-            end
+            return Cmd([Base.julia_cmd().exec..., "--startup-file=no", "--project=$(project)",
+                        "-m", "SeqFold.CLI", args...])
         end
         output = read(cli_cmd(["--version"]), String)
         @test startswith(strip(output), "seqfold-jl ")

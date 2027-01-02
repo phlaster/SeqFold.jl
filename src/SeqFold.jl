@@ -46,6 +46,9 @@ include("fold_energy.jl")
 include("fold_dp.jl")
 include("fold.jl")
 include("batch.jl")
-include("CLI.jl")
+# The seqfold-jl CLI and Pkg.Apps entry point require Julia 1.12+ (`-m`).
+if VERSION >= v"1.12"
+    include("CLI.jl")
+end
 
 end

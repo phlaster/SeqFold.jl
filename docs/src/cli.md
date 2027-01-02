@@ -4,22 +4,13 @@ SeqFold.jl provides a dependency-free `seqfold-jl` command-line interface in
 the `SeqFold.CLI` submodule. It calls the public `tm`, `dg`, `fold` and batch
 APIs; the library API is unchanged.
 
+**The CLI requires Julia 1.12+**. Julia 1.11 remains supported for the Julia
+library API only; `SeqFold.CLI` is not loaded there and the `-m` launcher does
+not exist.
+
 ## Running
 
-On Julia 1.11, run the CLI through the package entry point:
-
-```bash
-julia --startup-file=no --project=/path/to/SeqFold.jl \
-    -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- --help
-julia --startup-file=no --project=/path/to/SeqFold.jl \
-    -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- tm GGGGGG
-julia --startup-file=no --project=/path/to/SeqFold.jl \
-    -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- dg GGGAAATCC
-julia --startup-file=no --project=/path/to/SeqFold.jl \
-    -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- fold GGGAAACCC --format dot-bracket
-```
-
-On Julia 1.12+, `-m` can launch the CLI module directly:
+On Julia 1.12+, launch the CLI module directly:
 
 ```bash
 julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI --help
@@ -28,8 +19,8 @@ julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI dg GGGAAATC
 julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI fold GGGAAACCC --format dot-bracket
 ```
 
-On Julia 1.12+, the package also declares the app `seqfold-jl` in
-`Project.toml` (`[apps]`). It can be installed with `Pkg.Apps`:
+The package also declares the app `seqfold-jl` in `Project.toml` (`[apps]`).
+It can be installed with `Pkg.Apps` (Julia 1.12+):
 
 ```julia
 using Pkg
