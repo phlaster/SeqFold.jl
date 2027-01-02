@@ -1,7 +1,7 @@
 name = "SeqFold"
 uuid = "b3b2a78d-ef5a-44e0-bc1e-af93888afa44"
 authors = ["phlaster <phlaster@users.noreply.github.com>"]
-version = "1.1.0"
+version = "1.2.0"
 
 [compat]
 julia = "^1.11"
