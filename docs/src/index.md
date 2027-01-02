@@ -23,6 +23,7 @@ depend on it.
 - [Sequence Folding](fold.md) — Zuker-style folding, dot-bracket output and
   ArchiveII structural validation.
 - [Batch API](batch.md) — reusable workspaces and in-place batch entry points.
+- [Command-line interface](cli.md) — `seqfold-jl tm|dg|fold` CLI, FASTA/stdin batch input and output formats.
 - [Utility functions](utils.md) — sequence utilities and public helpers.
 - [Validation and gold baseline](validation.md) — independent primary-source
   gold data, Layer 1 constants and methodology.
@@ -35,8 +36,9 @@ depend on it.
 ## Scope and limitations
 
 `SeqFold.jl` covers DNA melting temperature (`tm`, batch/workspace APIs) and
-DNA/RNA secondary-structure folding (`fold`, `dg`, batch/workspace APIs).
-RNA/RNA and DNA/RNA hybrid `Tm` are outside the current scope.
+DNA/RNA secondary-structure folding (`fold`, `dg`, batch/workspace APIs), with
+an optional dependency-free `seqfold-jl` CLI. RNA/RNA and DNA/RNA hybrid `Tm`
+are outside the current scope.
 
 Folding uses NNDB Turner 2004 RNA parameters (special hairpins, helix-end and
 loop penalties, internal-loop tables, multibranch initiation and 1.75 RT

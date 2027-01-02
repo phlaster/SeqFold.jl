@@ -46,5 +46,6 @@ include("fold_energy.jl")
 include("fold_dp.jl")
 include("fold.jl")
 include("batch.jl")
+include("CLI.jl")
 
 end

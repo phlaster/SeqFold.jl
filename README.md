@@ -43,6 +43,23 @@ dg(folded)
 # -2.9
 ```
 
+## Command-line interface
+
+SeqFold.jl includes a dependency-free `seqfold-jl` CLI with separate `tm`, `dg`
+and `fold` commands. On Julia 1.11, run it via the package entry point:
+
+```bash
+julia --startup-file=no --project=. -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- tm GGGGGG
+julia --startup-file=no --project=. -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- dg GGGAAATCC
+julia --startup-file=no --project=. -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- fold GGGAAACCC --format dot-bracket
+julia --startup-file=no --project=. -e 'using SeqFold; exit(SeqFold.CLI.run_cli(ARGS))' -- tm --fasta primers.fa --format tsv
+```
+
+On Julia 1.12+, use `julia --project=. -m SeqFold.CLI ...` or the declared
+`seqfold-jl` `Pkg.Apps` app.
+See [Command-line interface](https://phlaster.github.io/SeqFold.jl/stable/cli/)
+for options, output formats and exit codes.
+
 ## Features
 
 - Secondary-structure folding for DNA and RNA (`fold`, `dot_bracket`, `dg`),
@@ -55,6 +72,8 @@ dg(folded)
   and dNTP/Tris folding.
 - Batch API (`tm_batch`, `dg_batch`, `fold_batch`, `batch!`) with reusable
   `TmWorkspace`/`FoldWorkspace` and optional parallel `nthreads` execution.
+- Dependency-free `seqfold-jl` CLI (`tm`, `dg`, `fold`), FASTA/stdin batch
+  input and text/TSV/dot-bracket output.
 - Sequence helpers: `complement`, `revcomp`, `gc_content` (case-insensitive
   inputs; `complement`/`revcomp` return uppercase).
 - `molecule = :auto` treats `T` as DNA, `U` as RNA, and `A/C/G`-only sequences
@@ -71,6 +90,7 @@ dg(folded)
 - [Melting temperature calculation](https://phlaster.github.io/SeqFold.jl/stable/tm/)
 - [Sequence folding](https://phlaster.github.io/SeqFold.jl/stable/fold/)
 - [Batch API](https://phlaster.github.io/SeqFold.jl/stable/batch/)
+- [Command-line interface](https://phlaster.github.io/SeqFold.jl/stable/cli/)
 - [Utility functions](https://phlaster.github.io/SeqFold.jl/stable/utils/)
 - [Validation and gold baseline](https://phlaster.github.io/SeqFold.jl/stable/validation/)
 - [Comparison with `seqfold`](https://phlaster.github.io/SeqFold.jl/stable/comparison/)
