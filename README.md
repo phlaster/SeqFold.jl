@@ -47,18 +47,26 @@ dg(folded)
 
 SeqFold.jl includes a dependency-free `seqfold-jl` CLI with separate `tm`, `dg`
 and `fold` commands. The CLI requires Julia 1.12+ (the library itself still
-supports Julia 1.11):
+supports Julia 1.11). Install the app from the Julia registry:
 
-```bash
-julia --startup-file=no --project=. -m SeqFold.CLI tm GGGGGG
-julia --startup-file=no --project=. -m SeqFold.CLI dg GGGAAATCC
-julia --startup-file=no --project=. -m SeqFold.CLI fold GGGAAACCC --format dot-bracket
-julia --startup-file=no --project=. -m SeqFold.CLI tm --fasta primers.fa --format tsv
+```julia
+using Pkg
+Pkg.Apps.add("SeqFold")
 ```
 
-On Julia 1.12+, the package also declares `seqfold-jl` as a `Pkg.Apps` app.
+Add `~/.julia/bin` to `PATH`, then run:
+
+```bash
+seqfold-jl tm GGGGGG
+seqfold-jl dg GGGAAATCC
+seqfold-jl fold GGGAAACCC --format dot-bracket
+seqfold-jl tm --fasta primers.fa --format tsv
+```
+
+From a local checkout without the app installation, Julia 1.12+ can instead
+launch the module directly with `julia --project=. -m SeqFold.CLI ...`.
 See [Command-line interface](https://phlaster.github.io/SeqFold.jl/stable/cli/)
-for options, output formats and exit codes.
+for options, conditions, output formats and exit codes.
 
 ## Features
 

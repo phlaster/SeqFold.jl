@@ -8,27 +8,28 @@ APIs; the library API is unchanged.
 library API only; `SeqFold.CLI` is not loaded there and the `-m` launcher does
 not exist.
 
-## Running
+## Installation
 
-On Julia 1.12+, launch the CLI module directly:
-
-```bash
-julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI --help
-julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI tm GGGGGG
-julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI dg GGGAAATCC
-julia --startup-file=no --project=/path/to/SeqFold.jl -m SeqFold.CLI fold GGGAAACCC --format dot-bracket
-```
-
-The package also declares the app `seqfold-jl` in `Project.toml` (`[apps]`).
-It can be installed with `Pkg.Apps` (Julia 1.12+):
+Install the `seqfold-jl` app from the Julia registry on Julia 1.12+:
 
 ```julia
 using Pkg
-Pkg.Apps.develop("SeqFold") # development checkout, or Pkg.Apps.add("SeqFold")
+Pkg.Apps.add("SeqFold")
 ```
 
-Make sure `~/.julia/bin` is on `PATH` to call `seqfold-jl` directly. The
-minimum supported Julia version remains 1.11.
+The app is declared in `Project.toml` (`[apps] seqfold-jl = { submodule = "CLI" }`).
+Make sure `~/.julia/bin` is on `PATH`, then verify:
+
+```bash
+seqfold-jl --version
+seqfold-jl --help
+```
+
+For a local checkout without installing the app, Julia 1.12+ can launch the
+module directly with `julia --project=/path/to/SeqFold.jl -m SeqFold.CLI ...`;
+this is a development/checkout invocation, not required for end users.
+
+The package minimum supported Julia version remains 1.11 for the library API.
 
 ## Commands
 
@@ -63,6 +64,21 @@ Options: `--conditions pcr|std` (default `pcr`), `--seq1-conc` and
 `--overhangs` (duplex pair only), `--format text|tsv`, and
 `--threads N|half|all` for FASTA batches.
 
+`tm` preset defaults (any individual flag overrides the selected preset):
+
+| parameter | `--conditions pcr` | `--conditions std` | flag | unit |
+|---|---:|---:|---|---|
+| `seq1_conc` | 250 | 25 | `--seq1-conc` | nM |
+| `seq2_conc` | 0 | 25 | `--seq2-conc` | nM |
+| Na⁺ | 0 | 50 | `--na` | mM |
+| K⁺ | 50 | 0 | `--k` | mM |
+| Tris | 2 | 0 | `--tris` | mM |
+| Mg²⁺ | 1.5 | 0 | `--mg` | mM |
+| dNTPs | 0.8 | 0 | `--dntps` | mM total |
+
+`--overhangs` is accepted only with the duplex-pair form (`tm TOP BOTTOM`)
+and is rejected for single sequences and `--fasta` batches.
+
 ### `dg` and `fold`
 
 ```bash
@@ -82,6 +98,21 @@ in mM (`50–1100`), ionic `--na`, `--k`, `--tris`, `--mg`, `--dntps` in mM
 `--threads N|half|all` for FASTA batches. `dg` supports `--format text|tsv`
 and prints the minimum free energy; `fold` supports
 `--format text|tsv|dot-bracket` and also prints the predicted structure.
+
+`dg`/`fold` condition details:
+
+| option | default | meaning |
+|---|---|---|
+| `--temp` | `37` | temperature in °C, valid range `[-50, 150]` |
+| `--molecule` | `auto` | `auto` uses DNA when `T` is present, RNA when `U` is present, and RNA for A/C/G-only sequences; use `dna` explicitly for T-less DNA |
+| `--salt` | unset (1 M NaCl reference) | DNA-only monovalent salt correction in mM, valid range `50–1100`; explicit salt with `rna` is rejected |
+| `--na`, `--k`, `--tris`, `--mg`, `--dntps` | all `0` unless given | opt-in `FoldingConditions` ionic values in mM; `dNTPs` is the **total** dNTP concentration. If any ionic flag is supplied, unspecified fields are 0 and at least one cation must be positive |
+| `--fasta FILE|-` | unset | batch input; results use `tm_batch`/`dg_batch`/`fold_batch` and preserve FASTA order |
+| `--threads N\|half\|all` | `1` | batch worker count; accepted for `--fasta` batches (validated on single runs too) |
+
+`--salt` and the individual ionic flags are mutually exclusive; when neither
+is given, folding uses the 1 M NaCl reference parameters. There is no
+`--conditions pcr|std` preset for `dg`/`fold`; those presets belong to `tm`.
 
 ## Output and exit codes
 
