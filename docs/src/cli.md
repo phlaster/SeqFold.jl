@@ -107,8 +107,8 @@ and prints the minimum free energy; `fold` supports
 | `--molecule` | `auto` | `auto` uses DNA when `T` is present, RNA when `U` is present, and RNA for A/C/G-only sequences; use `dna` explicitly for T-less DNA |
 | `--salt` | unset (1 M NaCl reference) | DNA-only monovalent salt correction in mM, valid range `50–1100`; explicit salt with `rna` is rejected |
 | `--na`, `--k`, `--tris`, `--mg`, `--dntps` | all `0` unless given | opt-in `FoldingConditions` ionic values in mM; `dNTPs` is the **total** dNTP concentration. If any ionic flag is supplied, unspecified fields are 0 and at least one cation must be positive |
-| `--fasta FILE|-` | unset | batch input; results use `tm_batch`/`dg_batch`/`fold_batch` and preserve FASTA order |
-| `--threads N\|half\|all` | `1` | batch worker count; accepted for `--fasta` batches (validated on single runs too) |
+| `--fasta FILE` / `--fasta -` | unset | batch input; results use `tm_batch`/`dg_batch`/`fold_batch` and preserve FASTA order |
+| `--threads` (`N`, `half`, or `all`) | `1` | batch worker count; accepted for `--fasta` batches (validated on single runs too) |
 
 `--salt` and the individual ionic flags are mutually exclusive; when neither
 is given, folding uses the 1 M NaCl reference parameters. There is no
