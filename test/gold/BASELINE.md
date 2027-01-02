@@ -124,3 +124,88 @@ correction retained (extended 0.352 vs 0.351 old; 80 0.506 vs 0.510; heavy
   and ArchiveII metrics are statistical regression baselines, not tuned
   targets. Do not change constants or algorithms without literature evidence
   and an explicit decision.
+
+## Layer 5 — mismatch-duplex Tm (Oliveira et al. 2020)
+
+Source and provenance are recorded in `source_manifest.tsv` and
+`layer5_mismatch_tm/README.md`. All 4096 ESI Table S1 rows are included:
+64 canonical, 576 single, 1728 double and 1728 triple mismatches.
+`Tm_measured_C` is the experimental target; source `Ti0`/`tau` are retained
+only as provenance and are not evaluation targets. The model check uses
+`MeltingConditions(500, 500, 50, 0, 0, 0, 0)` (1.0 µM total strands split
+equally), mapping only the 50 mM NaCl component; the 10 mM sodium phosphate
+buffer, pH 7.4 and fluorescein/dabcyl labels are explicit limitations.
+
+Full-table baseline (SeqFold `tm`, °C):
+
+| Subset | n | bias | MAE | RMS | max |
+|---|---:|---:|---:|---:|---:|
+| canonical | 64 | -5.17 | 5.17 | 5.24 | 6.90 |
+| single | 576 | -2.93 | 3.02 | 3.25 | 6.00 |
+| double | 1728 | -0.55 | 1.89 | 2.44 | 11.1 |
+| triple | 1728 | +1.88 | 2.64 | 3.26 | 11.0 |
+| **All** | **4096** | **+0.07** | **2.41** | **2.99** | **11.1** |
+
+Deterministic sequence splits (FNV-1a of aligned duplex): train n=2788
+(bias +0.11, MAE 2.42, RMS 2.99, max 11.1), val n=638 (+0.08, 2.33, 2.92,
+9.8), test n=670 (-0.11, 2.45, 3.01, 9.9) °C. Routine CI uses the 256-row
+core subset (all 64 canonical + 64 evenly spaced rows per mismatch class;
+overall MAE 3.14, RMS 3.66 °C). No independent mismatch-Tm cross-publication
+holdout is available in this scope; Oliveira rows are not merged with
+Owczarzy/Bommarito/SantaLucia Tm data. No Tm uncertainties are reported by
+the source (`Tm_uncertainty_C` is empty).
+
+## Layer 6 — DNA hairpin folding thermodynamics
+
+### Ke et al. (2025) Array Melt
+
+27,732 unique sequences after the source two-state/Tm-range filter; the model
+check compares `dg(seq; temp=37, molecule=:dna)` at the default 1 M Na+ state
+against the source's derived 1 M Na+-corrected `dG_37`
+(`arr_v1_1M_n=27732.csv`). Buffer-fit values at 25 mM NaCl + 50 mM HEPES pH 8.0
+(Array Melt surface assay) remain separate columns and are not mixed into this
+metric. Source `arr_v0` (30,872 pre-two-state), `arr_v1_adjusted` (undocumented)
+and raw fluorescence pickles are excluded as documented in the layer README;
+`WB3`/`WB_controls260871` is the only renamed ID and is joined by sequence and
+target structure.
+
+Full-table baseline (kcal/mol):
+
+| Series | n | bias | MAE | RMS | max |
+|---|---:|---:|---:|---:|---:|
+| WatsonCrick | 2027 | -2.67 | 2.67 | 2.78 | 4.72 |
+| TRIloop | 1168 | -0.23 | 0.57 | 0.72 | 4.86 |
+| TETRAloop | 4691 | -0.67 | 1.01 | 1.22 | 6.24 |
+| VARloop | 5 | -3.08 | 3.08 | 3.10 | 3.40 |
+| Bulges | 9097 | -2.04 | 2.07 | 2.40 | 8.78 |
+| MisMatches | 10725 | -2.70 | 2.84 | 3.24 | 7.82 |
+| External | 19 | -4.31 | 4.31 | 4.40 | 6.14 |
+| **All** | **27732** | **-2.03** | **2.17** | **2.61** | **8.78** |
+
+Deterministic sequence splits: train n=19367 (bias -2.03, MAE 2.17, RMS 2.61,
+max 8.78), val n=4196 (-2.04, 2.18, 2.62, 7.68), test n=4169 (-2.04, 2.17,
+2.61, 7.47) kcal/mol. Routine CI uses the 344-row core subset (up to 64 evenly
+spaced sequences per series; all small series; overall MAE 1.95, RMS 2.40).
+Bulk-UV subset (paper: 116 samples / 85 variants) is unresolved: the Zenodo
+TableS2 has only 12 metadata rows without Tm values, so zero rows are imported
+(manifest row `ke2025_bulk_uv`).
+
+### Vallone et al. (1999) short DNA hairpins (independent cross-publication holdout)
+
+28 hairpins; UV van't Hoff and DSC calorimetric values are separate targets.
+Model: `dg(seq; temp=20, molecule=:dna, salt=115)` versus ΔG at 293.15 K.
+Phosphate/EDTA/pH and the simplified salt mapping remain explicit limitations.
+All rows are retained; flags preserve the paper's non-two-state discussion
+(`gross_non_two_state_flag` matches all six named gross cases; the paper's
+reported count of 10 versus 11 rows exceeding >9% ΔΔH on rounded tables is
+documented as unresolved).
+
+| Target | n | bias | MAE | RMS | max |
+|---|---:|---:|---:|---:|---:|
+| ΔG_vH (all) | 28 | -0.28 | 0.60 | 0.73 | 1.50 |
+| ΔG_cal (all) | 28 | -1.00 | 1.04 | 1.14 | 1.90 |
+| ΔG_vH (two-state flag=no) | 17 | -0.48 | 0.66 | 0.76 | 1.40 |
+| ΔG_cal (two-state flag=no) | 17 | -1.01 | 1.08 | 1.16 | 1.90 |
+
+All values in kcal/mol. Ke 2025 and Vallone 1999 are never pooled; Vallone is
+an independent publication/condition holdout rather than a Ke training split.

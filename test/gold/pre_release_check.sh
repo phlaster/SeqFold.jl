@@ -23,7 +23,14 @@ for check in \
     test/gold/layer2_tm/checks/check_bommarito2000_tm.jl \
     test/gold/layer3_structure/checks/check_archiveii_structure.jl \
     test/gold/layer3_structure/checks/check_archiveii_heavy.jl \
-    test/gold/layer3_structure/checks/check_archiveii_extended.jl
+    test/gold/layer3_structure/checks/check_archiveii_extended.jl \
+    test/gold/layer5_mismatch_tm/checks/check_oliveira2020_tm_data.jl \
+    test/gold/layer5_mismatch_tm/checks/check_oliveira2020_tm.jl \
+    test/gold/layer6_dna_hairpin/checks/check_ke2025_array_melt_data.jl \
+    test/gold/layer6_dna_hairpin/checks/check_ke2025_array_melt.jl \
+    test/gold/layer6_dna_hairpin/checks/check_vallone1999_data.jl \
+    test/gold/layer6_dna_hairpin/checks/check_vallone1999.jl \
+    test/gold/manifest_check.jl
 do
     run_julia "$check"
 done

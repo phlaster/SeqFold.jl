@@ -47,4 +47,46 @@
     @test struct_gold.n == 80
     @test isempty(struct_gold.failures)
     @test struct_gold.mean_f1 >= 0.30
+
+    manifest_gold = GoldSourceManifest.check(; verbose = false)
+    @test manifest_gold.n == 4
+    @test isempty(manifest_gold.failures)
+
+    oliveira_data = GoldOliveira2020MismatchTmData.check(; verbose = false)
+    @test oliveira_data.full_n == 4096
+    @test oliveira_data.core_n == 256
+    @test isempty(oliveira_data.failures)
+
+    oliveira_tm = GoldOliveira2020MismatchTm.check(; subset = :core, verbose = false)
+    @test oliveira_tm.overall.n == 256
+    @test oliveira_tm.by_class["canonical"].n == 64
+    @test oliveira_tm.by_class["single"].n == 64
+    @test oliveira_tm.by_class["double"].n == 64
+    @test oliveira_tm.by_class["triple"].n == 64
+    @test isempty(oliveira_tm.failures)
+    @test all(isfinite, [oliveira_tm.overall.mae, oliveira_tm.overall.rms])
+
+    ke_data = GoldKe2025DNAHairpinData.check(; verbose = false)
+    @test ke_data.full_n == 27732
+    @test ke_data.core_n == 344
+    @test isempty(ke_data.failures)
+
+    ke_fold = GoldKe2025DNAHairpin.check(; subset = :core, verbose = false)
+    @test ke_fold.overall.n == 344
+    @test ke_fold.by_series["External"].n == 19
+    @test ke_fold.by_series["VARloop"].n == 5
+    @test isempty(ke_fold.failures)
+    @test all(isfinite, [ke_fold.overall.mae, ke_fold.overall.rms])
+
+    vallone_data = GoldVallone1999DNAHairpinData.check(; verbose = false)
+    @test vallone_data.n == 28
+    @test vallone_data.gross_count == 6
+    @test isempty(vallone_data.failures)
+
+    vallone_fold = GoldVallone1999DNAHairpin.check(; verbose = false)
+    @test vallone_fold.vs_vh.n == 28
+    @test vallone_fold.vs_cal.n == 28
+    @test vallone_fold.vs_vh_two_state.n == 17
+    @test isempty(vallone_fold.failures)
+    @test all(isfinite, [vallone_fold.vs_vh.mae, vallone_fold.vs_cal.mae])
 end

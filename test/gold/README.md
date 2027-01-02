@@ -21,6 +21,19 @@ test/gold/
     data/                    ArchiveII fixed subset (CSV)
     extract/                 deterministic subset selector
     checks/                  structure benchmark check
+  layer4_ionic/
+    data/                    RNA Mg2+ hairpin observations (TSV)
+    checks/                  provenance/data and model check
+  layer5_mismatch_tm/
+    data/                    Oliveira 2020 mismatch-duplex Tm table + core TSV
+    extract/                 ESI Table S1 parser and core selector
+    checks/                  schema/data and Tm baseline checks
+  layer6_dna_hairpin/
+    data/                    Ke 2025 Array Melt + Vallone 1999 hairpin TSVs
+    extract/                 ZIP/CSV and text-table extractors
+    checks/                  schema/data and folding baseline checks
+  source_manifest.tsv        verified DOI/license/provenance/exclusions manifest
+  manifest_check.jl          manifest schema/invariant check
 ```
 
 ## Files
@@ -73,6 +86,11 @@ test/gold/
 - `layer3_structure/data/archiveii_subset_heavy.csv` — 125-RNA heavy benchmark with longer-family representatives.
 - `layer3_structure/extract/extract_archiveii_heavy.jl` — selects that heavy subset.
 - `layer3_structure/checks/check_archiveii_heavy.jl` — standalone heavy structure benchmark (not in routine `Pkg.test()`).
+- `layer5_mismatch_tm/data/oliveira2020_mismatch_tm.tsv` — full 4096-row Oliveira 2020 mismatch-duplex Tm table; `_core.tsv` is the 256-row deterministic CI subset; see `layer5_mismatch_tm/README.md` for ESI provenance, mapping limitations and split rules.
+- `layer5_mismatch_tm/checks/check_oliveira2020_tm_data.jl` — data/schema/mismatch invariants; `check_oliveira2020_tm.jl` — SeqFold Tm baseline against the table.
+- `layer6_dna_hairpin/data/ke2025_array_melt.tsv` — full 27,732-row Ke 2025 Array Melt hairpin table; `_core.tsv` is the 344-row CI subset; `vallone1999_dna_hairpins.tsv` is the 28-row UV+DSC table. See `layer6_dna_hairpin/README.md` for licenses, excluded files, conditions, non-two-state flags and split/holdout details.
+- `layer6_dna_hairpin/checks/check_ke2025_array_melt_data.jl`, `check_ke2025_array_melt.jl`, `check_vallone1999_data.jl`, `check_vallone1999.jl` — data invariants and separate folding baselines.
+- `source_manifest.tsv` — verified source/license/provenance manifest, including explicit unresolved bulk-UV/condition limitations.
 - `BASELINE.md` — consolidated snapshot of all gold metrics, tolerances,
   provenance and known gaps before model/code changes.
 - [docs/notes/multibranch_research.md](../../docs/notes/multibranch_research.md) — literature/provenance notes on DNA and RNA
@@ -88,11 +106,19 @@ julia --project=. test/gold/layer2_tm/checks/check_owczarzy2008_tm.jl
 julia --project=. test/gold/layer2_tm/checks/check_owczarzy2004_tm.jl
 julia --project=. test/gold/layer2_tm/checks/check_bommarito2000_tm.jl
 julia --project=. test/gold/layer3_structure/checks/check_archiveii_structure.jl
+julia --project=. test/gold/layer5_mismatch_tm/checks/check_oliveira2020_tm_data.jl
+julia --project=. test/gold/layer5_mismatch_tm/checks/check_oliveira2020_tm.jl
+julia --project=. test/gold/layer6_dna_hairpin/checks/check_ke2025_array_melt_data.jl
+julia --project=. test/gold/layer6_dna_hairpin/checks/check_ke2025_array_melt.jl
+julia --project=. test/gold/layer6_dna_hairpin/checks/check_vallone1999_data.jl
+julia --project=. test/gold/layer6_dna_hairpin/checks/check_vallone1999.jl
+julia --project=. test/gold/manifest_check.jl
 ```
 
 All gold checks are also included in `test/runtests.jl` as the testset
 `Gold parameter constants`, so `Pkg.test()` runs automatically; the routine
-subset is part of every `Pkg.test()` run.
+core subsets are part of every `Pkg.test()` run, while full-table model checks
+run standalone and in the pre-release gate.
 
 ## Pre-release validation
 
@@ -102,8 +128,9 @@ Run the full pre-release gate from the repository root:
 bash test/gold/pre_release_check.sh
 ```
 
-It runs `Pkg.test()` plus all standalone Layer 1/2/3 checks, including
-ArchiveII Heavy 125-RNA and Extended 234-RNA. GitHub Actions workflow
+It runs `Pkg.test()` plus all standalone Layer 1/2/3/5/6 and manifest checks,
+including ArchiveII Heavy 125-RNA, Extended 234-RNA, the full Oliveira 4096-row
+Tm baseline and the full Ke 27,732-row folding baseline. GitHub Actions workflow
 `.github/workflows/pre-release.yml` runs the same command on
 `workflow_dispatch` and `v*` tags. Python/R interop checks remain available
 through `.agents/skills/interop-check/scripts/`.
